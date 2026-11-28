@@ -9,7 +9,7 @@ export default {
             adminTitle: "管理员问题",
             questions: {
                 timelineNotGenerating: "为什么没有生成时间线？",
-                timelineGaps: "为什么时间线上有数据缺口？",
+                timelineGaps: "为什么时间线上有数据缺失？",
                 tripMisclassified: "为什么驾车行程被识别为步行，或反过来？",
                 jobsFailing: "时间线任务一直失败，该怎么办？",
                 importGoogle: "可以导入 Google 时间线历史吗？",

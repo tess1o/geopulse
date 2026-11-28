@@ -3,6 +3,7 @@
     "version": "2.5.0",
     "title": "GeoPulse 2.5.0",
     "highlights": [
+      "GeoPulse is now available in Simplified Chinese, alongside English, Ukrainian, German and Dutch",
       "Lower memory use during timeline generation and while idle, with fewer background database queries",
       "Statistics, heatmaps and other map queries are faster now that GeoPulse turns off PostgreSQL JIT compilation on its own connections",
       "Faster coverage processing and Coverage Explorer map loading. In Auto grid mode, views with too many cells switch to a coarser grid instead of showing partial coverage",

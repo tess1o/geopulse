@@ -148,6 +148,12 @@ export default {
                     label: "OIDC 回调基础 URL",
                     description: "用于生成 OIDC 回调跳转地址的公开基础 URL（可选）"
                 },
+                tls: {
+                    "ca-cert-path": {
+                        label: "OIDC 自定义 CA 证书路径",
+                        description: "PEM 文件的路径，其中的 CA 证书将在系统默认证书之外，用于信任 OIDC 提供方的连接。身份提供方使用私有 CA 时请设置此项。该文件必须挂载到容器中。"
+                    }
+                },
                 "rp-logout": {
                     enabled: {
                         label: "同时退出 OIDC 提供方",

@@ -96,7 +96,7 @@ export default {
             type: "类型：",
             gpsPoints: "GPS 定位点：",
             produced: "生成结果：",
-            producedValue: "{stays} 次停留、{trips} 段行程、{gaps} 处数据缺口",
+            producedValue: "{stays} 次停留、{trips} 段行程、{gaps} 段数据缺失",
             corrections: "修正：",
             correctionsValue: "已应用 {applied} 项，未应用 {notApplied} 项",
             memoryLimit: "内存上限：",

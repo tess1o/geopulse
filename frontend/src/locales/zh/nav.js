@@ -10,7 +10,7 @@ export default {
         timeline: "时间线",
         dashboard: "数据概览",
         "timeline-labels": "时间线标签",
-        trips: "行程计划",
+        trips: "旅行计划",
         "location-analytics": "位置分析",
         "journey-insights": "出行洞察",
         rewind: "回顾",

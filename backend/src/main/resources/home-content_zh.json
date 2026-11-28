@@ -207,7 +207,7 @@
     {
       "id": "classification-explainer",
       "title": "查看行程分类依据",
-      "description": "在时间线中右键单击行程卡片，然后选择“为什么这样分类？”，即可查看 GeoPulse 判断出行方式的过程。",
+      "description": "在时间线中右键单击行程卡片，然后选择“为何归为此类？”，即可查看 GeoPulse 判断出行方式的过程。",
       "icon": "pi pi-info-circle",
       "audiences": [
         "all"
@@ -354,7 +354,7 @@
     {
       "id": "split-a-trip-with-a-stay",
       "title": "在行程中补记漏掉的停留",
-      "description": "如果一段行程漏记了中途停留，可打开行程卡片的菜单，选择“按停留拆分行程”。该事件会拆为行程、停留、行程三段，重新生成时间线后也会保留。",
+      "description": "如果一段行程漏记了中途停留，可打开行程卡片的菜单，选择“插入停留以拆分行程…”。该事件会拆为行程、停留、行程三段，重新生成时间线后也会保留。",
       "icon": "pi pi-directions-alt",
       "audiences": [
         "all"

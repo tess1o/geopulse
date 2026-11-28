@@ -171,6 +171,7 @@ export default {
         noCoverageDataYet: "暂无足迹覆盖数据",
         noCoverageInView: "当前视图内暂无足迹",
         cellsInView: "当前视图包含 {count} 个网格",
+        zoomInForAllCells: "放大地图以查看所有网格",
         statusUnavailable: "无法获取足迹覆盖状态",
         refreshFailed: "无法刷新当前视图",
         checkingCoverageStatus: "正在检查足迹覆盖状态",

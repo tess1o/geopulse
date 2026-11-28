@@ -90,6 +90,7 @@ export default {
                 bulkModeFollowUpEnabled: "新增、编辑和删除操作将暂存，等待统一保存。",
                 bulkModeFollowUpDisabled: "对收藏地点的更改将立即保存。",
                 bulkSaveSuccessMessage: "已应用 {count} 项更改，正在重新生成时间线。",
+                bulkSaveSavedMessage: "已应用 {count} 项更改。",
                 bulkSaveErrorMessage: "无法应用更改。所有更改均未保存。",
                 bulkSaveFailedSummary: "批量保存失败",
                 bulkSaveFailedDetail: "无法应用待保存的更改",
@@ -311,7 +312,7 @@ export default {
         dateRangeLabel: "日期范围",
         dateRangeValue: "{start} 至 {end}",
         statusLabel: "状态",
-        tripPlannerLabel: "行程计划",
+        tripPlannerLabel: "旅行计划",
         edit: "编辑",
         delete: "删除",
         empty: {

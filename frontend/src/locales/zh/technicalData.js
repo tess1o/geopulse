@@ -151,7 +151,7 @@ export default {
                 header: "删除全部 GPS 数据",
                 warningTitle: "以下数据将被永久删除",
                 allPoints: "全部 {count} 个 GPS 点",
-                timelineData: "时间线中的全部停留、行程和数据缺口",
+                timelineData: "时间线中的全部停留、行程和数据缺失",
                 note: "你的设置和收藏地点{not}受影响。此操作无法撤销。",
                 notWord: "不",
                 confirm: "删除全部数据"

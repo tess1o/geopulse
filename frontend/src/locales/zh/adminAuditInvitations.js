@@ -18,6 +18,7 @@ export default {
             settingReset: "已重置设置",
             userEnabled: "已启用用户",
             userDisabled: "已停用用户",
+            userDeletionRequested: "已请求删除用户",
             userDeleted: "已删除用户",
             userRoleChanged: "已更改用户角色",
             userPasswordReset: "已重置用户密码",

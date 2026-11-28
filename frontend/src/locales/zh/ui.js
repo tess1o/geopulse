@@ -266,10 +266,10 @@ export default {
         },
         timeline: {
             tabLabel: "时间线",
-            title: "停留、行程和数据缺口",
+            title: "停留、行程和数据缺失",
             description: "GeoPulse 将原始 GPS 点整理为时间线事件，你可以调整路线并补充遗漏的停留。",
             highlights: [
-                "自动检测停留、行程和数据缺口",
+                "自动检测停留、行程和数据缺失",
                 "可配置步行、骑行、摩托车、火车、飞机和船舶等出行方式",
                 "将遗漏的停留补记为「行程 → 停留 → 行程」，重建时间线时会保留修正",
                 "可选用 Valhalla 地图匹配将轨迹贴合道路，以原始 GPS 记录为准"
@@ -401,7 +401,7 @@ export default {
             tabSystem: "系统",
             timelineTabStayPoints: "停留点检测",
             timelineTabTrips: "行程分类",
-            timelineTabGpsGaps: "GPS 数据缺口检测",
+            timelineTabGpsGaps: "GPS 数据缺失检测",
             timelineTabMerging: "停留点合并",
             subtitleTimelinePreferences: "时间线偏好 / {tab}",
             subtitleProfile: "个人设置 / {subtitle}",

@@ -26,15 +26,15 @@ export default {
         unknownDestination: "未知目的地",
         routeTo: "{origin} 至 {destination}",
         dataGaps: {
-            sectionTitle: "数据缺口",
-            exportTooltip: "将数据缺口导出为 CSV",
+            sectionTitle: "数据缺失",
+            exportTooltip: "将数据缺失导出为 CSV",
             count: "{count} 处缺口",
             startTimeHeader: "开始时间",
             endTimeHeader: "结束时间",
             durationHeader: "时长",
-            title: "数据缺口",
-            noDataTitle: "未发现数据缺口",
-            noDataMessage: "在所选日期范围和筛选条件下，未发现数据缺口。GPS 追踪看起来运行正常。",
+            title: "数据缺失",
+            noDataTitle: "未发现数据缺失",
+            noDataMessage: "在所选日期范围和筛选条件下，未发现数据缺失。GPS 追踪看起来运行正常。",
             durationOptions: {
                 lessThan1Hour: "少于 1 小时",
                 oneToTwoHours: "1 至 2 小时",
@@ -129,7 +129,7 @@ export default {
         includeConfiguration: "包含时间线配置",
         includeConfigurationHelp: "包含生成时间线时所用的配置，以便使用相同的参数复现。",
         includeTimeline: "包含我的当前时间线",
-        includeTimelineHelp: "包含当前显示的停留、行程和数据缺口，以便与重建后的时间线比较。",
+        includeTimelineHelp: "包含当前显示的停留、行程和数据缺失，以便与重建后的时间线比较。",
         exportButton: "导出调试数据",
         exportFailedLabel: "导出失败",
         whatWillBeExportedTitle: "导出内容",
@@ -193,7 +193,7 @@ export default {
             summary: {
                 match: {
                     title: "已复现时间线",
-                    text: "导出范围内的全部 {matching} 条停留、行程和数据缺口记录均与用户看到的一致。"
+                    text: "导出范围内的全部 {matching} 条停留、行程和数据缺失记录均与用户看到的一致。"
                 },
                 differs: {
                     title: "时间线存在差异",
@@ -224,7 +224,7 @@ export default {
             eventType: {
                 STAY: "停留",
                 TRIP: "行程",
-                GAP: "数据缺口"
+                GAP: "数据缺失"
             },
             ongoing: "进行中",
             detailsTitle: "导出详情",
@@ -325,14 +325,14 @@ export default {
         },
         timelineoverrides: {
             label: "时间线修正",
-            description: "手动修正的行程类型和数据缺口"
+            description: "手动修正的行程类型和数据缺失"
         },
         timelineedits: {
             label: "时间线编辑",
             description: "可撤销的地点、时间、出行方式和时间线结构修改"
         },
         tripworkspace: {
-            label: "行程计划",
+            label: "旅行计划",
             description: "行程、计划、笔记和协作者"
         },
         notificationtemplates: {

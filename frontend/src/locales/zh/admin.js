@@ -225,12 +225,29 @@ export default {
         confirmDeleteDetail: "此操作会永久删除该账户的所有数据，包括 GPS 定位点、时间线和设置。",
         cancel: "取消",
         delete: "删除",
+        deletion: {
+            queued: "等待删除",
+            running: "正在删除",
+            failed: "删除失败",
+            retry: "重试删除",
+            phases: {
+                WAITING: "等待时间线处理完成",
+                TIMELINE: "正在删除时间线",
+                LOCATION_DATA: "正在删除地点和位置数据",
+                GPS_POINTS: "正在删除 GPS 定位点",
+                FINALIZING: "正在完成"
+            },
+            deletedPoints: "已删除 {count} 个 GPS 定位点"
+        },
         toasts: {
             loadFailedDetail: "无法加载用户",
             userEnabled: "账户已启用",
             userDisabled: "账户已停用",
             updateStatusFailedFallback: "无法更新账户状态",
-            deletedDetail: "账户已删除",
+            deletionStartedDetail: "已开始删除。该账户已无法登录，其数据正在后台删除。",
+            deletionRetriedDetail: "已重新开始删除",
+            deletionRetryFailedFallback: "无法重试删除",
+            userBeingDeletedDetail: "该账户正在删除中，可在用户列表中查看进度。",
             deleteFailedFallback: "无法删除账户"
         }
     }

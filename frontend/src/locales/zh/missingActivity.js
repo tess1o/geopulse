@@ -5,7 +5,7 @@ export default {
         CARVES_CORRECTION: "这将填补先前修正中的部分时段，其他时段会保留。",
         PARTIAL_OVERLAP: "此时段与先前的修正部分重叠。请调整时间范围或替换先前的修正。",
         FUTURE_ACTIVITY: "活动的结束时间必须早于当前时间。",
-        ONGOING_GAP: "请选择当前数据缺口中已经过去的时段。"
+        ONGOING_GAP: "请选择当前这段数据缺失中已经过去的时段。"
     },
     rebuildInterval: "重建此时段…",
     rebuildIntervalHint: "补充这段时间内发生的活动。未填写的时段会继续归入原来的地点。",
@@ -48,7 +48,7 @@ export default {
     from: "开始",
     date: "日期",
     time: "时间",
-    chooseGap: "选择当天的数据缺口",
+    chooseGap: "选择当天的一段数据缺失",
     mapHelp: "点击 GPS 点查看到访时间并选用该时间，然后选择对应的活动。",
     boundaryHint: "A 和 B 默认显示缺口前后的记录位置。请选择实际地点进行确认。",
     pickStart: "在地图上选择起点",
