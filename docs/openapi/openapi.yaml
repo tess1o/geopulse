@@ -31,6 +31,7 @@ components:
       - ADMIN_FULL_RESTORE_DISCARDED
       - USER_ENABLED
       - USER_DISABLED
+      - USER_DELETION_REQUESTED
       - USER_DELETED
       - USER_ROLE_CHANGED
       - USER_PASSWORD_RESET
@@ -575,6 +576,9 @@ components:
       - TRIP_NOT_FOUND
       - TRIP_PLAN_ITEM_NOT_FOUND
       - UNSUPPORTED_COVERAGE_GRID
+      - USER_DELETION_IN_PROGRESS
+      - USER_DELETION_NOT_FOUND
+      - USER_DELETION_NOT_RETRYABLE
       - USER_REGISTRATION_CONFLICT
       - WEATHER_BACKFILL_INVALID
       - WEATHER_TARGET_NOT_FOUND
@@ -1669,21 +1673,29 @@ components:
         uniquePlaces:
           format: int32
           type: integer
-    CoverageCell:
+    CoverageCells:
       type: object
       properties:
-        latitude:
-          format: double
-          type: number
-        longitude:
-          format: double
-          type: number
         gridMeters:
           format: int32
+          description: Grid cell size in meters.
           type: integer
-        seenCount:
-          format: int64
-          type: integer
+          example: 50
+        truncated:
+          description: Whether the bounding box holds more cells than were returned.
+          type: boolean
+        cells:
+          description: "Cells as `[cellX, cellY, seenCount]`."
+          type: array
+          items:
+            type: array
+            items:
+              format: int64
+              type: integer
+          example:
+          - - 11152
+            - 6522
+            - 3
     CoverageSettingsRequest:
       type: object
       properties:
@@ -6672,6 +6684,14 @@ components:
       - ENVIRONMENT
       - DEFAULT
       type: string
+    Stage:
+      enum:
+      - WAITING
+      - TIMELINE
+      - LOCATION_DATA
+      - GPS_POINTS
+      - FINALIZING
+      type: string
     Status:
       enum:
       - RESOLVED
@@ -7544,6 +7564,18 @@ components:
         mergeMaxTimeGapMinutes:
           format: int32
           type: integer
+    TimelineJobMemory:
+      type: object
+      properties:
+        heapUsedBytes:
+          format: int64
+          type: integer
+        processBytes:
+          format: int64
+          type: integer
+        containerBytes:
+          format: int64
+          type: integer
     TimelineJobProgress:
       type: object
       properties:
@@ -7573,6 +7605,21 @@ components:
         details:
           type: object
           additionalProperties: {}
+        type:
+          $ref: "#/components/schemas/TimelineJobType"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineJobStep"
+        plannedSteps:
+          type: array
+          items:
+            type: string
+        resources:
+          $ref: "#/components/schemas/TimelineJobResources"
+        summary:
+          type: object
+          additionalProperties: {}
         durationMs:
           format: int64
           type: integer
@@ -7580,6 +7627,30 @@ components:
           type: boolean
         active:
           type: boolean
+    TimelineJobResources:
+      type: object
+      properties:
+        cpuCount:
+          format: int32
+          type: integer
+        heapMaxBytes:
+          format: int64
+          type: integer
+        containerLimitBytes:
+          format: int64
+          type: integer
+        processPeakAtStartBytes:
+          format: int64
+          type: integer
+        processPeakAtEndBytes:
+          format: int64
+          type: integer
+        containerPeakAtStartBytes:
+          format: int64
+          type: integer
+        containerPeakAtEndBytes:
+          format: int64
+          type: integer
     TimelineJobStatistics:
       type: object
       properties:
@@ -7601,6 +7672,38 @@ components:
         activeUserJobs:
           format: int64
           type: integer
+    TimelineJobStep:
+      type: object
+      properties:
+        phase:
+          type: string
+        title:
+          $ref: "#/components/schemas/MessageDescriptor"
+        startedAt:
+          $ref: "#/components/schemas/Instant"
+        endedAt:
+          $ref: "#/components/schemas/Instant"
+        failed:
+          type: boolean
+        counters:
+          type: object
+          additionalProperties: {}
+        memoryEnd:
+          $ref: "#/components/schemas/TimelineJobMemory"
+        memoryMax:
+          $ref: "#/components/schemas/TimelineJobMemory"
+        durationMs:
+          format: int64
+          type: integer
+    TimelineJobType:
+      enum:
+      - FULL_REBUILD
+      - PARTIAL_REBUILD
+      - CORRECTION
+      - IMPORT
+      - CAMPAIGN
+      - OTHER
+      type: string
     TimelineLabelDto:
       type: object
       properties:
@@ -9407,6 +9510,47 @@ components:
         customSystemMessage:
           type: string
           example: Answer briefly and use kilometers.
+    UserDeletionResponse:
+      description: Progress of a user deletion. The user stays locked out until the
+        status is COMPLETED.
+      type: object
+      properties:
+        userId:
+          $ref: "#/components/schemas/UUID"
+        userEmail:
+          type: string
+        status:
+          description: "QUEUED, RUNNING, FAILED (an admin can retry) or COMPLETED."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/UserDeletionStatus"
+        phase:
+          description: "What the deletion is doing: WAITING (for timeline processing\
+            \ of the user to finish), TIMELINE, LOCATION_DATA, GPS_POINTS or FINALIZING."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Stage"
+        deletedGpsPoints:
+          format: int64
+          description: GPS points deleted so far.
+          type: integer
+        attempts:
+          format: int32
+          description: Failed attempts since the last progress.
+          type: integer
+        lastError:
+          type: string
+        requestedAt:
+          $ref: "#/components/schemas/Instant"
+        completedAt:
+          $ref: "#/components/schemas/Instant"
+    UserDeletionStatus:
+      enum:
+      - QUEUED
+      - RUNNING
+      - FAILED
+      - COMPLETED
+      type: string
     UserDetailsResponse:
       type: object
       properties:
@@ -9439,6 +9583,8 @@ components:
           type: array
           items:
             type: string
+        deletion:
+          $ref: "#/components/schemas/UserDeletionResponse"
         hasPassword:
           type: boolean
         active:
@@ -9478,6 +9624,8 @@ components:
           type: array
           items:
             type: string
+        deletion:
+          $ref: "#/components/schemas/UserDeletionResponse"
         active:
           type: boolean
     UserNotificationDto:
@@ -12163,7 +12311,7 @@ paths:
     delete:
       summary: Delete a user
       description: |-
-        Permanently deletes a user and all of their data. Administrators cannot delete their own account or the last administrator. This cannot be undone. The deletion is recorded in the audit log.
+        Starts permanently deleting a user and all of their data, and returns at once. The user is locked out immediately: sessions, API tokens, GPS sources, shares and friendships are removed. The data is then deleted in the background; follow it with `GET /admin/users/{id}/deletion` or the `deletion` field of the user. Repeating the request returns the deletion in progress. Administrators cannot delete their own account or the last active administrator. This cannot be undone. The request is recorded in the audit log.
 
         **Access:** Administrators only.
       operationId: AdminUserResource_deleteUser
@@ -12177,8 +12325,74 @@ paths:
         schema:
           $ref: "#/components/schemas/UUID"
       responses:
-        "204":
-          description: No Content
+        "202":
+          description: Deletion started
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/admin/users/{id}/deletion:
+    get:
+      summary: Get a user deletion
+      description: |-
+        Returns the progress of a user's deletion. It stays available after the user is gone, with status `COMPLETED`.
+
+        **Access:** Administrators only. In demo mode, the demo account can also call this read-only endpoint.
+      operationId: AdminUserResource_getUserDeletion
+      tags:
+      - "Admin: Users"
+      parameters:
+      - description: User ID.
+        name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDeletionResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/admin/users/{id}/deletion/retries:
+    post:
+      summary: Retry a user deletion
+      description: |-
+        Starts a failed user deletion again where it stopped. The user stays locked out while the deletion is pending, including after it failed.
+
+        **Access:** Administrators only.
+      operationId: AdminUserResource_retryUserDeletion
+      tags:
+      - "Admin: Users"
+      parameters:
+      - description: User ID.
+        name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDeletionResponse"
         "401":
           description: Authentication is required or the provided credentials are
             invalid.
@@ -13107,7 +13321,7 @@ paths:
     get:
       summary: Get coverage cells
       description: |-
-        Returns the explored grid cells inside a bounding box for drawing on a map. Coverage must be enabled.
+        Returns the explored grid cells inside a bounding box for drawing on a map, as `[cellX, cellY, seenCount]` in Web Mercator (EPSG:3857) cells of `gridMeters`: a cell spans `cellX * gridMeters` to `(cellX + 1) * gridMeters` in x, and the same for y. When the box holds more cells than `limit`, `truncated` is true. Coverage must be enabled.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: CoverageResource_getCoverageCells
@@ -13141,9 +13355,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CoverageCell"
+                $ref: "#/components/schemas/CoverageCells"
         "400":
           description: Invalid coverage query
           content:
@@ -14269,7 +14481,7 @@ paths:
     post:
       summary: Apply queued favorite changes
       description: |-
-        Atomically creates, edits and deletes favorites. Any failure rolls back all changes. Starts one timeline regeneration after committing the batch. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Atomically creates, edits and deletes favorites. Any failure rolls back all changes. When the batch adds or deletes favorites, or changes an area's shape, one timeline regeneration starts after committing it and its job ID is returned; otherwise the job ID is empty. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_applyBulkChanges
@@ -16333,7 +16545,7 @@ paths:
     post:
       summary: Ingest GPSLogger location
       description: |-
-        Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, and stores it as a GPS point for the user who owns the GPSLogger GPS source. Messages whose `_type` is not `location` are ignored.
+        Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, and stores it as a GPS point for the user who owns the GPSLogger GPS source. Messages whose `_type` is not `location`, and empty bodies, are ignored.
 
         **Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.
       operationId: GpsLoggerResource_handleGpsLogger
@@ -16558,7 +16770,7 @@ paths:
     post:
       summary: Ingest OwnTracks location
       description: |-
-        Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the user who owns the OwnTracks GPS source. Encrypted payloads are decrypted with the source's encryption key. Messages other than `location`, and payloads that cannot be decrypted, are accepted and ignored. OwnTracks points of interest and tags in the message are stored too.
+        Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the user who owns the OwnTracks GPS source. Encrypted payloads are decrypted with the source's encryption key. Messages other than `location`, and payloads that cannot be decrypted, are accepted and ignored, as is an empty body. OwnTracks points of interest and tags in the message are stored too.
 
         **Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.
       operationId: OwnTracksResource_handleOwnTracks
@@ -21708,6 +21920,40 @@ paths:
       security:
       - bearerAuth: []
       - apiKey: []
+  /api/v1/timeline/jobs/{jobId}/diagnostics:
+    get:
+      summary: Get timeline job diagnostics
+      description: |-
+        Returns what is needed to understand a slow or failed timeline job: its steps with timings, counters and memory, the backend's limits and version, the settings that change how much work a rebuild is, and the database settings. It contains no coordinates, place names, notes or event times; the rebuilt period is given as dates only.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: StreamingTimelineResource_getJobDiagnostics
+      tags:
+      - Timeline
+      parameters:
+      - description: Timeline job ID.
+        name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
   /api/v1/timeline/location-lookup:
     get:
       summary: Look up visits near a point
@@ -23314,7 +23560,7 @@ paths:
       - apiKey: []
 info:
   title: GeoPulse API
-  version: 2.4.0
+  version: 2.5.0
   description: "REST API of GeoPulse, a self-hosted location timeline. Authentication,\
     \ examples, and guides: https://geopulse.cc/docs/api/intro"
   contact:

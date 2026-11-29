@@ -26,7 +26,7 @@
         }
       },
       "ActionType" : {
-        "enum" : [ "SETTING_CHANGED", "SETTING_RESET", "ADMIN_SETTINGS_EXPORTED", "ADMIN_SETTINGS_IMPORTED", "ADMIN_FULL_BACKUP_CREATED", "ADMIN_FULL_BACKUP_DOWNLOADED", "ADMIN_FULL_BACKUP_IMPORTED", "ADMIN_FULL_BACKUP_DELETED", "ADMIN_FULL_RESTORE_RETRIED", "ADMIN_FULL_RESTORE_DISCARDED", "USER_ENABLED", "USER_DISABLED", "USER_DELETED", "USER_ROLE_CHANGED", "USER_PASSWORD_RESET", "OIDC_PROVIDER_CREATED", "OIDC_PROVIDER_UPDATED", "OIDC_PROVIDER_DELETED", "OIDC_PROVIDER_RESET", "INVITATION_CREATED", "INVITATION_REVOKED", "API_TOKEN_CREATED", "API_TOKEN_UPDATED", "API_TOKEN_REVOKED", "API_TOKEN_ADMIN_REVOKED", "TIMELINE_REGENERATION_CAMPAIGN_CREATED", "TIMELINE_REGENERATION_CAMPAIGN_RETRIED", "MAP_MATCHING_HISTORICAL_REBUILD", "MAP_MATCHING_CACHE_CLEARED", "ADMIN_LOGIN" ],
+        "enum" : [ "SETTING_CHANGED", "SETTING_RESET", "ADMIN_SETTINGS_EXPORTED", "ADMIN_SETTINGS_IMPORTED", "ADMIN_FULL_BACKUP_CREATED", "ADMIN_FULL_BACKUP_DOWNLOADED", "ADMIN_FULL_BACKUP_IMPORTED", "ADMIN_FULL_BACKUP_DELETED", "ADMIN_FULL_RESTORE_RETRIED", "ADMIN_FULL_RESTORE_DISCARDED", "USER_ENABLED", "USER_DISABLED", "USER_DELETION_REQUESTED", "USER_DELETED", "USER_ROLE_CHANGED", "USER_PASSWORD_RESET", "OIDC_PROVIDER_CREATED", "OIDC_PROVIDER_UPDATED", "OIDC_PROVIDER_DELETED", "OIDC_PROVIDER_RESET", "INVITATION_CREATED", "INVITATION_REVOKED", "API_TOKEN_CREATED", "API_TOKEN_UPDATED", "API_TOKEN_REVOKED", "API_TOKEN_ADMIN_REVOKED", "TIMELINE_REGENERATION_CAMPAIGN_CREATED", "TIMELINE_REGENERATION_CAMPAIGN_RETRIED", "MAP_MATCHING_HISTORICAL_REBUILD", "MAP_MATCHING_CACHE_CLEARED", "ADMIN_LOGIN" ],
         "type" : "string"
       },
       "Activity" : {
@@ -479,7 +479,7 @@
         }
       },
       "ApiErrorCode" : {
-        "enum" : [ "AI_API_KEY_REQUIRED", "AI_CONNECTION_FAILED", "AI_CONTEXT_TOO_LARGE", "AI_DISABLED", "AI_PROVIDER_AUTHENTICATION_FAILED", "AI_RATE_LIMITED", "API_TOKEN_INVALID", "API_TOKEN_SCOPE_REQUIRED", "ADMIN_SELF_DISABLE_FORBIDDEN", "ADMIN_SELF_DELETE_FORBIDDEN", "ADMIN_USER_NOT_FOUND", "ADMIN_USER_UPDATE_INVALID", "BOAT_SETUP_JOB_NOT_FOUND", "BACKUP_FAILED", "BACKUP_OPERATION_CONFLICT", "COVERAGE_DISABLED", "COVERAGE_ENABLED_REQUIRED", "COVERAGE_RECALCULATION_CONFLICT", "CITY_NOT_FOUND", "COUNTRY_NOT_FOUND", "CSRF_TOKEN_INVALID", "APPRISE_TEST_FAILED", "EXPORT_EXPIRED", "EXPORT_FILE_MISSING", "EXPORT_NOT_FOUND", "EXPORT_NOT_READY", "FAVORITE_ACCESS_DENIED", "FAVORITE_NOT_FOUND", "FAVORITES_BULK_CREATE_FAILED", "FAVORITES_BULK_UPDATE_FAILED", "FRIEND_INVITATION_ACCESS_DENIED", "FRIEND_INVITATION_NOT_FOUND", "FRIEND_INVITATION_RECIPIENT_NOT_FOUND", "FRIEND_INVITATION_WRONG_STATUS", "FRIEND_LOCATION_ACCESS_DENIED", "FRIEND_LOCATION_NOT_FOUND", "FRIEND_RELATIONSHIP_NOT_FOUND", "GPS_POINT_ACCESS_DENIED", "GPS_POINT_DUPLICATE", "GPS_POINT_NOT_FOUND", "GPS_SOURCE_DISABLED", "GPS_SOURCE_NOT_CONNECTED", "GPS_SOURCE_NOT_FOUND", "GEOCODING_ACCESS_DENIED", "GEOCODING_RESULT_NOT_FOUND", "IMMICH_PHOTO_NOT_FOUND", "INVALID_BOUNDING_BOX", "INVALID_POI_REQUEST", "POI_UNAVAILABLE", "POI_IMAGE_NOT_FOUND", "INVALID_BACKUP_REQUEST", "INVALID_AI_REQUEST", "INVALID_CREDENTIALS", "INVALID_DATE_RANGE", "INVALID_DEBUG_EXPORT_REQUEST", "INVALID_DIGEST_MONTH", "INVALID_DIGEST_VIEW_MODE", "INVALID_DIGEST_YEAR", "INVALID_EXPORT_REQUEST", "INVALID_FAVORITE", "INVALID_FRIEND_ID", "INVALID_FRIEND_INVITATION", "INVALID_FRIEND_TRAIL_RANGE", "INVALID_GEOFENCE_QUERY", "INVALID_GEOFENCE_RULE", "INVALID_GEOCODING_REQUEST", "INVALID_CUSTOM_GEOCODING_PROVIDER", "INVALID_GPS_SOURCE", "INVALID_GPS_QUERY", "INVALID_GPS_POINT_EDIT", "INVALID_IMMICH_CONFIG", "INVALID_IMMICH_SEARCH", "INVALID_HEATMAP_LAYER", "INVALID_HEATMAP_RANGE", "INVALID_LIMIT", "INVALID_LOCATION_SEARCH", "INVALID_LOCATION_LOOKUP", "INVALID_MAP_MATCHING_REQUEST", "INVALID_PAGE", "INVALID_STATISTICS_RANGE", "INVALID_PLACE_REQUEST", "INVALID_MEMOS_CONFIG", "INVALID_NOTE_RANGE", "INVALID_NOTE_REQUEST", "INVALID_NOTIFICATION_PREFERENCES", "INVALID_NOTIFICATION_TEMPLATE", "INVALID_TIMELINE_LABEL_DELETE_MODE", "INVALID_TIMELINE_LABEL_RANGE", "INVALID_TIMELINE_LABEL", "INVALID_RELEASE_ANNOUNCEMENT", "INVALID_RECONCILIATION_JOB_ID", "INVALID_TELEMETRY_MAPPING", "INVALID_TIMELINE_JOB_ID", "INVALID_TIMELINE_REQUEST", "INVALID_TRIP_PLAN_ITEM", "INVALID_TRIP_RECONSTRUCTION", "INVALID_TRIP_REQUEST", "INVALID_TRIP_SEARCH", "INVALID_USER_ID", "INVALID_AVATAR", "INVALID_PASSWORD", "INVALID_TIMELINE_PREFERENCES", "INVALID_ADMIN_SETTINGS", "INVALID_ADMIN_SETTINGS_BACKUP", "MAP_MATCHING_DISABLED", "MAP_MATCHING_BACKFILL_DISABLED", "MAP_MATCHING_PROVIDER_NOT_CONFIGURED", "MAP_MATCHING_MODE_INVALID", "INVALID_DEMO_PERSONA", "INVALID_INVITATION", "INVALID_IMPORT_FORMAT", "INVALID_IMPORT_FILE", "INVALID_IMPORT_FILE_TYPE", "INVALID_IMPORT_REQUEST", "INVALID_IMPORT_CHUNK", "INVALID_IMPORT_CHUNK_INDEX", "INVALID_REFRESH_TOKEN", "INVITATION_NOT_FOUND", "IMPORT_JOB_NOT_FOUND", "IMPORT_ACTIVE_JOB_CONFLICT", "IMPORT_ACTIVE_UPLOAD_CONFLICT", "IMPORT_UPLOAD_NOT_FOUND", "IMPORT_UPLOAD_EXPIRED", "IMPORT_UPLOAD_INVALID_STATE", "IMPORT_UPLOAD_INCOMPLETE", "IMPORT_FILE_TOO_LARGE", "IMPORT_CHUNK_SAVE_FAILED", "IMPORT_ASSEMBLY_FAILED", "IMPORT_FAILED", "INVALID_DEBUG_IMPORT", "DEBUG_IMPORT_FAILED", "MOBILE_SESSION_CODE_INVALID", "MOVEMENT_OVERRIDE_NOT_FOUND", "NO_FAVORITES_PROVIDED", "GEOFENCE_EVENT_NOT_FOUND", "GEOFENCE_RULE_NOT_FOUND", "NOTIFICATION_NOT_FOUND", "NOTIFICATION_TEMPLATE_NOT_FOUND", "NORMALIZATION_RULE_ACCESS_DENIED", "NORMALIZATION_RULE_NOT_FOUND", "NOTE_NOT_FOUND", "OIDC_ACCOUNT_LINKING_FAILED", "OIDC_ACCOUNT_LINKING_REQUIRED", "OIDC_AUTHENTICATION_FAILED", "OIDC_LOGIN_DISABLED", "OIDC_LOGOUT_TOKEN_INVALID", "OIDC_PROVIDER_INVALID", "OIDC_PROVIDER_NOT_FOUND", "OIDC_PROVIDER_CONFLICT", "OIDC_PROVIDER_ENVIRONMENT_ONLY", "OIDC_PROVIDER_ENVIRONMENT_MISSING", "OIDC_PROVIDER_CONNECTION_FAILED", "OIDC_REGISTRATION_DISABLED", "PASSWORD_LOGIN_DISABLED", "PASSWORD_REGISTRATION_DISABLED", "DEMO_LOGIN_UNAVAILABLE", "DEMO_PERSONA_NOT_FOUND", "REFRESH_TOKEN_REQUIRED", "PLACE_NOT_FOUND", "PLACE_RENAME_NOT_ALLOWED", "TIMELINE_LABEL_NOT_FOUND", "LOCATION_VISITS_NOT_FOUND", "RECONCILIATION_ALREADY_ACTIVE", "RECONCILIATION_JOB_ACCESS_DENIED", "RECONCILIATION_JOB_NOT_FOUND", "RESTORE_OPERATION_CONFLICT", "RESTORE_PREPARATION_FAILED", "RESTORE_IN_PROGRESS", "ROUTING_UNAVAILABLE", "SHARED_LINK_ACCESS_DENIED", "SHARED_LINK_LIMIT_EXCEEDED", "SHARED_LINK_NOT_FOUND", "SHARED_LINK_PASSWORD_INVALID", "SHARED_LINK_TOKEN_REQUIRED", "SHARED_LOCATION_NOT_FOUND", "INVALID_SHARE_LINK", "INVALID_SHARED_TIME_RANGE", "STAY_NOT_FOUND", "DATA_GAP_NOT_FOUND", "DATA_GAP_OVERRIDE_NOT_FOUND", "TIMELINE_JOB_ACCESS_DENIED", "TIMELINE_JOB_ALREADY_ACTIVE", "TIMELINE_JOB_NOT_FOUND", "TIMELINE_REGENERATION_IN_PROGRESS", "TIMELINE_EDIT_CONFLICT", "TIMELINE_EDIT_NOT_FOUND", "TIMELINE_PREVIEW_STALE", "TIMELINE_REGENERATION_CAMPAIGN_INVALID", "TIMELINE_REGENERATION_CAMPAIGN_NOT_FOUND", "TRIP_NOT_FOUND", "TRIP_PLAN_ITEM_NOT_FOUND", "UNSUPPORTED_COVERAGE_GRID", "USER_REGISTRATION_CONFLICT", "WEATHER_BACKFILL_INVALID", "WEATHER_TARGET_NOT_FOUND", "VALIDATION_FAILED", "BAD_REQUEST", "AUTHENTICATION_REQUIRED", "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "CONFLICT", "GONE", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "UNPROCESSABLE_ENTITY", "RATE_LIMIT_EXCEEDED", "INTERNAL_ERROR", "BAD_GATEWAY", "SERVICE_UNAVAILABLE", "GATEWAY_TIMEOUT" ],
+        "enum" : [ "AI_API_KEY_REQUIRED", "AI_CONNECTION_FAILED", "AI_CONTEXT_TOO_LARGE", "AI_DISABLED", "AI_PROVIDER_AUTHENTICATION_FAILED", "AI_RATE_LIMITED", "API_TOKEN_INVALID", "API_TOKEN_SCOPE_REQUIRED", "ADMIN_SELF_DISABLE_FORBIDDEN", "ADMIN_SELF_DELETE_FORBIDDEN", "ADMIN_USER_NOT_FOUND", "ADMIN_USER_UPDATE_INVALID", "BOAT_SETUP_JOB_NOT_FOUND", "BACKUP_FAILED", "BACKUP_OPERATION_CONFLICT", "COVERAGE_DISABLED", "COVERAGE_ENABLED_REQUIRED", "COVERAGE_RECALCULATION_CONFLICT", "CITY_NOT_FOUND", "COUNTRY_NOT_FOUND", "CSRF_TOKEN_INVALID", "APPRISE_TEST_FAILED", "EXPORT_EXPIRED", "EXPORT_FILE_MISSING", "EXPORT_NOT_FOUND", "EXPORT_NOT_READY", "FAVORITE_ACCESS_DENIED", "FAVORITE_NOT_FOUND", "FAVORITES_BULK_CREATE_FAILED", "FAVORITES_BULK_UPDATE_FAILED", "FRIEND_INVITATION_ACCESS_DENIED", "FRIEND_INVITATION_NOT_FOUND", "FRIEND_INVITATION_RECIPIENT_NOT_FOUND", "FRIEND_INVITATION_WRONG_STATUS", "FRIEND_LOCATION_ACCESS_DENIED", "FRIEND_LOCATION_NOT_FOUND", "FRIEND_RELATIONSHIP_NOT_FOUND", "GPS_POINT_ACCESS_DENIED", "GPS_POINT_DUPLICATE", "GPS_POINT_NOT_FOUND", "GPS_SOURCE_DISABLED", "GPS_SOURCE_NOT_CONNECTED", "GPS_SOURCE_NOT_FOUND", "GEOCODING_ACCESS_DENIED", "GEOCODING_RESULT_NOT_FOUND", "IMMICH_PHOTO_NOT_FOUND", "INVALID_BOUNDING_BOX", "INVALID_POI_REQUEST", "POI_UNAVAILABLE", "POI_IMAGE_NOT_FOUND", "INVALID_BACKUP_REQUEST", "INVALID_AI_REQUEST", "INVALID_CREDENTIALS", "INVALID_DATE_RANGE", "INVALID_DEBUG_EXPORT_REQUEST", "INVALID_DIGEST_MONTH", "INVALID_DIGEST_VIEW_MODE", "INVALID_DIGEST_YEAR", "INVALID_EXPORT_REQUEST", "INVALID_FAVORITE", "INVALID_FRIEND_ID", "INVALID_FRIEND_INVITATION", "INVALID_FRIEND_TRAIL_RANGE", "INVALID_GEOFENCE_QUERY", "INVALID_GEOFENCE_RULE", "INVALID_GEOCODING_REQUEST", "INVALID_CUSTOM_GEOCODING_PROVIDER", "INVALID_GPS_SOURCE", "INVALID_GPS_QUERY", "INVALID_GPS_POINT_EDIT", "INVALID_IMMICH_CONFIG", "INVALID_IMMICH_SEARCH", "INVALID_HEATMAP_LAYER", "INVALID_HEATMAP_RANGE", "INVALID_LIMIT", "INVALID_LOCATION_SEARCH", "INVALID_LOCATION_LOOKUP", "INVALID_MAP_MATCHING_REQUEST", "INVALID_PAGE", "INVALID_STATISTICS_RANGE", "INVALID_PLACE_REQUEST", "INVALID_MEMOS_CONFIG", "INVALID_NOTE_RANGE", "INVALID_NOTE_REQUEST", "INVALID_NOTIFICATION_PREFERENCES", "INVALID_NOTIFICATION_TEMPLATE", "INVALID_TIMELINE_LABEL_DELETE_MODE", "INVALID_TIMELINE_LABEL_RANGE", "INVALID_TIMELINE_LABEL", "INVALID_RELEASE_ANNOUNCEMENT", "INVALID_RECONCILIATION_JOB_ID", "INVALID_TELEMETRY_MAPPING", "INVALID_TIMELINE_JOB_ID", "INVALID_TIMELINE_REQUEST", "INVALID_TRIP_PLAN_ITEM", "INVALID_TRIP_RECONSTRUCTION", "INVALID_TRIP_REQUEST", "INVALID_TRIP_SEARCH", "INVALID_USER_ID", "INVALID_AVATAR", "INVALID_PASSWORD", "INVALID_TIMELINE_PREFERENCES", "INVALID_ADMIN_SETTINGS", "INVALID_ADMIN_SETTINGS_BACKUP", "MAP_MATCHING_DISABLED", "MAP_MATCHING_BACKFILL_DISABLED", "MAP_MATCHING_PROVIDER_NOT_CONFIGURED", "MAP_MATCHING_MODE_INVALID", "INVALID_DEMO_PERSONA", "INVALID_INVITATION", "INVALID_IMPORT_FORMAT", "INVALID_IMPORT_FILE", "INVALID_IMPORT_FILE_TYPE", "INVALID_IMPORT_REQUEST", "INVALID_IMPORT_CHUNK", "INVALID_IMPORT_CHUNK_INDEX", "INVALID_REFRESH_TOKEN", "INVITATION_NOT_FOUND", "IMPORT_JOB_NOT_FOUND", "IMPORT_ACTIVE_JOB_CONFLICT", "IMPORT_ACTIVE_UPLOAD_CONFLICT", "IMPORT_UPLOAD_NOT_FOUND", "IMPORT_UPLOAD_EXPIRED", "IMPORT_UPLOAD_INVALID_STATE", "IMPORT_UPLOAD_INCOMPLETE", "IMPORT_FILE_TOO_LARGE", "IMPORT_CHUNK_SAVE_FAILED", "IMPORT_ASSEMBLY_FAILED", "IMPORT_FAILED", "INVALID_DEBUG_IMPORT", "DEBUG_IMPORT_FAILED", "MOBILE_SESSION_CODE_INVALID", "MOVEMENT_OVERRIDE_NOT_FOUND", "NO_FAVORITES_PROVIDED", "GEOFENCE_EVENT_NOT_FOUND", "GEOFENCE_RULE_NOT_FOUND", "NOTIFICATION_NOT_FOUND", "NOTIFICATION_TEMPLATE_NOT_FOUND", "NORMALIZATION_RULE_ACCESS_DENIED", "NORMALIZATION_RULE_NOT_FOUND", "NOTE_NOT_FOUND", "OIDC_ACCOUNT_LINKING_FAILED", "OIDC_ACCOUNT_LINKING_REQUIRED", "OIDC_AUTHENTICATION_FAILED", "OIDC_LOGIN_DISABLED", "OIDC_LOGOUT_TOKEN_INVALID", "OIDC_PROVIDER_INVALID", "OIDC_PROVIDER_NOT_FOUND", "OIDC_PROVIDER_CONFLICT", "OIDC_PROVIDER_ENVIRONMENT_ONLY", "OIDC_PROVIDER_ENVIRONMENT_MISSING", "OIDC_PROVIDER_CONNECTION_FAILED", "OIDC_REGISTRATION_DISABLED", "PASSWORD_LOGIN_DISABLED", "PASSWORD_REGISTRATION_DISABLED", "DEMO_LOGIN_UNAVAILABLE", "DEMO_PERSONA_NOT_FOUND", "REFRESH_TOKEN_REQUIRED", "PLACE_NOT_FOUND", "PLACE_RENAME_NOT_ALLOWED", "TIMELINE_LABEL_NOT_FOUND", "LOCATION_VISITS_NOT_FOUND", "RECONCILIATION_ALREADY_ACTIVE", "RECONCILIATION_JOB_ACCESS_DENIED", "RECONCILIATION_JOB_NOT_FOUND", "RESTORE_OPERATION_CONFLICT", "RESTORE_PREPARATION_FAILED", "RESTORE_IN_PROGRESS", "ROUTING_UNAVAILABLE", "SHARED_LINK_ACCESS_DENIED", "SHARED_LINK_LIMIT_EXCEEDED", "SHARED_LINK_NOT_FOUND", "SHARED_LINK_PASSWORD_INVALID", "SHARED_LINK_TOKEN_REQUIRED", "SHARED_LOCATION_NOT_FOUND", "INVALID_SHARE_LINK", "INVALID_SHARED_TIME_RANGE", "STAY_NOT_FOUND", "DATA_GAP_NOT_FOUND", "DATA_GAP_OVERRIDE_NOT_FOUND", "TIMELINE_JOB_ACCESS_DENIED", "TIMELINE_JOB_ALREADY_ACTIVE", "TIMELINE_JOB_NOT_FOUND", "TIMELINE_REGENERATION_IN_PROGRESS", "TIMELINE_EDIT_CONFLICT", "TIMELINE_EDIT_NOT_FOUND", "TIMELINE_PREVIEW_STALE", "TIMELINE_REGENERATION_CAMPAIGN_INVALID", "TIMELINE_REGENERATION_CAMPAIGN_NOT_FOUND", "TRIP_NOT_FOUND", "TRIP_PLAN_ITEM_NOT_FOUND", "UNSUPPORTED_COVERAGE_GRID", "USER_DELETION_IN_PROGRESS", "USER_DELETION_NOT_FOUND", "USER_DELETION_NOT_RETRYABLE", "USER_REGISTRATION_CONFLICT", "WEATHER_BACKFILL_INVALID", "WEATHER_TARGET_NOT_FOUND", "VALIDATION_FAILED", "BAD_REQUEST", "AUTHENTICATION_REQUIRED", "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "CONFLICT", "GONE", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "UNPROCESSABLE_ENTITY", "RATE_LIMIT_EXCEEDED", "INTERNAL_ERROR", "BAD_GATEWAY", "SERVICE_UNAVAILABLE", "GATEWAY_TIMEOUT" ],
         "type" : "string"
       },
       "ApiProblemResponse" : {
@@ -1943,24 +1943,30 @@
           }
         }
       },
-      "CoverageCell" : {
+      "CoverageCells" : {
         "type" : "object",
         "properties" : {
-          "latitude" : {
-            "format" : "double",
-            "type" : "number"
-          },
-          "longitude" : {
-            "format" : "double",
-            "type" : "number"
-          },
           "gridMeters" : {
             "format" : "int32",
-            "type" : "integer"
+            "description" : "Grid cell size in meters.",
+            "type" : "integer",
+            "example" : 50
           },
-          "seenCount" : {
-            "format" : "int64",
-            "type" : "integer"
+          "truncated" : {
+            "description" : "Whether the bounding box holds more cells than were returned.",
+            "type" : "boolean"
+          },
+          "cells" : {
+            "description" : "Cells as `[cellX, cellY, seenCount]`.",
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "format" : "int64",
+                "type" : "integer"
+              }
+            },
+            "example" : [ [ 11152, 6522, 3 ] ]
           }
         }
       },
@@ -8664,6 +8670,10 @@
         "enum" : [ "ADMIN", "ENVIRONMENT", "DEFAULT" ],
         "type" : "string"
       },
+      "Stage" : {
+        "enum" : [ "WAITING", "TIMELINE", "LOCATION_DATA", "GPS_POINTS", "FINALIZING" ],
+        "type" : "string"
+      },
       "Status" : {
         "enum" : [ "RESOLVED", "BEYOND_MAX_DISTANCE", "NO_GEONAMES_DATA", "INVALID_TIMEZONE" ],
         "type" : "string"
@@ -9799,6 +9809,23 @@
           }
         }
       },
+      "TimelineJobMemory" : {
+        "type" : "object",
+        "properties" : {
+          "heapUsedBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "containerBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }
+      },
       "TimelineJobProgress" : {
         "type" : "object",
         "properties" : {
@@ -9839,6 +9866,28 @@
             "type" : "object",
             "additionalProperties" : { }
           },
+          "type" : {
+            "$ref" : "#/components/schemas/TimelineJobType"
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TimelineJobStep"
+            }
+          },
+          "plannedSteps" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "resources" : {
+            "$ref" : "#/components/schemas/TimelineJobResources"
+          },
+          "summary" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
           "durationMs" : {
             "format" : "int64",
             "type" : "integer"
@@ -9848,6 +9897,39 @@
           },
           "active" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "TimelineJobResources" : {
+        "type" : "object",
+        "properties" : {
+          "cpuCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "heapMaxBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "containerLimitBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processPeakAtStartBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processPeakAtEndBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "containerPeakAtStartBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "containerPeakAtEndBytes" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         }
       },
@@ -9879,6 +9961,44 @@
             "type" : "integer"
           }
         }
+      },
+      "TimelineJobStep" : {
+        "type" : "object",
+        "properties" : {
+          "phase" : {
+            "type" : "string"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/MessageDescriptor"
+          },
+          "startedAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "endedAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "counters" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "memoryEnd" : {
+            "$ref" : "#/components/schemas/TimelineJobMemory"
+          },
+          "memoryMax" : {
+            "$ref" : "#/components/schemas/TimelineJobMemory"
+          },
+          "durationMs" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }
+      },
+      "TimelineJobType" : {
+        "enum" : [ "FULL_REBUILD", "PARTIAL_REBUILD", "CORRECTION", "IMPORT", "CAMPAIGN", "OTHER" ],
+        "type" : "string"
       },
       "TimelineLabelDto" : {
         "type" : "object",
@@ -12258,6 +12378,55 @@
           }
         }
       },
+      "UserDeletionResponse" : {
+        "description" : "Progress of a user deletion. The user stays locked out until the status is COMPLETED.",
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "userEmail" : {
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "QUEUED, RUNNING, FAILED (an admin can retry) or COMPLETED.",
+            "type" : "string",
+            "allOf" : [ {
+              "$ref" : "#/components/schemas/UserDeletionStatus"
+            } ]
+          },
+          "phase" : {
+            "description" : "What the deletion is doing: WAITING (for timeline processing of the user to finish), TIMELINE, LOCATION_DATA, GPS_POINTS or FINALIZING.",
+            "type" : "string",
+            "allOf" : [ {
+              "$ref" : "#/components/schemas/Stage"
+            } ]
+          },
+          "deletedGpsPoints" : {
+            "format" : "int64",
+            "description" : "GPS points deleted so far.",
+            "type" : "integer"
+          },
+          "attempts" : {
+            "format" : "int32",
+            "description" : "Failed attempts since the last progress.",
+            "type" : "integer"
+          },
+          "lastError" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "completedAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
+      "UserDeletionStatus" : {
+        "enum" : [ "QUEUED", "RUNNING", "FAILED", "COMPLETED" ],
+        "type" : "string"
+      },
       "UserDetailsResponse" : {
         "type" : "object",
         "properties" : {
@@ -12303,6 +12472,9 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "deletion" : {
+            "$ref" : "#/components/schemas/UserDeletionResponse"
           },
           "hasPassword" : {
             "type" : "boolean"
@@ -12362,6 +12534,9 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "deletion" : {
+            "$ref" : "#/components/schemas/UserDeletionResponse"
           },
           "active" : {
             "type" : "boolean"
@@ -15658,7 +15833,7 @@
       },
       "delete" : {
         "summary" : "Delete a user",
-        "description" : "Permanently deletes a user and all of their data. Administrators cannot delete their own account or the last administrator. This cannot be undone. The deletion is recorded in the audit log.\n\n**Access:** Administrators only.",
+        "description" : "Starts permanently deleting a user and all of their data, and returns at once. The user is locked out immediately: sessions, API tokens, GPS sources, shares and friendships are removed. The data is then deleted in the background; follow it with `GET /admin/users/{id}/deletion` or the `deletion` field of the user. Repeating the request returns the deletion in progress. Administrators cannot delete their own account or the last active administrator. This cannot be undone. The request is recorded in the audit log.\n\n**Access:** Administrators only.",
         "operationId" : "AdminUserResource_deleteUser",
         "tags" : [ "Admin: Users" ],
         "parameters" : [ {
@@ -15671,8 +15846,88 @@
           }
         } ],
         "responses" : {
-          "204" : {
-            "description" : "No Content"
+          "202" : {
+            "description" : "Deletion started"
+          },
+          "401" : {
+            "description" : "Authentication is required or the provided credentials are invalid."
+          },
+          "403" : {
+            "description" : "The authenticated user does not have permission to access this resource."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        }, {
+          "apiKey" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/admin/users/{id}/deletion" : {
+      "get" : {
+        "summary" : "Get a user deletion",
+        "description" : "Returns the progress of a user's deletion. It stays available after the user is gone, with status `COMPLETED`.\n\n**Access:** Administrators only. In demo mode, the demo account can also call this read-only endpoint.",
+        "operationId" : "AdminUserResource_getUserDeletion",
+        "tags" : [ "Admin: Users" ],
+        "parameters" : [ {
+          "description" : "User ID.",
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserDeletionResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication is required or the provided credentials are invalid."
+          },
+          "403" : {
+            "description" : "The authenticated user does not have permission to access this resource."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        }, {
+          "apiKey" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/admin/users/{id}/deletion/retries" : {
+      "post" : {
+        "summary" : "Retry a user deletion",
+        "description" : "Starts a failed user deletion again where it stopped. The user stays locked out while the deletion is pending, including after it failed.\n\n**Access:** Administrators only.",
+        "operationId" : "AdminUserResource_retryUserDeletion",
+        "tags" : [ "Admin: Users" ],
+        "parameters" : [ {
+          "description" : "User ID.",
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserDeletionResponse"
+                }
+              }
+            }
           },
           "401" : {
             "description" : "Authentication is required or the provided credentials are invalid."
@@ -16803,7 +17058,7 @@
     "/api/v1/coverage/cells" : {
       "get" : {
         "summary" : "Get coverage cells",
-        "description" : "Returns the explored grid cells inside a bounding box for drawing on a map. Coverage must be enabled.\n\n**Access:** Any signed-in user, with a session or an API token.",
+        "description" : "Returns the explored grid cells inside a bounding box for drawing on a map, as `[cellX, cellY, seenCount]` in Web Mercator (EPSG:3857) cells of `gridMeters`: a cell spans `cellX * gridMeters` to `(cellX + 1) * gridMeters` in x, and the same for y. When the box holds more cells than `limit`, `truncated` is true. Coverage must be enabled.\n\n**Access:** Any signed-in user, with a session or an API token.",
         "operationId" : "CoverageResource_getCoverageCells",
         "tags" : [ "Coverage" ],
         "parameters" : [ {
@@ -16839,10 +17094,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/CoverageCell"
-                  }
+                  "$ref" : "#/components/schemas/CoverageCells"
                 }
               }
             }
@@ -18290,7 +18542,7 @@
     "/api/v1/favorites/bulk-apply" : {
       "post" : {
         "summary" : "Apply queued favorite changes",
-        "description" : "Atomically creates, edits and deletes favorites. Any failure rolls back all changes. Starts one timeline regeneration after committing the batch. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.\n\n**Access:** Any signed-in user, with a session or an API token.",
+        "description" : "Atomically creates, edits and deletes favorites. Any failure rolls back all changes. When the batch adds or deletes favorites, or changes an area's shape, one timeline regeneration starts after committing it and its job ID is returned; otherwise the job ID is empty. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.\n\n**Access:** Any signed-in user, with a session or an API token.",
         "operationId" : "FavoritesResource_applyBulkChanges",
         "tags" : [ "Favorites" ],
         "requestBody" : {
@@ -20830,7 +21082,7 @@
     "/api/v1/gps/ingest/gpslogger" : {
       "post" : {
         "summary" : "Ingest GPSLogger location",
-        "description" : "Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, and stores it as a GPS point for the user who owns the GPSLogger GPS source. Messages whose `_type` is not `location` are ignored.\n\n**Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.",
+        "description" : "Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, and stores it as a GPS point for the user who owns the GPSLogger GPS source. Messages whose `_type` is not `location`, and empty bodies, are ignored.\n\n**Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.",
         "operationId" : "GpsLoggerResource_handleGpsLogger",
         "tags" : [ "GPS Tracker Ingest" ],
         "parameters" : [ {
@@ -21121,7 +21373,7 @@
     "/api/v1/gps/ingest/owntracks" : {
       "post" : {
         "summary" : "Ingest OwnTracks location",
-        "description" : "Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the user who owns the OwnTracks GPS source. Encrypted payloads are decrypted with the source's encryption key. Messages other than `location`, and payloads that cannot be decrypted, are accepted and ignored. OwnTracks points of interest and tags in the message are stored too.\n\n**Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.",
+        "description" : "Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the user who owns the OwnTracks GPS source. Encrypted payloads are decrypted with the source's encryption key. Messages other than `location`, and payloads that cannot be decrypted, are accepted and ignored, as is an empty body. OwnTracks points of interest and tags in the message are stored too.\n\n**Access:** Credentials of a GPS source configured in GeoPulse, not a session or API token.",
         "operationId" : "OwnTracksResource_handleOwnTracks",
         "tags" : [ "GPS Tracker Ingest" ],
         "parameters" : [ {
@@ -27350,6 +27602,47 @@
         } ]
       }
     },
+    "/api/v1/timeline/jobs/{jobId}/diagnostics" : {
+      "get" : {
+        "summary" : "Get timeline job diagnostics",
+        "description" : "Returns what is needed to understand a slow or failed timeline job: its steps with timings, counters and memory, the backend's limits and version, the settings that change how much work a rebuild is, and the database settings. It contains no coordinates, place names, notes or event times; the rebuilt period is given as dates only.\n\n**Access:** Any signed-in user, with a session or an API token.",
+        "operationId" : "StreamingTimelineResource_getJobDiagnostics",
+        "tags" : [ "Timeline" ],
+        "parameters" : [ {
+          "description" : "Timeline job ID.",
+          "name" : "jobId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication is required or the provided credentials are invalid."
+          },
+          "403" : {
+            "description" : "The authenticated user does not have permission to access this resource."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        }, {
+          "apiKey" : [ ]
+        } ]
+      }
+    },
     "/api/v1/timeline/location-lookup" : {
       "get" : {
         "summary" : "Look up visits near a point",
@@ -29302,7 +29595,7 @@
   },
   "info" : {
     "title" : "GeoPulse API",
-    "version" : "2.4.0",
+    "version" : "2.5.0",
     "description" : "REST API of GeoPulse, a self-hosted location timeline. Authentication, examples, and guides: https://geopulse.cc/docs/api/intro",
     "contact" : {
       "name" : "tess1o",
