@@ -14,7 +14,8 @@
       "Corrected stay locations near the International Date Line, with faster and more accurate nearest-city and timezone lookups, including Immich location matching",
       "OIDC sign-in now supports private certificate authorities through a custom PEM certificate file",
       "Admin account deletion now runs in the background with progress and retry controls, avoiding long waits for large accounts",
-      "New FAQ shortcuts on the Help page and guidance for memory tuning and troubleshooting"
+      "New FAQ shortcuts on the Help page and guidance for memory tuning and troubleshooting",
+      "OwnTracks and GPSLogger requests with an empty body are now accepted and ignored instead of failing with a server error"
     ],
     "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.5.0"
   },

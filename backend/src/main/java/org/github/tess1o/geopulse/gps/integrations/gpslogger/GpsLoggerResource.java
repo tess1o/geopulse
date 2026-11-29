@@ -64,7 +64,7 @@ public class GpsLoggerResource {
     @Operation(summary = "Ingest GPSLogger location",
             description = "Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, "
                     + "and stores it as a GPS point for the user who owns the GPSLogger GPS source. Messages whose "
-                    + "`_type` is not `location` are ignored.")
+                    + "`_type` is not `location`, and empty bodies, are ignored.")
     @APIResponse(responseCode = "200", description = "Location accepted or ignored. The body is an empty JSON array.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY)))
@@ -77,7 +77,7 @@ public class GpsLoggerResource {
                                             example = "phone")
                                     @RestHeader("X-Limit-D") String deviceId) {
         long started = System.nanoTime();
-        if (!"location".equals(payload.get("_type"))) {
+        if (payload == null || !"location".equals(payload.get("_type"))) {
             return Response.ok().build();
         }
 

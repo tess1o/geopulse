@@ -83,7 +83,7 @@ public class OwnTracksResource {
             description = "Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the "
                     + "user who owns the OwnTracks GPS source. Encrypted payloads are decrypted with the source's "
                     + "encryption key. Messages other than `location`, and payloads that cannot be decrypted, are "
-                    + "accepted and ignored. OwnTracks points of interest and tags in the message are stored too.")
+                    + "accepted and ignored, as is an empty body. OwnTracks points of interest and tags in the message are stored too.")
     @APIResponse(responseCode = "200", description = "Message accepted or ignored. The body is an empty JSON array.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY)))
@@ -100,7 +100,8 @@ public class OwnTracksResource {
         String result = "success";
 
         try {
-            if (!"location".equals(payload.get("_type")) && !payloadDecryptionService.isEncryptedPayload(payload)) {
+            if (payload == null
+                    || (!"location".equals(payload.get("_type")) && !payloadDecryptionService.isEncryptedPayload(payload))) {
                 result = "skipped";
                 return Response.ok(EMPTY_JSON_ARRAY).build();
             }

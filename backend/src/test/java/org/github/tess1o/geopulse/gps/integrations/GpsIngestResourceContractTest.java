@@ -301,6 +301,52 @@ class GpsIngestResourceContractTest {
     }
 
     @Test
+    void ownTracksAcceptsAndIgnoresEmptyBody() {
+        String ownTracksUser = "owntracks-empty-" + TestIds.uniqueValue("ingest");
+        createBasicSource("OWNTRACKS", ownTracksUser);
+
+        given()
+                .auth().preemptive().basic(ownTracksUser, SOURCE_PASSWORD)
+                .header("X-Limit-D", "owntracks-device")
+                .contentType(ContentType.JSON)
+                .when().post(INGEST + "/owntracks")
+                .then().statusCode(200).body(equalTo("[]"));
+
+        given()
+                .auth().preemptive().basic(ownTracksUser, SOURCE_PASSWORD)
+                .header("X-Limit-D", "owntracks-device")
+                .contentType(ContentType.JSON)
+                .body("null")
+                .when().post(INGEST + "/owntracks")
+                .then().statusCode(200).body(equalTo("[]"));
+
+        assertThat(gpsPointRepository.findByUserId(userId)).isEmpty();
+    }
+
+    @Test
+    void gpsLoggerAcceptsAndIgnoresEmptyBody() {
+        String gpsLoggerUser = "gpslogger-empty-" + TestIds.uniqueValue("ingest");
+        createBasicSource("GPSLOGGER", gpsLoggerUser);
+
+        given()
+                .auth().preemptive().basic(gpsLoggerUser, SOURCE_PASSWORD)
+                .header("X-Limit-D", "gpslogger-device")
+                .contentType(ContentType.JSON)
+                .when().post(INGEST + "/gpslogger")
+                .then().statusCode(200);
+
+        given()
+                .auth().preemptive().basic(gpsLoggerUser, SOURCE_PASSWORD)
+                .header("X-Limit-D", "gpslogger-device")
+                .contentType(ContentType.JSON)
+                .body("null")
+                .when().post(INGEST + "/gpslogger")
+                .then().statusCode(200);
+
+        assertThat(gpsPointRepository.findByUserId(userId)).isEmpty();
+    }
+
+    @Test
     void nativeIntegrationCredentialsAreRequired() {
         assertProblemEnvelope(given()
                 .contentType(ContentType.JSON)
