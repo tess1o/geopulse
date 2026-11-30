@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.5.1",
+    "title": "GeoPulse 2.5.1",
+    "highlights": [
+      "Fixed a 2.5.0 upgrade failure where coverage data for users that no longer exist could stop the backend from starting"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.5.1"
+  },
+  {
     "version": "2.5.0",
     "title": "GeoPulse 2.5.0",
     "highlights": [
