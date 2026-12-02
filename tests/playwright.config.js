@@ -143,7 +143,7 @@ export default defineConfig({
     },
     {
       name: 'chromium-timeline-mobile',
-      testMatch: ['**/timeline-edit-mobile.spec.js'],
+      testMatch: ['**/timeline-edit-mobile.spec.js', '**/timeline-date-picker-mobile.spec.js'],
       use: { ...devices['Pixel 7'], mapMode: 'RASTER' },
     },
 

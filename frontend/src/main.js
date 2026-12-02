@@ -11,6 +11,7 @@ import apiService from '@/utils/apiService'
 import { useAuthStore } from '@/stores/auth'
 import GeopulsePreset from "@/presets/GeopulsePreset";
 import {autocompleteEscapePassThrough} from '@/utils/autocompleteEscape'
+import {primeVueZIndex} from '@/utils/primeVueZIndex'
 import { initializeThemeMode } from "@/utils/themeMode";
 import router, { routeRequiresSession } from "./router";
 import ToastService from 'primevue/toastservice';
@@ -65,6 +66,7 @@ app.use(PrimeVue, {
     locale: {
         firstDayOfWeek: timezone.getPrimeVueFirstDayOfWeek()
     },
+    zIndex: primeVueZIndex,
     theme: {
         preset: GeopulsePreset,
         options: {
