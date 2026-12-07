@@ -59,6 +59,11 @@ public class ImmichService {
                 .thenApply(allFilteredPhotos -> buildSearchResponse(allFilteredPhotos, searchRequest.getLimit()));
     }
 
+    public CompletableFuture<Boolean> isPhotoInSearch(UUID userId, ImmichPhotoSearchRequest searchRequest, String photoId) {
+        return loadAllFilteredPhotos(userId, searchRequest)
+                .thenApply(photos -> photos.stream().anyMatch(photo -> photo.getId() != null && photo.getId().equals(photoId)));
+    }
+
     public CompletableFuture<ImmichPhotoMapMarkersResponse> getPhotoMapMarkers(
             UUID userId,
             ImmichPhotoSearchRequest searchRequest,
