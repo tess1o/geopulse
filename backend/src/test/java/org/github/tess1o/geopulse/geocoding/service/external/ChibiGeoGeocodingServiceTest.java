@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.geocoding.service.external;
 
 import io.smallrye.mutiny.Uni;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.FixedClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.PhotonRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.mapper.CountryMapper;
@@ -90,18 +91,10 @@ class ChibiGeoGeocodingServiceTest {
     }
 
     private static final class TestChibiGeoService extends ChibiGeoGeocodingService {
-        private final PhotonRestClient client;
-
         private TestChibiGeoService(PhotonResponseAdapter adapter,
                                     GeocodingConfigurationService configService,
                                     PhotonRestClient client) {
-            super(adapter, configService, "https://app.chibigeo.com/v1/photon");
-            this.client = client;
-        }
-
-        @Override
-        PhotonRestClient getClient() {
-            return client;
+            super(adapter, configService, new FixedClientFactory(client), "https://app.chibigeo.com/v1/photon");
         }
     }
 

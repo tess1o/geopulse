@@ -5,6 +5,7 @@ import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 
 import java.util.Optional;
@@ -23,8 +24,9 @@ public class ChibiGeoGeocodingService extends PhotonGeocodingService {
     @Inject
     public ChibiGeoGeocodingService(PhotonResponseAdapter adapter,
                                     GeocodingConfigurationService configService,
+                                    GeocodingRestClientFactory clientFactory,
                                     @ConfigProperty(name = "quarkus.rest-client.chibigeo-api.url") String defaultUrl) {
-        super(adapter, configService, defaultUrl);
+        super(adapter, configService, clientFactory, defaultUrl);
         this.configService = configService;
     }
 

@@ -193,6 +193,21 @@ public class SystemSettingsService {
                 new SettingDefinition("geocoding.provider.chibigeo.api-key", "", ValueType.ENCRYPTED, "geocoding", "ChibiGeo API key (encrypted)"));
         SETTING_DEFINITIONS.put("geocoding.chibigeo.language",
                 new SettingDefinition("geocoding.provider.chibigeo.language", "", ValueType.STRING, "geocoding", "ChibiGeo language preference (allowed Photon codes; empty = provider default)"));
+        // Geocoding settings - SOCKS proxy for every provider request (read per call, no restart needed)
+        SETTING_DEFINITIONS.put("geocoding.proxy.enabled",
+                new SettingDefinition("geocoding.proxy.enabled", "false", ValueType.BOOLEAN, "geocoding", "Send all geocoding provider requests through a SOCKS proxy"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.type",
+                new SettingDefinition("geocoding.proxy.type", "SOCKS5", ValueType.STRING, "geocoding", "Geocoding proxy type: SOCKS5 or SOCKS4 (SOCKS4a)"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.host",
+                new SettingDefinition("geocoding.proxy.host", "", ValueType.STRING, "geocoding", "Geocoding proxy host name or IP address"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.port",
+                new SettingDefinition("geocoding.proxy.port", "1080", ValueType.INTEGER, "geocoding", "Geocoding proxy port"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.username",
+                new SettingDefinition("geocoding.proxy.username", "", ValueType.STRING, "geocoding", "Geocoding proxy username (SOCKS4: user ID)"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.password",
+                new SettingDefinition("geocoding.proxy.password", "", ValueType.ENCRYPTED, "geocoding", "Geocoding proxy password, SOCKS5 only (encrypted)"));
+        SETTING_DEFINITIONS.put("geocoding.proxy.non-proxy-hosts",
+                new SettingDefinition("geocoding.proxy.non-proxy-hosts", "", ValueType.STRING, "geocoding", "Provider hosts that bypass the geocoding proxy (comma-separated, * wildcards)"));
         SETTING_DEFINITIONS.put("geocoding.cache.max-bbox-area-km2",
                 new SettingDefinition("geocoding.cache.max-bbox-area-km2", "5000", ValueType.INTEGER, "geocoding", "Maximum provider bounding box area accepted for cache matching"));
         SETTING_DEFINITIONS.put("geocoding.reconcile.item.max-attempts",

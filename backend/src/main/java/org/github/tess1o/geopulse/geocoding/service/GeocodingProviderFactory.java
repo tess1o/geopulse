@@ -7,10 +7,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
 import org.github.tess1o.geopulse.geocoding.adapter.NominatimResponseAdapter;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
 import org.github.tess1o.geopulse.geocoding.client.CustomHeadersRequestFilter;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.NominatimRestClient;
 import org.github.tess1o.geopulse.geocoding.client.PhotonRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
@@ -31,9 +32,8 @@ import org.github.tess1o.geopulse.integration.service.ExternalIntegrationHealthS
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.locationtech.jts.geom.Point;
 
-import java.net.URI;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /**
  * Factory service to handle multiple geocoding providers with failover.
@@ -55,6 +55,7 @@ public class GeocodingProviderFactory {
     private final NominatimResponseAdapter nominatimAdapter;
     private final String nominatimUserAgent;
     private final ExternalIntegrationHealthService integrationHealthService;
+    private final GeocodingRestClientFactory clientFactory;
 
     @Inject
     public GeocodingProviderFactory(NominatimGeocodingService nominatimService,
@@ -68,6 +69,7 @@ public class GeocodingProviderFactory {
                                     PhotonResponseAdapter photonAdapter,
                                     NominatimResponseAdapter nominatimAdapter,
                                     ExternalIntegrationHealthService integrationHealthService,
+                                    GeocodingRestClientFactory clientFactory,
                                     @ConfigProperty(name = "quarkus.rest-client.nominatim-api.user-agent", defaultValue = "GeoPulse/1.0") String nominatimUserAgent) {
         this.nominatimService = nominatimService;
         this.googleMapsService = googleMapsService;
@@ -80,6 +82,7 @@ public class GeocodingProviderFactory {
         this.photonAdapter = photonAdapter;
         this.nominatimAdapter = nominatimAdapter;
         this.integrationHealthService = integrationHealthService;
+        this.clientFactory = clientFactory;
         this.nominatimUserAgent = nominatimUserAgent;
     }
 
@@ -221,8 +224,8 @@ public class GeocodingProviderFactory {
        if (provider.isEmpty()) return Uni.createFrom().failure(new GeocodingException("Unknown or disabled provider: " + providerName));
        var entity = provider.get();
        return switch (entity.getType().toLowerCase(Locale.ROOT)) {
-           case "photon" -> buildPhotonClient(entity)
-                   .getAddressCandidates(point.getX(), point.getY(), sanitizePhotonLanguage(entity.getLanguage()), null, 10)
+           case "photon" -> withPhotonClient(entity, client -> client
+                           .getAddressCandidates(point.getX(), point.getY(), sanitizePhotonLanguage(entity.getLanguage()), null, 10))
                    .map(response -> photonAdapter.adaptCandidates(response, point, providerDisplayName(entity)));
            case "nominatim" -> callCustomNominatim(entity, point)
                    .map(result -> List.of(new GeocodingCandidate(result, null, result.getFormattedDisplayName())));
@@ -410,8 +413,8 @@ public class GeocodingProviderFactory {
 
     private Uni<FormattableGeocodingResult> callCustomPhoton(CustomGeocodingProviderEntity entity, Point requestCoordinates) {
         String language = sanitizePhotonLanguage(entity.getLanguage());
-        return buildPhotonClient(entity)
-                .getAddress(requestCoordinates.getX(), requestCoordinates.getY(), language, null)
+        return withPhotonClient(entity, client -> client
+                        .getAddress(requestCoordinates.getX(), requestCoordinates.getY(), language, null))
                 .map(response -> photonAdapter.adapt(response, requestCoordinates, providerDisplayName(entity)))
                 .onItem().ifNull().failWith(() -> new GeocodingException(providerDisplayName(entity) + " adapter returned null result"))
                 .onFailure().transform(failure -> new GeocodingException(providerDisplayName(entity) + " geocoding failed", failure));
@@ -428,15 +431,15 @@ public class GeocodingProviderFactory {
         Double biasLon = biasCenter == null ? null : biasCenter.getX();
         int safeLimit = Math.max(1, Math.min(limit, 20));
 
-        return buildPhotonClient(entity)
-                .search(safeQuery, safeLimit, biasLat, biasLon, biasCenter == null ? null : 12, language, language, null)
+        return withPhotonClient(entity, client -> client
+                        .search(safeQuery, safeLimit, biasLat, biasLon, biasCenter == null ? null : 12, language, language, null))
                 .map(response -> mapCustomPhotonSearchResponse(response, biasCenter, providerDisplayName(entity)))
                 .onFailure().transform(failure -> new GeocodingException(providerDisplayName(entity) + " forward search failed", failure));
     }
 
     private Uni<FormattableGeocodingResult> callCustomNominatim(CustomGeocodingProviderEntity entity, Point requestCoordinates) {
-        return buildNominatimClient(entity)
-                .getAddress("json", requestCoordinates.getX(), requestCoordinates.getY(), entity.getLanguage())
+        return withNominatimClient(entity, client -> client
+                        .getAddress("json", requestCoordinates.getX(), requestCoordinates.getY(), entity.getLanguage()))
                 .map(response -> nominatimAdapter.adapt(response, requestCoordinates, providerDisplayName(entity)))
                 .onItem().ifNull().failWith(() -> new GeocodingException(providerDisplayName(entity) + " adapter returned null result"))
                 .onFailure().transform(failure -> new GeocodingException(providerDisplayName(entity) + " geocoding failed", failure));
@@ -448,8 +451,8 @@ public class GeocodingProviderFactory {
             return Uni.createFrom().item(List.of());
         }
 
-        return buildNominatimClient(entity)
-                .search("jsonv2", safeQuery, Math.max(1, Math.min(limit, 20)), 1, buildSearchViewbox(biasCenter), 0, entity.getLanguage())
+        return withNominatimClient(entity, client -> client
+                        .search("jsonv2", safeQuery, Math.max(1, Math.min(limit, 20)), 1, buildSearchViewbox(biasCenter), 0, entity.getLanguage()))
                 .map(results -> {
                     List<GeocodingSearchResult> mapped = new ArrayList<>();
                     if (results == null) {
@@ -476,26 +479,16 @@ public class GeocodingProviderFactory {
                 .onFailure().transform(failure -> new GeocodingException(providerDisplayName(entity) + " forward search failed", failure));
     }
 
-    private PhotonRestClient buildPhotonClient(CustomGeocodingProviderEntity entity) {
-        return RestClientBuilder.newBuilder()
-                .baseUri(URI.create(entity.getUrl()))
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .property("microprofile.rest.client.disable.default.mapper", true)
-                .register(new CustomHeadersRequestFilter(customProviderService.decryptHeaders(entity)))
-                .build(PhotonRestClient.class);
+    private <T> Uni<T> withPhotonClient(CustomGeocodingProviderEntity entity, Function<PhotonRestClient, Uni<T>> call) {
+        return clientFactory.withClient(PhotonRestClient.class, GeocodingClientOptions.runtimeUrl(entity.getUrl())
+                .withProvider(new CustomHeadersRequestFilter(customProviderService.decryptHeaders(entity))), call);
     }
 
-    private NominatimRestClient buildNominatimClient(CustomGeocodingProviderEntity entity) {
+    private <T> Uni<T> withNominatimClient(CustomGeocodingProviderEntity entity, Function<NominatimRestClient, Uni<T>> call) {
         Map<String, String> headers = new LinkedHashMap<>(customProviderService.decryptHeaders(entity));
         headers.putIfAbsent("User-Agent", nominatimUserAgent);
-        return RestClientBuilder.newBuilder()
-                .baseUri(URI.create(entity.getUrl()))
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .property("microprofile.rest.client.disable.default.mapper", true)
-                .register(new CustomHeadersRequestFilter(headers))
-                .build(NominatimRestClient.class);
+        return clientFactory.withClient(NominatimRestClient.class, GeocodingClientOptions.runtimeUrl(entity.getUrl())
+                .withProvider(new CustomHeadersRequestFilter(headers)), call);
     }
 
     private String providerDisplayName(CustomGeocodingProviderEntity entity) {

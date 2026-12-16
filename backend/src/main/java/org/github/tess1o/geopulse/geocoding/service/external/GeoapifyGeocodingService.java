@@ -8,8 +8,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.geocoding.adapter.GeoapifyResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.GeoapifyRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.exception.GeocodingException;
@@ -27,15 +29,18 @@ import java.util.function.Function;
 @Slf4j
 public class GeoapifyGeocodingService {
 
-    private final GeoapifyRestClient geoapifyClient;
+    private final GeocodingRestClientFactory clientFactory;
+    private final String baseUrl;
     private final GeoapifyResponseAdapter adapter;
     private final GeocodingConfigurationService configService;
 
     @Inject
-    public GeoapifyGeocodingService(@RestClient GeoapifyRestClient geoapifyClient,
+    public GeoapifyGeocodingService(GeocodingRestClientFactory clientFactory,
                                     GeoapifyResponseAdapter adapter,
-                                    GeocodingConfigurationService configService) {
-        this.geoapifyClient = geoapifyClient;
+                                    GeocodingConfigurationService configService,
+                                    @ConfigProperty(name = "quarkus.rest-client.geoapify-api.url") String baseUrl) {
+        this.clientFactory = clientFactory;
+        this.baseUrl = baseUrl;
         this.adapter = adapter;
         this.configService = configService;
     }
@@ -68,8 +73,8 @@ public class GeoapifyGeocodingService {
         double latitude = requestCoordinates.getY();
         String language = configService.getGeoapifyLanguage().orElse(null);
 
-        return (candidates ? geoapifyClient.reverseGeocodeCandidates(latitude, longitude, apiKey, language, 10)
-                : geoapifyClient.reverseGeocode(latitude, longitude, apiKey, language))
+        return withClient(client -> candidates ? client.reverseGeocodeCandidates(latitude, longitude, apiKey, language, 10)
+                : client.reverseGeocode(latitude, longitude, apiKey, language))
                 .map(response -> adapt.apply(response))
                 .onItem().ifNull().failWith(() -> new GeocodingException("Geoapify adapter returned null result"))
                 .onFailure().transform(failure -> {
@@ -111,7 +116,7 @@ public class GeoapifyGeocodingService {
                 ? null
                 : String.format("proximity:%.6f,%.6f", biasCenter.getX(), biasCenter.getY());
 
-        return geoapifyClient.forwardGeocode(safeQuery, safeLimit, apiKey, language, bias)
+        return withClient(client -> client.forwardGeocode(safeQuery, safeLimit, apiKey, language, bias))
                 .map(response -> mapSearchResponse(response, biasCenter, safeLimit))
                 .onFailure().transform(failure -> {
                     log.error("Geoapify forward search failed for query='{}'", safeQuery, failure);
@@ -166,5 +171,9 @@ public class GeoapifyGeocodingService {
             }
         }
         return fallbackPoint;
+    }
+
+    private <T> Uni<T> withClient(Function<GeoapifyRestClient, Uni<T>> call) {
+        return clientFactory.withClient(GeoapifyRestClient.class, GeocodingClientOptions.startupUrl(baseUrl), call);
     }
 }

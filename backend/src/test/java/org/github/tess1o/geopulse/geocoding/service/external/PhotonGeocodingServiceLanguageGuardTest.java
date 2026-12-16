@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.geocoding.service.external;
 
 import io.smallrye.mutiny.Uni;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.FixedClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.PhotonRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.model.photon.PhotonResponse;
@@ -86,6 +87,11 @@ class PhotonGeocodingServiceLanguageGuardTest {
         }
 
         @Override
+        public Optional<String> getPhotonUrl() {
+            return Optional.empty();
+        }
+
+        @Override
         public Optional<String> getPhotonLanguage() {
             if (photonLanguage == null || photonLanguage.isBlank()) {
                 return Optional.empty();
@@ -95,18 +101,10 @@ class PhotonGeocodingServiceLanguageGuardTest {
     }
 
     private static final class TestPhotonService extends PhotonGeocodingService {
-        private final PhotonRestClient client;
-
         private TestPhotonService(PhotonResponseAdapter adapter,
                                   GeocodingConfigurationService configService,
                                   PhotonRestClient client) {
-            super(adapter, configService, "http://photon.local");
-            this.client = client;
-        }
-
-        @Override
-        PhotonRestClient getClient() {
-            return client;
+            super(adapter, configService, new FixedClientFactory(client), "http://photon.local");
         }
     }
 

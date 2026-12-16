@@ -181,6 +181,34 @@ export const SETTING_METADATA = {
     label: 'ChibiGeo Delay',
     description: 'Delay between ChibiGeo requests (milliseconds)'
   },
+  'geocoding.proxy.enabled': {
+    label: 'Use SOCKS Proxy',
+    description: 'Send all geocoding provider requests, including custom providers, through a SOCKS proxy'
+  },
+  'geocoding.proxy.type': {
+    label: 'Proxy Type',
+    description: 'SOCKS5, or SOCKS4 (sent as SOCKS4a so the proxy resolves host names)'
+  },
+  'geocoding.proxy.host': {
+    label: 'Proxy Host',
+    description: 'Host name or IP address of the proxy, without scheme or port'
+  },
+  'geocoding.proxy.port': {
+    label: 'Proxy Port',
+    description: 'Port of the SOCKS proxy (usually 1080)'
+  },
+  'geocoding.proxy.username': {
+    label: 'Proxy Username',
+    description: 'Optional. SOCKS5: needs a password too. SOCKS4: sent as the user ID'
+  },
+  'geocoding.proxy.password': {
+    label: 'Proxy Password',
+    description: 'SOCKS5 only (encrypted, enter to update)'
+  },
+  'geocoding.proxy.non-proxy-hosts': {
+    label: 'Bypass Hosts',
+    description: 'Provider hosts that connect directly: comma-separated host names or IPs, * wildcards (e.g. *.lan, 192.168.*). No CIDR ranges'
+  },
   'geocoding.cache.max-bbox-area-km2': {
     label: 'Cache BBox Limit',
     description: 'Maximum provider bounding box area accepted for geocoding cache matching'

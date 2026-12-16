@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.github.tess1o.geopulse.admin.service.SystemSettingsService;
+import org.github.tess1o.geopulse.geocoding.proxy.GeocodingProxySettings;
 import org.github.tess1o.geopulse.geocoding.service.CustomGeocodingProviderService;
 
 import java.util.Locale;
@@ -231,6 +232,15 @@ public class GeocodingConfigurationService {
     public Optional<String> getChibiGeoLanguage() {
         String language = settingsService.getString("geocoding.chibigeo.language");
         return optionalText(language);
+    }
+
+    /**
+     * SOCKS proxy for all geocoding provider requests.
+     *
+     * @throws IllegalArgumentException when the proxy is enabled but its settings are invalid
+     */
+    public GeocodingProxySettings getProxySettings() {
+        return GeocodingProxySettings.from(settingsService::getString);
     }
 
     private Optional<String> optionalText(String value) {

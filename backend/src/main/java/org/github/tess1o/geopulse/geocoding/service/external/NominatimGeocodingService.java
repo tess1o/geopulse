@@ -7,7 +7,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.NominatimRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
@@ -22,7 +23,6 @@ import org.locationtech.jts.geom.Point;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -35,38 +35,31 @@ public class NominatimGeocodingService {
 
     private final NominatimResponseAdapter adapter;
     private final GeocodingConfigurationService configService;
+    private final GeocodingRestClientFactory clientFactory;
     private final String defaultUrl;
     private final String userAgent;
 
     @Inject
     public NominatimGeocodingService(NominatimResponseAdapter adapter,
                                      GeocodingConfigurationService configService,
+                                     GeocodingRestClientFactory clientFactory,
                                      @ConfigProperty(name = "quarkus.rest-client.nominatim-api.url") String defaultUrl,
                                      @ConfigProperty(name = "quarkus.rest-client.nominatim-api.user-agent", defaultValue = "GeoPulse/1.0") String userAgent) {
         this.adapter = adapter;
         this.configService = configService;
+        this.clientFactory = clientFactory;
         this.defaultUrl = defaultUrl;
         this.userAgent = userAgent;
     }
 
     /**
-     * Get the Nominatim REST client with the current configured URL.
-     * Builds client dynamically to support runtime URL changes.
+     * Call Nominatim with a client for the current configured URL.
+     * Builds the client per call to support runtime URL and proxy changes.
      */
-    private NominatimRestClient getClient() {
+    private <T> Uni<T> withClient(Function<NominatimRestClient, Uni<T>> call) {
         String url = configService.getNominatimUrl().orElse(defaultUrl);
-        try {
-            return RestClientBuilder.newBuilder()
-                    .baseUri(URI.create(url))
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
-                    .property("microprofile.rest.client.disable.default.mapper", true)
-                    .property("User-Agent", userAgent)
-                    .build(NominatimRestClient.class);
-        } catch (Exception e) {
-            log.error("Failed to build Nominatim REST client with URL: {}", url, e);
-            throw new IllegalStateException("Failed to build Nominatim REST client", e);
-        }
+        return clientFactory.withClient(NominatimRestClient.class,
+                GeocodingClientOptions.runtimeUrl(url).withProperty("User-Agent", userAgent), call);
     }
 
     /**
@@ -110,8 +103,7 @@ public class NominatimGeocodingService {
             log.debug("Calling Nominatim reverse geocoding without a language header");
         }
 
-        NominatimRestClient client = getClient();
-        return client.getAddress("json", longitude, latitude, language)
+        return withClient(client -> client.getAddress("json", longitude, latitude, language))
                 .map(response -> {
                     log.debug("Nominatim response received");
                     return adapt.apply(response);
@@ -169,7 +161,7 @@ public class NominatimGeocodingService {
         String language = configService.getNominatimLanguage().orElse(null);
         String viewbox = buildSearchViewbox(biasCenter);
 
-        return getClient().search("jsonv2", safeQuery, safeLimit, 1, viewbox, 0, language)
+        return withClient(client -> client.search("jsonv2", safeQuery, safeLimit, 1, viewbox, 0, language))
                 .map(results -> {
                     List<GeocodingSearchResult> mapped = new ArrayList<>();
                     if (results == null || results.isEmpty()) {
