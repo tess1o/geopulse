@@ -1,6 +1,7 @@
 package org.github.tess1o.geopulse.geocoding.client;
 
 import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.inject.Vetoed;
 import org.github.tess1o.geopulse.geocoding.exception.GeocodingException;
 import org.github.tess1o.geopulse.geocoding.proxy.GeocodingProxySettings;
 import org.junit.jupiter.api.Tag;
@@ -28,6 +29,7 @@ class GeocodingRestClientFactoryTest {
         }
     }
 
+    @Vetoed // not a bean: the inherited @ApplicationScoped would make the factory type ambiguous in Quarkus tests
     static final class RecordingFactory extends GeocodingRestClientFactory {
         final List<TrackedClient> created = new ArrayList<>();
         GeocodingProxySettings proxy = GeocodingProxySettings.DISABLED;

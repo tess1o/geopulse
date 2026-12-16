@@ -8,6 +8,7 @@ import org.github.tess1o.geopulse.digest.model.*;
         ActivityChartData.class,
         DigestHighlight.class,
         DigestReplay.class,
+        DigestReplayDestination.class,
         DigestMetrics.class,
         DigestReplayPathPoint.class,
         DigestReplayTrip.class,

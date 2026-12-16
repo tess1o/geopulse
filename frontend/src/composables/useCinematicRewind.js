@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, unref, watch } from 'vue'
-import { selectPlacePhotos, selectTripPhotos } from '@/utils/photoMemoryCuration'
-import { TRIP_FOLLOW_MS, buildTripPhases } from '@/maps/shared/cinematicCamera'
+import { selectJourneyPhotos, selectPlacePhotos, selectTripPhotos } from '@/utils/photoMemoryCuration'
+import { TRIP_FOLLOW_MS, buildJourneyPhases, buildTripPhases } from '@/maps/shared/cinematicCamera'
 
 export const CINEMATIC_SCENE_DURATIONS = Object.freeze({
   intro: 3000,
@@ -10,12 +10,18 @@ export const CINEMATIC_SCENE_DURATIONS = Object.freeze({
 })
 // The replay API returns one chapter per active month (or per seven days of a month), so the film covers them all.
 export const MAX_CINEMATIC_TRIPS = 12
-// A full reel of four photos gets a little more travel time, so each still shows for over a second.
-export const FULL_REEL_EXTRA_FOLLOW_MS = 1000
-// A place with photos stays on screen longer, so each still shows for over a second.
+// Every photo stays on screen at least this long; a scene with more photos lasts longer instead of rushing them.
+export const PHOTO_DWELL_MS = 1600
+// A place with photos stays on screen longer.
 export const PLACE_PHOTOS_EXTRA_MS = 2000
 // A place's photos play from the camera's arrival (40 % in) until just before the scene ends.
 export const PLACE_PHOTO_WINDOW = Object.freeze({ start: 0.4, end: 0.95 })
+// A journey travels there and back in these times; the stay in between lasts as long as its photos need.
+export const JOURNEY_OUTBOUND_MS = 3000
+export const JOURNEY_RETURN_MS = 1800
+export const JOURNEY_STAY_MS = 4000
+// The stay's photos start once the camera has settled over the destination.
+export const JOURNEY_STAY_PHOTO_START = 0.15
 
 export const isValidRewindPlace = (place) => {
   const [latitude, longitude] = Array.isArray(place?.coordinates) ? place.coordinates : []
@@ -23,32 +29,68 @@ export const isValidRewindPlace = (place) => {
     && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
 }
 
-const byStartTime = (first, second) => String(first.startTime).localeCompare(String(second.startTime))
+const byStartTime = (first, second) => String(first.trip.startTime).localeCompare(String(second.trip.startTime))
 
-/** The film's trips in date order, each with its own photos; a photo is used by one scene only. */
-const selectFilmTrips = (trips, photos, usedPhotoIds) => {
-  return [...trips].sort(byStartTime).slice(0, MAX_CINEMATIC_TRIPS).map((trip) => {
-    const tripPhotos = selectTripPhotos(trip, photos, usedPhotoIds)
-    tripPhotos.forEach((photo) => usedPhotoIds.add(photo.id))
-    return { trip, photos: tripPhotos }
-  })
+/** A journey to somewhere: there, a stay with its photos, and back. Other trips draw their route as one. */
+export const isDestinationJourney = (trip) => trip?.kind === 'JOURNEY' && Number.isFinite(trip?.destination?.latitude)
+  && Number.isFinite(trip?.destination?.longitude)
+
+// Home is where most journeys left from; a single trip that ends there does not collect the photos taken at home.
+const homeNameOf = (trips) => {
+  const counts = new Map()
+  trips.filter((trip) => trip?.kind === 'JOURNEY' && trip.originName)
+    .forEach((trip) => counts.set(trip.originName, (counts.get(trip.originName) || 0) + 1))
+  return [...counts.entries()].sort((first, second) => second[1] - first[1])[0]?.[0] || null
 }
 
-export const buildCinematicStory = ({ trips = [], topPlaces = [], photos = [] }) => {
-  const usedPhotoIds = new Set()
-  const tripScenes = selectFilmTrips(trips, photos, usedPhotoIds).map(({ trip, photos: tripPhotos }) => {
-    const phases = buildTripPhases({
-      followMs: TRIP_FOLLOW_MS + (tripPhotos.length >= 4 ? FULL_REEL_EXTRA_FOLLOW_MS : 0)
+const tripScene = (trip, photos) => {
+  if (isDestinationJourney(trip)) {
+    const stayMs = Math.max(JOURNEY_STAY_MS, Math.ceil(photos.length * PHOTO_DWELL_MS / (1 - JOURNEY_STAY_PHOTO_START)))
+    const phases = buildJourneyPhases({
+      outboundMs: Number.isInteger(trip.arrivalPathIndex) ? JOURNEY_OUTBOUND_MS : 0,
+      stayMs,
+      returnMs: Number.isInteger(trip.departurePathIndex) ? JOURNEY_RETURN_MS : 0
     })
-    return { type: 'trip', durationMs: phases.durationMs, phases, trip, photos: tripPhotos }
-  })
+    return { type: 'journey', durationMs: phases.durationMs, phases, trip, photos }
+  }
+  const phases = buildTripPhases({ followMs: Math.max(TRIP_FOLLOW_MS, photos.length * PHOTO_DWELL_MS) })
+  return { type: 'trip', durationMs: phases.durationMs, phases, trip, photos }
+}
+
+/**
+ * The film's trips in date order, each with its own photos; a photo is used by one scene only. `chapterPhotos`
+ * holds the photos found for each trip's own time window (same order as `trips`); without it every trip picks from
+ * `photos`.
+ */
+const selectFilmTrips = (trips, photos, chapterPhotos, usedPhotoIds) => {
+  const homeName = homeNameOf(trips)
+  return trips.map((trip, index) => ({ trip, candidates: Array.isArray(chapterPhotos) ? (chapterPhotos[index] || []) : photos }))
+    .sort(byStartTime)
+    .slice(0, MAX_CINEMATIC_TRIPS)
+    .map(({ trip, candidates }) => {
+      const tripPhotos = trip?.kind === 'JOURNEY'
+        ? selectJourneyPhotos(trip, candidates, usedPhotoIds)
+        : selectTripPhotos(trip, candidates, usedPhotoIds, { homeName })
+      tripPhotos.forEach((photo) => usedPhotoIds.add(photo.id))
+      return { trip, photos: tripPhotos }
+    })
+}
+
+export const buildCinematicStory = ({ trips = [], topPlaces = [], photos = [], chapterPhotos = null }) => {
+  const usedPhotoIds = new Set()
+  const tripScenes = selectFilmTrips(trips, photos, chapterPhotos, usedPhotoIds)
+    .map(({ trip, photos: tripPhotos }) => tripScene(trip, tripPhotos))
   const placeScenes = tripScenes.length === 0
     ? topPlaces.filter(isValidRewindPlace).slice(0, 5).map((place) => {
         const placePhotos = selectPlacePhotos(place, photos, usedPhotoIds)
         placePhotos.forEach((photo) => usedPhotoIds.add(photo.id))
+        const photoWindow = PLACE_PHOTO_WINDOW.end - PLACE_PHOTO_WINDOW.start
         return {
           type: 'place',
-          durationMs: CINEMATIC_SCENE_DURATIONS.place + (placePhotos.length > 0 ? PLACE_PHOTOS_EXTRA_MS : 0),
+          durationMs: Math.max(
+            CINEMATIC_SCENE_DURATIONS.place + (placePhotos.length > 0 ? PLACE_PHOTOS_EXTRA_MS : 0),
+            Math.ceil(placePhotos.length * PHOTO_DWELL_MS / photoWindow)
+          ),
           place,
           photos: placePhotos
         }

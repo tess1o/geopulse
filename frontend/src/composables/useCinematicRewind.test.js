@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildCinematicStory, isValidRewindPlace, useCinematicRewind } from './useCinematicRewind'
+import { JOURNEY_STAY_PHOTO_START, PHOTO_DWELL_MS, buildCinematicStory, isValidRewindPlace, useCinematicRewind } from './useCinematicRewind'
 
 const trip = (month, distanceMeters = 1000) => ({
   id: month,
@@ -58,16 +58,51 @@ describe('cinematic Rewind story', () => {
     expect(tripScenes.map((scene) => scene.photos.map((photo) => photo.id))).toEqual([['shared'], []])
   })
 
-  it('gives a trip with a full reel of four photos one more second of travel, and only that trip', () => {
+  it('gives every photo of a trip at least 1.6 s while the camera travels, and only that trip more time', () => {
     const destination = { latitude: 5, longitude: 5 }
     const photos = ['13', '15', '18', '21'].map((hour) => photoDuring(`sofia-${hour}`, 4, { takenAt: `2026-04-05T${hour}:00:00Z`, ...destination }))
     const tripScenes = buildCinematicStory({ trips: [trip(4), trip(6)], photos }).filter((scene) => scene.type === 'trip')
 
     expect(tripScenes[0].photos).toHaveLength(4)
-    expect(tripScenes[0].durationMs).toBe(8000)
+    const reelMs = (tripScenes[0].phases.followEnd - tripScenes[0].phases.flightEnd) * tripScenes[0].durationMs
+    expect(reelMs / 4).toBeGreaterThanOrEqual(PHOTO_DWELL_MS - 1)
     expect(tripScenes[1].durationMs).toBe(7000)
     // The camera's phases stretch with the scene: the flight in still takes 1.5 s.
     expect(tripScenes[0].phases.flightEnd * tripScenes[0].durationMs).toBeCloseTo(1500)
+  })
+
+  it('films a journey as there, a stay with its photos, and back, each chapter with its own photos', () => {
+    const lviv = {
+      ...trip(8),
+      kind: 'JOURNEY',
+      startTime: '2026-08-01T08:00:00Z',
+      endTime: '2026-08-06T09:00:00Z',
+      nightsAway: 5,
+      originName: 'Home',
+      destination: { name: 'Lviv', latitude: 49.84, longitude: 24.03, nights: 5, arrivalTime: '2026-08-01T12:00:00Z', departureTime: '2026-08-06T05:00:00Z' },
+      arrivalPathIndex: 0,
+      departurePathIndex: 1
+    }
+    const atLviv = Array.from({ length: 10 }, (_, day) => photoDuring(`lviv-${day}`, 8, {
+      takenAt: `2026-08-0${2 + Math.floor(day / 2)}T${day % 2 ? '16' : '10'}:00:00Z`, latitude: 49.84, longitude: 24.03
+    }))
+    const september = trip(9)
+
+    const story = buildCinematicStory({ trips: [lviv, september], chapterPhotos: [atLviv, [photoDuring('sept', 9)]] })
+    const [journey, single] = story.filter((scene) => scene.type === 'journey' || scene.type === 'trip')
+
+    expect(journey.type).toBe('journey')
+    expect(journey.photos).toHaveLength(8)
+    expect(journey.photos.every((photo) => photo.id.startsWith('lviv'))).toBe(true)
+    const stayMs = (journey.phases.stayEnd - journey.phases.outboundEnd) * journey.durationMs
+    expect(stayMs * (1 - JOURNEY_STAY_PHOTO_START) / 8).toBeGreaterThanOrEqual(PHOTO_DWELL_MS - 1)
+    expect(single.photos.map((photo) => photo.id)).toEqual(['sept'])
+  })
+
+  it('films a journey without a known destination as one route', () => {
+    const named = { ...trip(3), kind: 'JOURNEY', name: 'Carpathians', destination: null }
+
+    expect(buildCinematicStory({ trips: [named] }).filter((scene) => scene.type === 'trip')).toHaveLength(1)
   })
 
   it('uses coordinate-bearing places only when the year has no trips', () => {

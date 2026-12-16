@@ -23,6 +23,18 @@ const { fetchYearlyReplay, fetchMonthlyReplay, layerUtils, imageService } = vi.h
 }))
 
 vi.mock('@/stores/digest', () => ({ useDigestStore: () => ({ fetchYearlyReplay, fetchMonthlyReplay }) }))
+// Immich answers a search with the photos taken in its window, as the real search does.
+const { immichStore } = vi.hoisted(() => ({
+  immichStore: {
+    isConfigured: false,
+    library: [],
+    fetchConfig: vi.fn(async () => {}),
+    searchPhotos: vi.fn(async function ({ startDate, endDate }) {
+      return { photos: immichStore.library.filter((item) => item.takenAt >= startDate && item.takenAt <= endDate) }
+    })
+  }
+}))
+vi.mock('@/stores/immich', () => ({ useImmichStore: () => immichStore }))
 vi.mock('@/utils/imageService', () => ({ imageService }))
 vi.mock('@/utils/calculationsHelpers', () => ({ formatDistanceRounded: (meters) => `${meters} m` }))
 const { appearance, profileStyle } = vi.hoisted(() => ({
@@ -51,7 +63,10 @@ vi.mock('@/composables/useTimezone', () => ({
       const month = { MMMM: 'long', MMM: 'short' }[pattern]
       return month ? new Date(value).toLocaleString('en-US', { month, timeZone: 'UTC' }) : String(value)
     },
-    formatDateDisplay: (value) => String(value)
+    formatDateDisplay: (value) => String(value),
+    create: (value) => ({ value, endOf: () => ({ value: `${String(value).slice(0, 7)}-31` }) }),
+    startOfDayUtc: (day) => `${day.value}T00:00:00Z`,
+    endOfDayUtc: (day) => `${day.value}T23:59:59Z`
   })
 }))
 vi.mock('@/maps/vector/utils/maplibreLayerUtils', async (importOriginal) => ({
@@ -76,13 +91,13 @@ vi.mock('@/components/dialogs/PhotoViewerDialog.vue', () => ({
 vi.mock('primevue/dialog', () => ({
   default: {
     name: 'Dialog',
-    props: ['visible'],
+    props: ['visible', 'pt'],
     emits: ['update:visible'],
-    template: '<div v-if="visible" class="dialog-stub"><slot /></div>'
+    template: '<div v-if="visible" class="dialog-stub" role="dialog" :aria-label="pt?.root?.[\'aria-label\']"><slot /></div>'
   }
 }))
 vi.mock('primevue/button', () => ({
-  default: { props: ['label'], emits: ['click'], template: '<button @click="$emit(\'click\')">{{ label }}</button>' }
+  default: { props: ['label', 'severity', 'outlined'], emits: ['click'], template: '<button class="p-button-stub" @click="$emit(\'click\')">{{ label }}</button>' }
 }))
 vi.mock('primevue/progressspinner', () => ({ default: { template: '<div class="spinner" />' } }))
 
@@ -149,9 +164,11 @@ const openPlayer = async ({
 } = {}) => {
   fetchYearlyReplay.mockResolvedValue({ year: 2026, trips })
   fetchMonthlyReplay.mockResolvedValue({ year: 2026, month, trips })
+  immichStore.isConfigured = photos.length > 0
+  immichStore.library = photos
   window.matchMedia = vi.fn(() => ({ matches: reducedMotion }))
   const wrapper = mount(CinematicRewindDialog, {
-    props: { visible: true, year: 2026, month, digest: { ...digest, topPlaces }, photosPayload: { photos, settled: true } },
+    props: { visible: true, year: 2026, month, digest: { ...digest, topPlaces } },
     attachTo: document.body
   })
   await flushPromises()
@@ -223,28 +240,28 @@ describe('CinematicRewindDialog', () => {
     const current = () => wrapper.find('.cinematic-reel-current img').attributes('src')
     const strip = () => wrapper.findAll('.cinematic-reel-strip li')
 
-    // Four photos earn one more second of travel: the trip runs 6000–14000 ms of an 18000 ms film, flying in
-    // until 7500 ms and travelling until 12000 ms, so each photo has 1125 ms.
-    expect(wrapper.findAll('.cinematic-controls span')[1].text()).toBe('00:18')
-    await seekTo(wrapper, Math.round((7_000 / 18_000) * 1000))
+    // Every photo gets 1.6 s while the camera travels: the trip runs 6000–15900 ms of a 19900 ms film, flying in
+    // until 7500 ms and travelling until 13900 ms.
+    expect(wrapper.findAll('.cinematic-controls span')[1].text()).toBe('00:19')
+    await seekTo(wrapper, Math.round((7_000 / 19_900) * 1000))
     expect(wrapper.find('.cinematic-reel').exists()).toBe(false)
 
-    await seekTo(wrapper, Math.round((8_000 / 18_000) * 1000))
+    await seekTo(wrapper, Math.round((8_000 / 19_900) * 1000))
     expect(current()).toBe('blob:/integrations/immich/photos/a/preview')
     expect(strip()).toHaveLength(1)
 
-    await seekTo(wrapper, Math.round((10_100 / 18_000) * 1000))
+    await seekTo(wrapper, Math.round((11_500 / 19_900) * 1000))
     expect(current()).toBe('blob:/integrations/immich/photos/c/preview')
     expect(strip()).toHaveLength(3)
     expect(strip()[2].classes()).toContain('current')
     expect(wrapper.find('.cinematic-reel-strip').attributes('aria-label')).toBe('Photo 3 of 4')
 
     // On the finished route the last photo stays, with all four in the strip.
-    await seekTo(wrapper, Math.round((13_000 / 18_000) * 1000))
+    await seekTo(wrapper, Math.round((14_500 / 19_900) * 1000))
     expect(current()).toBe('blob:/integrations/immich/photos/d/preview')
     expect(strip()).toHaveLength(4)
 
-    await seekTo(wrapper, Math.round((15_000 / 18_000) * 1000))
+    await seekTo(wrapper, Math.round((16_500 / 19_900) * 1000))
     expect(wrapper.find('.cinematic-reel').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -273,34 +290,92 @@ describe('CinematicRewindDialog', () => {
     wrapper.unmount()
   })
 
-  it('starts at once and holds a scene only until Immich serves its photos or the preload limit passes', async () => {
+  it('waits behind the photo panel until the first chapters\' photos are in, then holds a later scene for its own', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      imageService.loadAuthenticatedImage.mockImplementationOnce(() => new Promise(() => {}))
-      const { wrapper } = await openPlayer({ photos: [photo('stalled', 1)] })
+      let releaseMarch
+      imageService.loadAuthenticatedImage.mockImplementation(async (url) => {
+        if (url.includes('march')) await new Promise((resolve) => { releaseMarch = resolve })
+        return `blob:${url}`
+      })
+      const { wrapper } = await openPlayer({
+        trips: [trip(1), trip(2), trip(3)],
+        photos: [photo('january', 1), photo('february', 2), photo('march', 3)]
+      })
       const clock = () => wrapper.find('.cinematic-controls span').text()
+
+      // January and February are in, so the film starts; March is still loading.
+      expect(wrapper.find('.cinematic-gate').exists()).toBe(false)
       expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
 
-      // Into the trip, 7004 ms into a 17000 ms film: its photo is still loading, so the clock holds.
-      await seekTo(wrapper, Math.round((7_000 / 17_000) * 1000))
+      // Into March, 20004 ms into a 31000 ms film: its photo is still loading, so the clock holds.
+      await seekTo(wrapper, Math.round((20_000 / 31_000) * 1000))
       runFrame(0)
       runFrame(1_000)
       await flushPromises()
-      expect(clock()).toBe('00:07')
+      expect(clock()).toBe('00:20')
       expect(wrapper.find('.cinematic-buffering').text()).toBe('Loading photos…')
+      expect(wrapper.find('.cinematic-sr-only').text()).toBe('Loading photos…')
 
-      vi.advanceTimersByTime(8_000)
+      releaseMarch()
       await flushPromises()
       runFrame(2_000)
       await flushPromises()
-
-      expect(clock()).toBe('00:08')
+      expect(clock()).toBe('00:21')
       expect(wrapper.find('.cinematic-buffering').exists()).toBe(false)
-      expect(wrapper.find('.cinematic-reel').exists()).toBe(false)
+      expect(wrapper.find('.cinematic-sr-only').text()).toBe('March')
       wrapper.unmount()
     } finally {
+      imageService.loadAuthenticatedImage.mockImplementation(async (url) => {
+        if (url.includes('unreachable')) throw new Error('Immich unavailable')
+        return `blob:${url}`
+      })
       vi.useRealTimers()
     }
+  })
+
+  it('shows photo progress, then offers to keep waiting or play without photos instead of dropping them', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      immichStore.searchPhotos.mockImplementationOnce(() => new Promise(() => {}))
+      const { wrapper } = await openPlayer({ photos: [photo('january', 1)] })
+
+      expect(wrapper.find('.cinematic-gate').text()).toContain('Loading photos 0/1')
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Play')
+      expect(wrapper.find('.cinematic-sr-only').text()).toBe('Loading photos 0/1')
+
+      await vi.advanceTimersByTimeAsync(90_000)
+      await flushPromises()
+      expect(wrapper.find('.cinematic-gate').attributes('role')).toBe('alert')
+      expect(wrapper.find('.cinematic-gate').text()).toContain('Your photos are taking a while to load.')
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Play')
+
+      await wrapper.findAll('.cinematic-gate button').find((button) => button.text() === 'Play without photos').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.cinematic-gate').exists()).toBe(false)
+      expect(wrapper.find('.cinematic-notice').text()).toBe('Playing without photos')
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
+      wrapper.unmount()
+    } finally {
+      imageService.loadAuthenticatedImage.mockImplementation(async (url) => {
+        if (url.includes('unreachable')) throw new Error('Immich unavailable')
+        return `blob:${url}`
+      })
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a failed Immich search at once and searches again on request', async () => {
+    immichStore.searchPhotos.mockRejectedValueOnce(new Error('down')).mockRejectedValueOnce(new Error('down'))
+    const { wrapper } = await openPlayer({ photos: [photo('january', 1)] })
+
+    expect(wrapper.find('.cinematic-gate').text()).toContain('Could not load your photos from Immich.')
+    await wrapper.findAll('.cinematic-gate button').find((button) => button.text() === 'Keep waiting').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.cinematic-gate').exists()).toBe(false)
+    expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
+    wrapper.unmount()
   })
 
   it('draws on the user\'s own timeline tiles with their Appearance path colours and width', async () => {
@@ -352,7 +427,7 @@ describe('CinematicRewindDialog', () => {
 
     fetchYearlyReplay.mockResolvedValue({ year: 2026, trips: [trip(1)] })
     const failed = mount(CinematicRewindDialog, {
-      props: { visible: true, year: 2026, digest, photosPayload: { photos: [], settled: true } }
+      props: { visible: true, year: 2026, digest }
     })
     await flushPromises()
     failed.findComponent({ name: 'BaseMap' }).vm.$emit('map-warning', { code: 'vector_engine_init_failed' })
@@ -449,6 +524,7 @@ describe('CinematicRewindDialog', () => {
     expect(playButton(wrapper).attributes('aria-label')).toBe('Play')
     expect(frames).toEqual([])
     expect(map.jumpTo.mock.lastCall[0].pitch).toBe(0)
+    expect(wrapper.find('.cinematic-start').text()).toBe('Start')
 
     await seekTo(wrapper, Math.round((6_500 / 17_000) * 1000))
     const tripView = map.jumpTo.mock.lastCall[0]
@@ -521,12 +597,12 @@ describe('CinematicRewindDialog', () => {
     wrapper.unmount()
   })
 
-  it('names where a trip went, and a named trip by its name and its number of trips', async () => {
+  it('names where a trip went, and a named trip by its name and its nights away', async () => {
     const { wrapper } = await openPlayer({
       trips: [
         trip(3, { originName: 'Home', destinationName: 'Office', legCount: 1 }),
         trip(6, { originName: 'Home', destinationName: null, legCount: 1 }),
-        trip(9, { name: 'Lisbon', legCount: 3, movementType: 'FLIGHT' })
+        trip(9, { kind: 'JOURNEY', name: 'Lisbon', legCount: 3, nightsAway: 6, movementType: 'FLIGHT' })
       ]
     })
     const caption = () => wrapper.find('.cinematic-card--caption')
@@ -544,7 +620,7 @@ describe('CinematicRewindDialog', () => {
 
     await seekTo(wrapper, Math.round((24_000 / 31_000) * 1000))
     expect(caption().find('.cinematic-route').text()).toBe('Lisbon')
-    expect(caption().find('span').text()).toBe('3 trips · 9000 m · 1 hour')
+    expect(caption().find('span').text()).toBe('6 nights away · 9000 m')
     wrapper.unmount()
   })
 
@@ -559,6 +635,9 @@ describe('CinematicRewindDialog', () => {
 
     // intro 0–3000, overview 3000–6000, the place with its photo 6000–12000, closing 12000–16000.
     expect(wrapper.findAll('.cinematic-controls span')[1].text()).toBe('00:16')
+    await seekTo(wrapper, Math.round((4_000 / 16_000) * 1000))
+    expect(wrapper.find('.cinematic-card--caption h2').text()).toBe('1 place to remember')
+    expect(immichStore.searchPhotos).toHaveBeenLastCalledWith({ startDate: '2026-01-01T00:00:00Z', endDate: '2026-12-31T23:59:59.000Z' })
     await seekTo(wrapper, Math.round((7_000 / 16_000) * 1000))
     expect(wrapper.find('.cinematic-reel').exists()).toBe(false) // still flying in
 
@@ -582,6 +661,10 @@ describe('CinematicRewindDialog', () => {
     expect(viewer.props('photos').map((entry) => entry.id)).toEqual(['january'])
     expect(viewer.props('initialPhotoIndex')).toBe(0)
     expect(viewer.props('preloadedBlobUrlResolver')('january')).toBe('blob:/integrations/immich/photos/january/preview')
+
+    viewer.vm.$emit('update:visible', false)
+    await flushPromises()
+    expect(playButton(wrapper).attributes('aria-label')).toBe('Pause') // it was playing, so it plays on
     wrapper.unmount()
   })
 
@@ -645,28 +728,155 @@ describe('CinematicRewindDialog', () => {
     wrapper.unmount()
   })
 
-  it('waits for Immich to settle and ignores gallery updates once the film has started', async () => {
-    fetchYearlyReplay.mockResolvedValue({ year: 2026, trips: [trip(1)] })
-    window.matchMedia = vi.fn(() => ({ matches: false }))
-    const wrapper = mount(CinematicRewindDialog, {
-      props: { visible: true, year: 2026, digest, photosPayload: { photos: [], settled: false } }
-    })
-    await flushPromises()
-    expect(wrapper.findComponent({ name: 'BaseMap' }).exists()).toBe(false)
+  it('names the dialog and announces each chapter once for screen readers', async () => {
+    const { wrapper } = await openPlayer({ trips: [trip(3, { originName: 'Home', destinationName: 'Office' })] })
 
-    await wrapper.setProps({ photosPayload: { photos: [photo('january', 1)], settled: true } })
-    await flushPromises()
-    const map = createMap()
-    wrapper.findComponent({ name: 'BaseMap' }).vm.$emit('map-ready', map)
-    await flushPromises()
-    map.fire('idle')
-    await flushPromises()
-    expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
-
-    await wrapper.setProps({ photosPayload: { photos: [], settled: false } })
-    await flushPromises()
-    expect(wrapper.findComponent({ name: 'BaseMap' }).exists()).toBe(true)
-    expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
+    expect(wrapper.find('[role="dialog"]').attributes('aria-label')).toBe('Cinematic Rewind: 2026')
+    await seekTo(wrapper, Math.round((9_000 / 17_000) * 1000))
+    expect(wrapper.find('.cinematic-sr-only').text()).toBe('March: Home → Office')
     wrapper.unmount()
+  })
+
+  it('films a journey: the way there, a stay with its photos and nights, and the way back', async () => {
+    const setData = vi.fn()
+    layerUtils.getMapLibreSource.mockImplementation(() => ({ setData }))
+    const lviv = {
+      ...trip(8),
+      kind: 'JOURNEY',
+      startTime: '2026-08-01T08:00:00Z',
+      endTime: '2026-08-04T09:00:00Z',
+      nightsAway: 3,
+      originName: 'Home',
+      destinationName: 'Hotel Lviv',
+      destination: { name: 'Hotel Lviv', latitude: 49.84, longitude: 24.03, nights: 3, arrivalTime: '2026-08-01T09:00:00Z', departureTime: '2026-08-04T08:00:00Z' },
+      arrivalPathIndex: 1,
+      departurePathIndex: 4,
+      path: [
+        { latitude: 50.45, longitude: 30.52 },
+        { latitude: 49.84, longitude: 24.03 },
+        { latitude: 49.84, longitude: 24.03, breakBefore: true },
+        { latitude: 49.85, longitude: 24.04 },
+        { latitude: 49.84, longitude: 24.03, breakBefore: true },
+        { latitude: 50.45, longitude: 30.52 }
+      ]
+    }
+    const atHotel = { ...photo('hotel', 8), takenAt: '2026-08-02T12:00:00Z', latitude: 49.84, longitude: 24.03 }
+    const { wrapper } = await openPlayer({ trips: [lviv], photos: [atHotel] })
+    // The journey runs 6000–18300 ms: flight 1.5 s, there 3 s, stay 4 s, back 1.8 s, reveal 0.8 s, hold 1.2 s.
+    const total = 3000 + 3000 + 12_300 + 4000
+    expect(wrapper.findAll('.cinematic-controls span')[1].text()).toBe('00:22')
+
+    await seekTo(wrapper, Math.round((9_000 / total) * 1000))
+    expect(wrapper.find('.cinematic-reel').exists()).toBe(false)
+
+    await seekTo(wrapper, Math.round((13_000 / total) * 1000))
+    expect(wrapper.find('.cinematic-card--caption h2').text()).toBe('3 nights in Hotel Lviv')
+    expect(wrapper.find('.cinematic-reel-current img').attributes('src')).toBe('blob:/integrations/immich/photos/hotel/preview')
+    const drawn = setData.mock.calls.map(([data]) => data).findLast((data) => data.features?.[0]?.geometry?.type === 'LineString')
+    expect(drawn.features).toHaveLength(2) // the way there and the walk in town, never a line across the break
+
+    await seekTo(wrapper, Math.round((15_800 / total) * 1000))
+    expect(wrapper.find('.cinematic-reel').exists()).toBe(false)
+    expect(wrapper.find('.cinematic-card--caption h2').text()).toBe('August')
+    layerUtils.getMapLibreSource.mockImplementation(() => ({ setData: vi.fn() }))
+    wrapper.unmount()
+  })
+
+  it('films a day out and back as a day in the destination\'s city', async () => {
+    const dayOut = {
+      ...trip(6),
+      kind: 'JOURNEY',
+      startTime: '2026-06-20T07:44:10Z',
+      endTime: '2026-06-20T16:07:08Z',
+      distanceMeters: 225_827,
+      nightsAway: 0,
+      originName: 'Home',
+      destinationName: 'Цукерня Потоцких',
+      destination: { name: 'Цукерня Потоцких', city: 'Khmelnytskyi', latitude: 49.42, longitude: 26.99, nights: 0, arrivalTime: '2026-06-20T09:13:08Z', departureTime: '2026-06-20T14:14:38Z' },
+      arrivalPathIndex: 1,
+      departurePathIndex: 2,
+      path: [
+        { latitude: 49.55, longitude: 25.59 },
+        { latitude: 49.42, longitude: 26.99 },
+        { latitude: 49.42, longitude: 26.99, breakBefore: true },
+        { latitude: 49.55, longitude: 25.59 }
+      ]
+    }
+    const { wrapper } = await openPlayer({ trips: [dayOut] })
+    // Flight 1.5 s, there 3 s, the day 4 s, back 1.8 s, reveal and rest 2 s, from 6000 ms of a 22300 ms film.
+    const total = 3000 + 3000 + 12_300 + 4000
+
+    await seekTo(wrapper, Math.round((6_500 / total) * 1000))
+    expect(wrapper.find('.cinematic-card--chapter p').text()).toBe('Home → Khmelnytskyi')
+    await seekTo(wrapper, Math.round((9_000 / total) * 1000))
+    expect(wrapper.find('.cinematic-card--caption span').text()).toBe('Day trip · 225827 m')
+    await seekTo(wrapper, Math.round((12_000 / total) * 1000))
+    expect(wrapper.find('.cinematic-card--caption h2').text()).toBe('A day in Khmelnytskyi')
+    wrapper.unmount()
+  })
+
+  it('never draws a line across a break while the cursor glides over it', async () => {
+    const setData = vi.fn()
+    layerUtils.getMapLibreSource.mockImplementation(() => ({ setData }))
+    const gapped = trip(1, {
+      path: [
+        { latitude: 0, longitude: 1 },
+        { latitude: 0, longitude: 2 },
+        { latitude: 0, longitude: 10, breakBefore: true },
+        { latitude: 0, longitude: 11 }
+      ]
+    })
+    const { wrapper } = await openPlayer({ trips: [gapped] })
+
+    // Halfway along the route by distance, the cursor is inside the 2 → 10 gap.
+    await seekTo(wrapper, Math.round((9_250 / 17_000) * 1000))
+    const drawn = setData.mock.calls.map(([data]) => data).findLast((data) => data.features?.[0]?.geometry?.type === 'LineString'
+      && data.features.length === 1 && data.features[0].geometry.coordinates.length === 2)
+    expect(drawn.features[0].geometry.coordinates.map(([longitude]) => longitude)).toEqual([1, 2])
+    layerUtils.getMapLibreSource.mockImplementation(() => ({ setData: vi.fn() }))
+    wrapper.unmount()
+  })
+
+  it('offers a retry when the map style never loads', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fetchYearlyReplay.mockResolvedValue({ year: 2026, trips: [trip(1)] })
+      immichStore.isConfigured = false
+      window.matchMedia = vi.fn(() => ({ matches: false }))
+      const wrapper = mount(CinematicRewindDialog, { props: { visible: true, year: 2026, digest } })
+      await flushPromises()
+
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(wrapper.find('.cinematic-state--error').text()).toContain('The map could not load.')
+
+      await wrapper.find('.cinematic-state--error button').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.cinematic-state--error').exists()).toBe(false)
+      const map = createMap()
+      wrapper.findComponent({ name: 'BaseMap' }).vm.$emit('map-ready', map)
+      await flushPromises()
+      map.fire('idle')
+      await flushPromises()
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not start while the tab is hidden, and starts once it is shown', async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    try {
+      const { wrapper } = await openPlayer()
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Play')
+
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(playButton(wrapper).attributes('aria-label')).toBe('Pause')
+      wrapper.unmount()
+    } finally {
+      delete document.hidden
+    }
   })
 })

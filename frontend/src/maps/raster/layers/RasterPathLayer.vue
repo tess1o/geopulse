@@ -44,7 +44,7 @@ import {
 import { createRasterPathReplayController } from '@/maps/raster/layers/rasterPathLayer/replayController'
 import { MUTED_DAY_OPACITY } from '@/maps/shared/pathDayColoring'
 import { getMapCameraPadding, toLeafletCameraPadding } from '@/maps/shared/mapCameraPadding'
-import { buildAntimeridianReplayBounds } from '@/maps/shared/tripReplayMath'
+import { buildAntimeridianReplayBounds, unwrapReplayLongitudes } from '@/maps/shared/tripReplayMath'
 import {
   PATH_OUTLINE_EXTRA_WIDTH,
   SPEED_BAND_PALETTES,
@@ -425,6 +425,7 @@ const replayController = createRasterPathReplayController({
   getMap: () => props.map,
   getLayerHost: () => baseLayerRef.value,
   getHighlightedTrip: () => props.highlightedTrip,
+  getReplayPathPoints: () => tripHoverContext?.points,
   isVisible: () => props.visible,
   onReplayPlaying: () => {
     props.map?.closePopup?.()
@@ -704,19 +705,23 @@ const renderHighlightedTrip = (newTrip) => {
       return
     }
 
+    const coordinates = unwrapReplayLongitudes(tripPath.map(point => [point.longitude, point.latitude]))
+    tripPath.forEach((point, index) => { point.longitude = coordinates[index][0] })
     const tripCoords = tripPath.map(point => [point.latitude, point.longitude])
     const tripCoordinateSegments = highlightedData.renderedTripSegments.map(segment => (
       segment.map(point => [point.latitude, point.longitude])
     ))
     const startEndpoint = highlightedData.endpointMarkers.find((marker) => marker.markerType === 'start')
     const endEndpoint = highlightedData.endpointMarkers.find((marker) => marker.markerType === 'end')
+    if (startEndpoint) startEndpoint.longitude = tripPath[0].longitude
+    if (endEndpoint) endEndpoint.longitude = tripPath.at(-1).longitude
 
     const isCarTrip = isCarMovementType(newTrip.movementType)
     // Car trips stay solid even without speed bands; the dash is what marks non-car trips.
     const visualLines = isCarTrip && props.speedBandColors
-      ? highlightedData.highlightedSegments.segments.map((segment) => ({
-          latLngs: segment.latLngs,
-          color: props.speedBandColors[segment.speedBand] || props.speedBandColors.unknown,
+      ? tripCoordinateSegments.flatMap(segment => segment.slice(1).map((point, index) => [segment[index], point])).map((latLngs, index) => ({
+          latLngs,
+          color: props.speedBandColors[highlightedData.highlightedSegments.segments[index]?.speedBand] || props.speedBandColors.unknown,
           dashArray: null
         }))
       : tripCoordinateSegments.map((segment) => ({

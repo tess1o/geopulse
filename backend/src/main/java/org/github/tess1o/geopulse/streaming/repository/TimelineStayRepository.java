@@ -36,6 +36,47 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
      * @param to     end date (inclusive)
      * @return list of timeline stays ordered by timestamp
      */
+    /**
+     * The user's stays with a location overlapping {@code [from, toExclusive)}, oldest first, without entities: the
+     * stays starting in it and the one already under way at {@code from}, however long ago it began.
+     */
+    public List<StayPlace> findStayPlacesOverlapping(UUID userId, Instant from, Instant toExclusive) {
+        List<StayPlace> stays = new java.util.ArrayList<>(stayPlaces("""
+                        s.user.id = :userId AND s.timestamp < :from AND s.location IS NOT NULL
+                        ORDER BY s.timestamp DESC""", userId, from, null, 1));
+        stays.removeIf(stay -> !stay.end().isAfter(from));
+        stays.addAll(stayPlaces("""
+                        s.user.id = :userId AND s.timestamp >= :from AND s.timestamp < :to AND s.location IS NOT NULL
+                        ORDER BY s.timestamp""", userId, from, toExclusive, Integer.MAX_VALUE));
+        return stays;
+    }
+
+    private List<StayPlace> stayPlaces(String where, UUID userId, Instant from, Instant to, int limit) {
+        var query = getEntityManager().createQuery("""
+                        SELECT s.timestamp, s.stayDuration, cast(st_y(s.location) as double), cast(st_x(s.location) as double),
+                            s.locationName, f.id, g.id, coalesce(f.city, g.city)
+                        FROM TimelineStayEntity s LEFT JOIN s.favoriteLocation f LEFT JOIN s.geocodingLocation g
+                        WHERE\s""" + where, Object[].class)
+                .setParameter("userId", userId)
+                .setParameter("from", from)
+                .setMaxResults(limit);
+        if (to != null) {
+            query.setParameter("to", to);
+        }
+        return query.getResultStream()
+                .map(row -> new StayPlace((Instant) row[0], ((Number) row[1]).longValue(), ((Number) row[2]).doubleValue(),
+                        ((Number) row[3]).doubleValue(), (String) row[4], (Long) row[5], (Long) row[6], (String) row[7]))
+                .toList();
+    }
+
+    /** A stay as far as where and when: its place is a favorite, a geocoded location, or just its coordinates. */
+    public record StayPlace(Instant start, long durationSeconds, double latitude, double longitude, String name,
+                            Long favoriteId, Long geocodingId, String city) {
+        public Instant end() {
+            return start.plusSeconds(durationSeconds);
+        }
+    }
+
     public List<TimelineStayEntity> findByUserAndDateRange(UUID userId, Instant from, Instant to) {
         return find("user.id = ?1 and timestamp >= ?2 and timestamp <= ?3 order by timestamp",
                 userId, from, to).list();

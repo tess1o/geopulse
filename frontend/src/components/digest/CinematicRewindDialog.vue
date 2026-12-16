@@ -8,6 +8,7 @@
     :dismissable-mask="false"
     :draggable="false"
     :close-on-escape="false"
+    :pt="{ root: { 'aria-label': t('analytics.cinematicRewind.dialogLabel', { period: periodTitle }) } }"
     class="cinematic-rewind-dialog"
     @update:visible="handleDialogVisibility"
   >
@@ -21,12 +22,13 @@
       <button class="cinematic-close" type="button" :aria-label="t('analytics.cinematicRewind.close')" @click="close">
         <i class="pi pi-times"></i>
       </button>
+      <p class="cinematic-sr-only" role="status" aria-live="polite">{{ announcement }}</p>
 
-      <div v-if="loading || sessionPhotos === null" class="cinematic-state">
+      <div v-if="loading" class="cinematic-state">
         <ProgressSpinner />
         <p>{{ t('analytics.cinematicRewind.preparing') }}</p>
       </div>
-      <div v-else-if="loadError" class="cinematic-state cinematic-state--error">
+      <div v-else-if="loadError" class="cinematic-state cinematic-state--error" role="alert">
         <i class="pi pi-exclamation-triangle"></i>
         <h2>{{ t('analytics.cinematicRewind.loadFailed') }}</h2>
         <p>{{ loadError }}</p>
@@ -38,6 +40,7 @@
       </div>
       <template v-else>
         <BaseMap
+          :key="mapKey"
           map-id="cinematic-rewind-map"
           :center="initialMapCenter"
           :zoom="2"
@@ -56,15 +59,37 @@
           <i class="pi pi-desktop"></i>
           <h2>{{ t('analytics.cinematicRewind.unsupported') }}</h2>
         </div>
+        <div v-else-if="mapFailed" class="cinematic-state cinematic-state--overlay cinematic-state--error" role="alert">
+          <i class="pi pi-map"></i>
+          <h2>{{ t('analytics.cinematicRewind.mapFailed') }}</h2>
+          <Button :label="t('analytics.cinematicRewind.tryAgain')" icon="pi pi-refresh" @click="retryMap" />
+        </div>
 
         <div v-else class="cinematic-vignette" aria-hidden="true"></div>
-        <div v-if="projectionFallback && !unsupported" class="cinematic-notice">
-          {{ t('analytics.cinematicRewind.mercatorFallback') }}
-        </div>
+        <div v-if="notice && !unsupported" class="cinematic-notice">{{ notice }}</div>
         <div v-if="(buffering || waitingForPhotos) && !unsupported" class="cinematic-buffering">
           <i class="pi pi-spin pi-spinner"></i>
           {{ buffering ? t('analytics.cinematicRewind.loadingMap') : t('analytics.cinematicRewind.loadingPhotos') }}
         </div>
+
+        <section v-if="photoGate && !unsupported && !mapFailed" class="cinematic-gate" :role="photoGate.alert ? 'alert' : undefined">
+          <i v-if="photoGate.alert" class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <ProgressSpinner v-else class="cinematic-gate-spinner" stroke-width="5" />
+          <p>{{ photoGate.message }}</p>
+          <div class="cinematic-gate-actions">
+            <Button v-if="photoGate.alert" :label="t('analytics.cinematicRewind.keepWaiting')" icon="pi pi-refresh" @click="rewindPhotos.keepWaiting()" />
+            <Button :label="t('analytics.cinematicRewind.playWithoutPhotos')" severity="secondary" outlined @click="playWithoutPhotos" />
+          </div>
+        </section>
+        <button
+          v-else-if="showStartPrompt"
+          type="button"
+          class="cinematic-start"
+          @click="play"
+        >
+          <i class="pi pi-play" aria-hidden="true"></i>
+          {{ t('analytics.cinematicRewind.start') }}
+        </button>
 
         <Transition name="cinematic-card" mode="out-in">
         <section v-if="currentScene?.type === 'intro'" :key="currentSceneIndex" class="cinematic-card cinematic-card--hero">
@@ -75,11 +100,12 @@
 
         <section v-else-if="currentScene?.type === 'overview'" :key="currentSceneIndex" class="cinematic-card cinematic-card--caption">
           <p>{{ isMonthly ? t('analytics.cinematicRewind.overviewMonth') : t('analytics.cinematicRewind.overview') }}</p>
-          <h2>{{ t('analytics.cinematicRewind.placesAndRoutes', { places: metrics.citiesVisited || 0, trips: metrics.tripCount || 0 }) }}</h2>
+          <h2 v-if="highlightCount > 0">{{ t('analytics.cinematicRewind.highlightsFrom', { highlights: highlightCount, trips: metrics.tripCount || 0 }, highlightCount) }}</h2>
+          <h2 v-else>{{ t('analytics.cinematicRewind.placesToRemember', { count: placeCount }, placeCount) }}</h2>
         </section>
 
         <section
-          v-else-if="currentScene?.type === 'trip' && showChapterCard"
+          v-else-if="isTravelScene(currentScene) && showChapterCard"
           :key="`${currentSceneIndex}-chapter`"
           class="cinematic-card cinematic-card--chapter"
         >
@@ -87,7 +113,13 @@
           <p v-if="tripTitle(currentScene.trip)">{{ tripTitle(currentScene.trip) }}</p>
         </section>
 
-        <section v-else-if="currentScene?.type === 'trip'" :key="currentSceneIndex" class="cinematic-card cinematic-card--caption">
+        <section v-else-if="isStaying" :key="`${currentSceneIndex}-stay`" class="cinematic-card cinematic-card--caption">
+          <p>{{ chapterLabel(currentScene.trip) }}</p>
+          <h2>{{ stayTitle(currentScene.trip) }}</h2>
+          <span v-if="currentScene.trip.name">{{ currentScene.trip.name }}</span>
+        </section>
+
+        <section v-else-if="isTravelScene(currentScene)" :key="currentSceneIndex" class="cinematic-card cinematic-card--caption">
           <h2>{{ chapterLabel(currentScene.trip) }}</h2>
           <p v-if="tripTitle(currentScene.trip)" class="cinematic-route">{{ tripTitle(currentScene.trip) }}</p>
           <span>{{ tripDetails(currentScene.trip) }}</span>
@@ -160,7 +192,7 @@
             <i :class="isPlaying ? 'pi pi-pause' : 'pi pi-play'"></i>
           </button>
           <button type="button" :aria-label="t('analytics.cinematicRewind.next')" @click="nextScene"><i class="pi pi-step-forward"></i></button>
-          <span>{{ formatClock(elapsedMs) }}</span>
+          <span class="cinematic-clock">{{ formatClock(elapsedMs) }}</span>
           <input
             type="range"
             min="0"
@@ -170,7 +202,7 @@
             :aria-label="t('analytics.cinematicRewind.seek')"
             @input="seekFromInput"
           >
-          <span>{{ formatClock(totalDurationMs) }}</span>
+          <span class="cinematic-clock cinematic-clock--total">{{ formatClock(totalDurationMs) }}</span>
         </div>
       </template>
     </div>
@@ -181,7 +213,7 @@
     :photos="viewerPhotos"
     :initial-photo-index="viewerIndex"
     :allow-show-on-map="false"
-    :preloaded-blob-url-resolver="(photoId) => photoUrls.get(photoId)"
+    :preloaded-blob-url-resolver="(photoId) => rewindPhotos.urls.value.get(photoId)"
   />
 </template>
 
@@ -195,10 +227,18 @@ import BaseMap from '@/components/maps/BaseMap.vue'
 import PhotoViewerDialog from '@/components/dialogs/PhotoViewerDialog.vue'
 import { useDigestStore } from '@/stores/digest'
 import { useTimezone } from '@/composables/useTimezone'
-import { PLACE_PHOTO_WINDOW, buildCinematicStory, isValidRewindPlace, useCinematicRewind } from '@/composables/useCinematicRewind'
+import {
+  JOURNEY_STAY_PHOTO_START,
+  PLACE_PHOTO_WINDOW,
+  buildCinematicStory,
+  isValidRewindPlace,
+  useCinematicRewind
+} from '@/composables/useCinematicRewind'
+import { useRewindPhotos } from '@/composables/useRewindPhotos'
 import { buildTripReplayTimeline, resolveTripReplayCursor, unwrapReplayLongitudes } from '@/maps/shared/tripReplayMath'
 import {
   buildCinematicCameraPlan,
+  journeyRouteProgress,
   resolveCinematicCamera,
   resolveCinematicHome,
   tripRouteProgress
@@ -218,7 +258,6 @@ import {
 } from '@/maps/vector/utils/maplibreLayerUtils'
 import { formatDistanceRounded } from '@/utils/calculationsHelpers'
 import { formatDuration } from '@/utils/durationFormatter'
-import { imageService } from '@/utils/imageService'
 import { getMovementTypeEmoji } from '@/constants/movementTypes'
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
@@ -227,14 +266,14 @@ const props = defineProps({
   year: { type: Number, required: true },
   // The month of a monthly Rewind; null plays the whole year.
   month: { type: Number, default: null },
-  digest: { type: Object, default: () => ({}) },
-  photosPayload: { type: Object, default: () => ({ photos: [], settled: true }) }
+  digest: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['update:visible'])
 
 const { t } = useI18n()
 const timezone = useTimezone()
 const digestStore = useDigestStore()
+const rewindPhotos = useRewindPhotos()
 const playerRef = ref(null)
 const replayData = ref(null)
 const loading = ref(false)
@@ -244,23 +283,25 @@ const mapReady = ref(false)
 const initialMapIdle = ref(false)
 const unsupported = ref(false)
 const projectionFallback = ref(false)
-const photoUrls = ref(new Map())
-// The photos the film was opened with; later gallery updates must not rebuild (and restart) the story.
-const sessionPhotos = ref(null)
-// Per scene index: 'loading' or 'done'. Photos load a few scenes ahead of the film rather than all up front.
-const scenePhotoStatus = ref(new Map())
+// The map failed to load its style in time; a new key mounts a fresh map.
+const mapFailed = ref(false)
+const mapKey = ref(0)
+// The viewer chose to play without photos (Immich failed or is slow).
+const withoutPhotos = ref(false)
 const viewerVisible = ref(false)
 const viewerPhotos = ref([])
 const viewerIndex = ref(0)
 const reducedMotion = ref(false)
+const documentHidden = ref(typeof document !== 'undefined' && document.hidden)
 let loadToken = 0
-let photoLoadToken = 0
 let bufferTimer = null
 let pendingIdleHandler = null
 let styleLoadHandler = null
 let resizeHandler = null
+let mapInitTimer = null
 let tilesMissingSince = null
 let autoStarted = false
+let resumeAfterViewer = false
 const cameraPlan = ref([])
 // BaseMap takes [lat, lng] and re-centres on every new array, so this is set once per loaded replay.
 const initialMapCenter = ref([0, 0])
@@ -269,10 +310,8 @@ const initialMapCenter = ref([0, 0])
 const TILE_STALL_MS = 900
 const TILE_WAIT_MAX_MS = 2500
 const INITIAL_IDLE_MAX_MS = 4000
-// Immich can stall on an asset; a photo it has not served by then is left out rather than holding the film.
-const PHOTO_PRELOAD_MAX_MS = 8000
-// The scene playing and the next scenes with photos that load alongside it.
-const PHOTO_LOOKAHEAD_SCENES = 2
+// A map whose style has not loaded by then shows an error with a retry instead of a blank film.
+const MAP_INIT_MAX_MS = 20000
 // The user's own map look: the tiles of their timeline map and the path colours, width and outline of
 // Profile → Appearance (the trip being replayed uses the highlighted-trip colour).
 const appearance = useMapAppearance()
@@ -300,17 +339,27 @@ const sourceIds = [ids.allSource, ids.ghostSource, ids.progressSource, ids.marke
 
 const metrics = computed(() => props.digest?.metrics || {})
 const topPlaces = computed(() => Array.isArray(props.digest?.topPlaces) ? props.digest.topPlaces : [])
+const replayTrips = computed(() => replayData.value?.trips || [])
+// Without photos every chapter is filmed with none; until the searches settle the story has no photos yet and the
+// film cannot start, so the story only changes before playback.
+const chapterPhotos = computed(() => withoutPhotos.value
+  ? replayTrips.value.map(() => [])
+  : rewindPhotos.chapterPhotos.value)
 const story = computed(() => buildCinematicStory({
-  trips: replayData.value?.trips || [],
+  trips: replayTrips.value,
   topPlaces: topPlaces.value,
-  photos: sessionPhotos.value || []
+  chapterPhotos: chapterPhotos.value || replayTrips.value.map(() => []),
+  // A film of places has no trips to search by, so its photos come from one search over the whole period.
+  photos: replayTrips.value.length === 0 ? (chapterPhotos.value || []).flat() : []
 }))
-const hasStoryContent = computed(() => (replayData.value?.trips?.length || 0) > 0 || topPlaces.value.some(isValidRewindPlace))
-const controllerReady = computed(() => props.visible && mapReady.value && initialMapIdle.value && sessionPhotos.value !== null && !unsupported.value)
+const hasStoryContent = computed(() => replayTrips.value.length > 0 || topPlaces.value.some(isValidRewindPlace))
+const photosReady = computed(() => withoutPhotos.value || ['ready', 'unconfigured'].includes(rewindPhotos.phase.value))
+const controllerReady = computed(() => props.visible && mapReady.value && initialMapIdle.value && photosReady.value
+  && !unsupported.value && !mapFailed.value)
 const scenePhotos = (scene) => (scene?.photos || []).filter((photo) => photo?.id && (photo.previewUrl || photo.thumbnailUrl))
 // Read lazily by the film clock, after useCinematicRewind below has defined the current scene.
-const currentScenePhotosReady = computed(() => scenePhotos(currentScene.value).length === 0
-  || scenePhotoStatus.value.get(currentSceneIndex.value) === 'done')
+const currentScenePhotosReady = computed(() => withoutPhotos.value || scenePhotos(currentScene.value).length === 0
+  || rewindPhotos.sceneStatus.value.get(currentSceneIndex.value) === 'done')
 const {
   elapsedMs,
   isPlaying,
@@ -334,33 +383,117 @@ const waitingForPhotos = computed(() => isPlaying.value && !currentScenePhotosRe
 const isMonthly = computed(() => Number.isInteger(props.month))
 const midMonth = (month) => `${props.year}-${String(month).padStart(2, '0')}-15T12:00:00Z`
 const periodTitle = computed(() => isMonthly.value ? timezone.format(midMonth(props.month), 'MMMM YYYY') : String(props.year))
+const isTravelScene = (scene) => scene?.type === 'trip' || scene?.type === 'journey'
+const highlightCount = computed(() => story.value.filter(isTravelScene).length)
+const placeCount = computed(() => story.value.filter((scene) => scene.type === 'place').length)
 
-const activeTimeline = computed(() => currentScene.value?.type === 'trip'
-  ? buildTripReplayTimeline(currentScene.value.trip.path, {
-      preferredDurationMs: Number(currentScene.value.trip.tripDuration || 0) * 1000
-    })
-  : null)
-const activeCursor = computed(() => activeTimeline.value
-  ? resolveTripReplayCursor(
-      activeTimeline.value,
-      activeTimeline.value.durationMs * tripRouteProgress(sceneProgress.value, currentScene.value.phases)
-    )
-  : null)
-// The trip's photos play one after another, large, while the camera travels to the destination; a strip below
-// collects each one as it appears and stays for the rest on the finished route.
-// A place's photos play the same way once the camera has arrived.
+// While the photos load (or fail), the film waits behind this panel; the viewer can always go on without them.
+const photoGate = computed(() => {
+  if (photosReady.value || !replayData.value) return null
+  const phase = rewindPhotos.phase.value
+  if (phase === 'failed') return { alert: true, message: t('analytics.cinematicRewind.photosFailed') }
+  if (phase === 'stalled') return { alert: true, message: t('analytics.cinematicRewind.photosSlow') }
+  const { done, total } = rewindPhotos.progress.value
+  return {
+    alert: false,
+    message: total > 0
+      ? t('analytics.cinematicRewind.loadingPhotosProgress', { done, total })
+      : t('analytics.cinematicRewind.searchingPhotos')
+  }
+})
+const notice = computed(() => {
+  if (projectionFallback.value) return t('analytics.cinematicRewind.mercatorFallback')
+  if (withoutPhotos.value && ['failed', 'stalled'].includes(rewindPhotos.phase.value)) {
+    return t('analytics.cinematicRewind.photosUnavailable')
+  }
+  return ''
+})
+// With reduced motion nothing starts on its own, so the film offers a clear way in.
+const showStartPrompt = computed(() => controllerReady.value && !isPlaying.value && elapsedMs.value === 0)
+
+/** The scene's route split where it has breaks: a list of [lng, lat] lines, each with at least two points. */
+const routeLines = (points) => {
+  const lines = []
+  let line = []
+  points.forEach((point) => {
+    if (point.breakBefore && line.length) {
+      lines.push(line)
+      line = []
+    }
+    line.push([point.longitude, point.latitude])
+  })
+  lines.push(line)
+  return lines.map(unwrapReplayLongitudes).filter((coordinates) => coordinates.length >= 2)
+}
+const tripPath = (trip) => (Array.isArray(trip?.path) ? trip.path : [])
+  .filter((point) => Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude))
+const timelineOf = (points, durationMs = 0) => points.length >= 2
+  ? buildTripReplayTimeline(points, { preferredDurationMs: durationMs })
+  : null
+
+// A trip draws its whole path; a journey draws the way there, the movement around the destination once it has
+// arrived, and the way back.
+const activeRoute = computed(() => {
+  const scene = currentScene.value
+  if (!isTravelScene(scene)) return null
+  const points = tripPath(scene.trip)
+  if (scene.type === 'trip') {
+    return { points, outbound: timelineOf(points, Number(scene.trip.tripDuration || 0) * 1000), arrival: points.length - 1 }
+  }
+  const arrival = Number.isInteger(scene.trip.arrivalPathIndex) ? scene.trip.arrivalPathIndex : null
+  const departure = Number.isInteger(scene.trip.departurePathIndex) ? scene.trip.departurePathIndex : null
+  return {
+    points,
+    outbound: arrival === null ? null : timelineOf(points.slice(0, arrival + 1)),
+    back: departure === null ? null : timelineOf(points.slice(departure)),
+    arrival: arrival ?? -1,
+    departure: departure ?? points.length,
+    destination: scene.trip.destination
+  }
+})
+const routeProgress = computed(() => {
+  const scene = currentScene.value
+  if (scene?.type === 'journey') return journeyRouteProgress(sceneProgress.value, scene.phases)
+  if (scene?.type === 'trip') return { outbound: tripRouteProgress(sceneProgress.value, scene.phases), return: 0 }
+  return null
+})
+const cursorOn = (timeline, progress) => timeline ? resolveTripReplayCursor(timeline, timeline.durationMs * progress) : null
+// Where the marker is: on the way there, at the destination during the stay, then on the way back.
+const activeCursor = computed(() => {
+  const route = activeRoute.value
+  const progress = routeProgress.value
+  if (!route || !progress) return null
+  if (currentScene.value.type === 'trip' || progress.outbound < 1) {
+    return cursorOn(route.outbound, progress.outbound) || (route.points[0] ? { ...route.points[0], segmentIndex: 0 } : null)
+  }
+  if (route.back && progress.return > 0) return cursorOn(route.back, progress.return)
+  const destination = route.destination
+  return destination ? { longitude: destination.longitude, latitude: destination.latitude, segmentIndex: 0 } : null
+})
+const isStaying = computed(() => currentScene.value?.type === 'journey' && Boolean(currentScene.value.trip.destination)
+  && sceneProgress.value >= currentScene.value.phases.outboundEnd && sceneProgress.value < currentScene.value.phases.stayEnd)
+
+// Photos play one after another, large, while they have the screen: a trip's while the camera travels to the
+// destination, a journey's during the stay there, a place's once the camera has arrived. A strip below collects each
+// one as it appears.
 const photoWindow = (scene) => {
   if (scene?.type === 'trip') return { start: scene.phases.flightEnd, end: scene.phases.followEnd }
+  if (scene?.type === 'journey') {
+    const { outboundEnd, stayEnd } = scene.phases
+    return { start: outboundEnd + ((stayEnd - outboundEnd) * JOURNEY_STAY_PHOTO_START), end: stayEnd }
+  }
   if (scene?.type === 'place') return PLACE_PHOTO_WINDOW
   return null
 }
 const loadedScenePhotos = (scene) => (scene?.photos || [])
-  .map((photo) => ({ photo, url: photoUrls.value.get(photo.id) }))
+  .map((photo) => ({ photo, url: rewindPhotos.urls.value.get(photo.id) }))
   .filter((entry) => entry.url)
 const photoReel = computed(() => {
   const scene = currentScene.value
   const window = photoWindow(scene)
   if (!window || sceneProgress.value < window.start) return null
+  // A trip's strip stays on its finished route; a journey's photos leave with the stay.
+  if (scene.type === 'journey' && sceneProgress.value >= window.end) return null
   const loaded = loadedScenePhotos(scene)
   if (loaded.length === 0) return null
   const travel = (sceneProgress.value - window.start) / (window.end - window.start)
@@ -371,14 +504,14 @@ const photoAlt = computed(() => currentScene.value?.type === 'place'
   ? t('analytics.cinematicRewind.photoAltPlace', { place: currentScene.value.place.name })
   : t('analytics.cinematicRewind.photoAlt', { month: chapterLabel(currentScene.value?.trip) }))
 // The month fills the screen while the camera flies to the trip, then becomes the caption headline.
-const showChapterCard = computed(() => currentScene.value?.type === 'trip' && sceneProgress.value < currentScene.value.phases.flightEnd)
+const showChapterCard = computed(() => isTravelScene(currentScene.value) && sceneProgress.value < currentScene.value.phases.flightEnd)
 // A yearly Rewind has a chapter per month; a monthly one per seven days (1–7, 8–14, …), as the replay API picks them.
 const DAYS_PER_MONTHLY_CHAPTER = 7
 const chapterOf = (value) => {
   const [, month, day] = timezone.format(value, 'YYYY-MM-DD').split('-').map(Number)
   return isMonthly.value ? Math.floor((day - 1) / DAYS_PER_MONTHLY_CHAPTER) : month
 }
-const chapterScene = (chapter) => story.value.find((scene) => scene.type === 'trip' && chapterOf(scene.trip.startTime) === chapter) || null
+const chapterScene = (chapter) => story.value.find((scene) => isTravelScene(scene) && chapterOf(scene.trip.startTime) === chapter) || null
 const chapterStrip = computed(() => {
   if (!isMonthly.value) {
     return Array.from({ length: 12 }, (_, index) => ({
@@ -395,29 +528,43 @@ const chapterStrip = computed(() => {
     return { chapter, short: days, name: `${days} ${monthName}`, scene: chapterScene(chapter) }
   })
 })
-const activeChapter = computed(() => currentScene.value?.type === 'trip' ? chapterOf(currentScene.value.trip.startTime) : null)
+const activeChapter = computed(() => isTravelScene(currentScene.value) ? chapterOf(currentScene.value.trip.startTime) : null)
 
 const formatClock = (value) => {
   const seconds = Math.max(0, Math.floor((Number(value) || 0) / 1000))
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 const chapterLabel = (trip) => trip ? timezone.format(trip.startTime, isMonthly.value ? 'D MMMM' : 'MMMM') : ''
-// A named trip shows its name; a single trip where it went, as far as the timeline knows.
+// A journey's destination by its city when known, rather than the café or hotel it spent most time at.
+const destinationLabel = (trip) => trip?.destination?.city || trip?.destination?.name || trip?.destinationName
+// A named trip shows its name; otherwise where it went, as far as the timeline knows.
 const tripTitle = (trip) => {
   if (trip?.name) return trip.name
   const from = trip?.originName
-  const to = trip?.destinationName
+  const to = trip?.kind === 'JOURNEY' ? destinationLabel(trip) : trip?.destinationName
   if (from && to) return from === to ? from : t('analytics.cinematicRewind.route', { from, to })
   if (to) return t('analytics.cinematicRewind.routeTo', { place: to })
   if (from) return t('analytics.cinematicRewind.routeFrom', { place: from })
   return ''
 }
+const stayTitle = (trip) => {
+  const nights = trip?.destination?.nights || 0
+  const place = destinationLabel(trip)
+  if (!place) return t('analytics.cinematicRewind.nightsAway', { count: trip?.nightsAway || 0 }, trip?.nightsAway || 0)
+  return nights > 0
+    ? t('analytics.cinematicRewind.nightsIn', { count: nights, place }, nights)
+    : t('analytics.cinematicRewind.dayIn', { place })
+}
 const tripDetails = (trip) => {
   const distance = formatDistanceRounded(trip?.distanceMeters || 0)
-  const duration = formatDuration(trip?.tripDuration || 0)
-  return trip?.name
-    ? `${t('analytics.cinematicRewind.legs', { count: trip.legCount || 0 })} · ${distance} · ${duration}`
-    : `${movementLabel(trip?.movementType)} · ${distance} · ${duration}`
+  if (trip?.kind === 'JOURNEY') {
+    const nights = trip.nightsAway || 0
+    if (nights > 0) return `${t('analytics.cinematicRewind.nightsAway', { count: nights }, nights)} · ${distance}`
+    return trip.destination
+      ? `${t('analytics.cinematicRewind.dayTrip')} · ${distance}`
+      : `${t('analytics.cinematicRewind.legs', { count: trip.legCount || 0 })} · ${distance}`
+  }
+  return `${movementLabel(trip?.movementType)} · ${distance} · ${formatDuration(trip?.tripDuration || 0)}`
 }
 const formatPhotoDate = (value) => value ? timezone.formatDateDisplay(value) : ''
 const movementLabel = (movementType) => {
@@ -426,11 +573,24 @@ const movementLabel = (movementType) => {
   return `${getMovementTypeEmoji(type)} ${t(key)}`
 }
 
+// One line for screen readers per state or chapter, never per animation frame.
+const announcement = computed(() => {
+  if (loading.value) return t('analytics.cinematicRewind.preparing')
+  if (photoGate.value) return photoGate.value.message
+  if (buffering.value) return t('analytics.cinematicRewind.loadingMap')
+  if (waitingForPhotos.value) return t('analytics.cinematicRewind.loadingPhotos')
+  const scene = currentScene.value
+  if (isTravelScene(scene)) return [chapterLabel(scene.trip), tripTitle(scene.trip)].filter(Boolean).join(': ')
+  if (scene?.type === 'place') return scene.place.name
+  return ''
+})
+
 const loadReplay = async () => {
   const requestToken = ++loadToken
   loading.value = true
   loadError.value = ''
   replayData.value = null
+  rewindPhotos.reset()
   try {
     const data = isMonthly.value
       ? await digestStore.fetchMonthlyReplay(props.year, props.month)
@@ -440,6 +600,8 @@ const loadReplay = async () => {
       // Open over home so the first frame is never somewhere the user has not been.
       const [longitude, latitude] = resolveCinematicHome(story.value)
       initialMapCenter.value = [latitude, longitude]
+      // The map loads while the photos are found and fetched; neither waits for the other.
+      rewindPhotos.search(replayTrips.value.length > 0 ? replayTrips.value : [periodWindow()])
     }
   } catch (error) {
     if (requestToken === loadToken) loadError.value = formatApiErrorDetail(error, t('analytics.cinematicRewind.loadFailed'))
@@ -448,111 +610,29 @@ const loadReplay = async () => {
   }
 }
 
-const revokePhotoUrls = () => {
-  photoUrls.value.forEach((url) => imageService.revokeBlobUrl(url))
-  photoUrls.value = new Map()
+// The whole period as one search window, for a film without trips.
+const periodWindow = () => {
+  const start = timezone.create(isMonthly.value
+    ? `${props.year}-${String(props.month).padStart(2, '0')}-01`
+    : `${props.year}-01-01`)
+  const end = isMonthly.value ? start.endOf('month') : timezone.create(`${props.year}-12-31`)
+  return { kind: 'JOURNEY', startTime: timezone.startOfDayUtc(start), endTime: timezone.endOfDayUtc(end) }
 }
 
-const verifyPhotoDecodes = async (url) => {
-  const image = new Image()
-  image.src = url
-  if (typeof image.decode === 'function') {
-    await image.decode()
-    return
-  }
-  await new Promise((resolve, reject) => {
-    image.onload = resolve
-    image.onerror = reject
-  })
-}
-
-/** A decodable blob URL for the photo, or null when Immich cannot serve it. */
-const loadPhotoUrl = async (photo) => {
-  try {
-    // The reel shows photos up to ~28rem wide, so the larger preview beats the ~480 px thumbnail.
-    const url = await imageService.loadAuthenticatedImage(photo.previewUrl || photo.thumbnailUrl)
-    try {
-      await verifyPhotoDecodes(url)
-      return url
-    } catch {
-      imageService.revokeBlobUrl(url)
-      return null
-    }
-  } catch {
-    return null
-  }
-}
-
-// A photo Immich has not served within the limit resolves to null, and its late blob is freed.
-const loadPhotoWithin = (photo) => new Promise((resolve) => {
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    resolve([photo.id, null])
-  }, PHOTO_PRELOAD_MAX_MS)
-  loadPhotoUrl(photo).then((url) => {
-    if (timedOut) {
-      if (url) imageService.revokeBlobUrl(url)
-      return
-    }
-    clearTimeout(timer)
-    resolve([photo.id, url])
-  })
-})
-
-const setScenePhotoStatus = (index, status) => {
-  scenePhotoStatus.value = new Map(scenePhotoStatus.value).set(index, status)
-}
-
-const loadScenePhotos = async (index) => {
-  const scene = story.value[index]
-  if (!scene || scenePhotoStatus.value.has(index)) return
-  const requestToken = photoLoadToken
-  setScenePhotoStatus(index, 'loading')
-  const loaded = await Promise.all(scenePhotos(scene)
-    .filter((photo) => !photoUrls.value.has(photo.id))
-    .map(loadPhotoWithin))
-  if (requestToken !== photoLoadToken) {
-    loaded.forEach(([, url]) => { if (url) imageService.revokeBlobUrl(url) })
-    return
-  }
-  const urls = new Map(photoUrls.value)
-  loaded.forEach(([id, url]) => { if (url) urls.set(id, url) })
-  photoUrls.value = urls
-  setScenePhotoStatus(index, 'done')
-}
-
-// Loads the scene at `index` and the next scenes that have photos, so they are ready before the film gets there.
-const loadPhotosFrom = (index) => {
-  if (sessionPhotos.value === null || index < 0) return
-  let withPhotos = 0
-  for (let next = index; next < story.value.length && withPhotos <= PHOTO_LOOKAHEAD_SCENES; next += 1) {
-    if (scenePhotos(story.value[next]).length === 0) continue
-    withPhotos += 1
-    loadScenePhotos(next)
-  }
-}
-
-const restartPhotoLoading = () => {
-  photoLoadToken += 1
-  revokePhotoUrls()
-  scenePhotoStatus.value = new Map()
-  loadPhotosFrom(Math.max(0, currentSceneIndex.value))
+const playWithoutPhotos = () => {
+  withoutPhotos.value = true
 }
 
 const openPhoto = (index) => {
+  resumeAfterViewer = isPlaying.value
   pause()
   viewerPhotos.value = loadedScenePhotos(currentScene.value).map((entry) => entry.photo)
   viewerIndex.value = index
   viewerVisible.value = true
 }
 
-const pathCoordinates = (trip) => unwrapReplayLongitudes((Array.isArray(trip?.path) ? trip.path : [])
-  .map((point) => [point.longitude, point.latitude]))
-
-const staticRouteData = () => createFeatureCollection((replayData.value?.trips || [])
-  .map((trip) => pathCoordinates(trip))
-  .filter((coordinates) => coordinates.length >= 2)
+const staticRouteData = () => createFeatureCollection(replayTrips.value
+  .flatMap((trip) => routeLines(tripPath(trip)))
   .map((coordinates) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: {} })))
 const placeData = () => createFeatureCollection(topPlaces.value.filter(isValidRewindPlace).map((place) => ({
   type: 'Feature',
@@ -593,6 +673,9 @@ const setupLayers = () => {
   ensureLayer(map.value, { id: ids.progressLayer, type: 'line', source: ids.progressSource, layout: roundLine, paint: { 'line-color': activePathColor, 'line-width': highlightedPathWidth } })
   ensureLayer(map.value, { id: ids.markerHaloLayer, type: 'circle', source: ids.markerSource, paint: { 'circle-radius': 18, 'circle-color': activePathColor, 'circle-opacity': 0.3, 'circle-blur': 0.8 } })
   ensureLayer(map.value, { id: ids.markerLayer, type: 'circle', source: ids.markerSource, paint: { 'circle-radius': 6.5, 'circle-color': '#fff', 'circle-stroke-color': activePathColor, 'circle-stroke-width': 3 } })
+  lastGhostScene = null
+  lastProgressKey = null
+  lastMarkerKey = null
 }
 
 // Space-blue sky with an atmosphere glow around the globe that fades out as the camera comes down.
@@ -609,40 +692,82 @@ const applySky = () => {
   }
 }
 
+// The parts of the screen the captions, photos and controls cover; routes are framed in what is left.
+const viewportInsets = (width) => width > 720
+  ? { top: 64, bottom: 190, left: 0, right: Math.min(width * 0.32, 448) + Math.min(width * 0.06, 96) }
+  : { top: 64, bottom: 170, left: 0, right: 0 }
+
 const buildCameraPlan = () => {
   if (!map.value || unsupported.value) return
   const container = map.value.getContainer?.()
+  const width = container?.clientWidth || window.innerWidth
   cameraPlan.value = buildCinematicCameraPlan({
     scenes: story.value,
-    viewport: { width: container?.clientWidth || window.innerWidth, height: container?.clientHeight || window.innerHeight }
+    viewport: { width, height: container?.clientHeight || window.innerHeight, insets: viewportInsets(width) }
   })
 }
 
-const updateRouteLayers = (scene, cursor) => {
-  const timeline = activeTimeline.value
-  let progressCoordinates = []
-  if (timeline && cursor) {
-    progressCoordinates = timeline.points.slice(0, cursor.segmentIndex + 1)
-      .map((point) => [point.longitude, point.latitude])
-    progressCoordinates.push([cursor.longitude, cursor.latitude])
-    progressCoordinates = unwrapReplayLongitudes(progressCoordinates)
+const lineFeatures = (lines) => lines.map((coordinates) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: {} }))
+// The route drawn so far along `timeline` (built over `points`) up to `cursor`, split at breaks. Across a break the
+// cursor still glides to the next leg, but no line follows it there.
+const drawnLines = (points, timeline, cursor) => {
+  if (!timeline || !cursor) return []
+  const drawn = timeline.points.slice(0, cursor.segmentIndex + 1).map((point) => points[point.index])
+  const next = timeline.points[cursor.segmentIndex + 1]
+  if (!next || !points[next.index]?.breakBefore) drawn.push({ longitude: cursor.longitude, latitude: cursor.latitude })
+  return routeLines(drawn)
+}
+let lastGhostScene = null
+let lastProgressKey = null
+let lastMarkerKey = null
+
+// The map sources change only when what they show changes: the ghost once per scene, the drawn route and the marker
+// when the cursor moves.
+const updateRouteLayers = () => {
+  const scene = currentScene.value
+  const route = activeRoute.value
+  if (lastGhostScene !== currentSceneIndex.value) {
+    lastGhostScene = currentSceneIndex.value
+    getMapLibreSource(map.value, ids.ghostSource)?.setData(createFeatureCollection(
+      route ? lineFeatures(routeLines(route.points)) : []
+    ))
   }
-  const ghostCoordinates = scene?.type === 'trip' ? pathCoordinates(scene.trip) : []
-  getMapLibreSource(map.value, ids.ghostSource)?.setData(createFeatureCollection(
-    ghostCoordinates.length >= 2
-      ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: ghostCoordinates }, properties: {} }]
-      : []
-  ))
-  getMapLibreSource(map.value, ids.progressSource)?.setData(createFeatureCollection(
-    progressCoordinates.length >= 2
-      ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: progressCoordinates }, properties: {} }]
-      : []
-  ))
-  getMapLibreSource(map.value, ids.markerSource)?.setData(createFeatureCollection(
-    cursor
-      ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: progressCoordinates.at(-1) || [cursor.longitude, cursor.latitude] }, properties: {} }]
-      : []
-  ))
+
+  const cursor = activeCursor.value
+  const progress = routeProgress.value
+  let key = `${currentSceneIndex.value}`
+  let lines = []
+  if (route && progress && cursor) {
+    const outboundDone = progress.outbound >= 1
+    const position = `${cursor.segmentIndex}:${cursor.longitude.toFixed(6)},${cursor.latitude.toFixed(6)}`
+    if (scene.type === 'trip' || !outboundDone) {
+      lines = scene.type === 'trip' && outboundDone
+        ? routeLines(route.points)
+        : drawnLines(route.points.slice(0, route.arrival + 1), route.outbound, cursor)
+      key += `|out|${outboundDone ? 'done' : position}`
+    } else {
+      // Arrived: the way there and the movement around the destination are drawn whole, the way back as it goes.
+      lines = routeLines(route.points.slice(0, route.departure))
+      if (route.back && progress.return > 0) {
+        lines.push(...drawnLines(route.points.slice(route.departure), route.back, cursor))
+        key += `|back|${progress.return >= 1 ? 'done' : position}`
+      } else {
+        key += '|stay'
+      }
+    }
+  }
+  if (key !== lastProgressKey) {
+    lastProgressKey = key
+    getMapLibreSource(map.value, ids.progressSource)?.setData(createFeatureCollection(lineFeatures(lines)))
+  }
+
+  const markerKey = cursor ? `${cursor.longitude.toFixed(6)},${cursor.latitude.toFixed(6)}` : ''
+  if (markerKey !== lastMarkerKey) {
+    lastMarkerKey = markerKey
+    getMapLibreSource(map.value, ids.markerSource)?.setData(createFeatureCollection(
+      cursor ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [cursor.longitude, cursor.latitude] }, properties: {} }] : []
+    ))
+  }
 }
 
 const clearPendingIdle = () => {
@@ -683,11 +808,9 @@ const holdForMissingTiles = () => {
 // One frame of the film: the camera and route layers are both derived from the film clock.
 const renderFrame = () => {
   if (!map.value || !mapReady.value || unsupported.value) return
-  const scene = currentScene.value
-  const cursor = activeCursor.value
-  updateRouteLayers(scene, cursor)
+  updateRouteLayers()
   const camera = resolveCinematicCamera(cameraPlan.value[currentSceneIndex.value], sceneProgress.value, {
-    cursor,
+    cursor: activeCursor.value,
     reducedMotion: reducedMotion.value
   })
   if (camera) map.value.jumpTo(camera)
@@ -705,7 +828,21 @@ const applyGlobeProjection = () => {
   }
 }
 
+const clearMapInitTimer = () => {
+  if (mapInitTimer) window.clearTimeout(mapInitTimer)
+  mapInitTimer = null
+}
+// BaseMap reports ready only once its style has loaded; a style that never loads would leave a blank, inert film.
+const startMapInitTimer = () => {
+  clearMapInitTimer()
+  mapInitTimer = window.setTimeout(() => {
+    mapInitTimer = null
+    if (!mapReady.value && !unsupported.value) mapFailed.value = true
+  }, MAP_INIT_MAX_MS)
+}
+
 const handleMapReady = (mapInstance) => {
+  clearMapInitTimer()
   map.value = mapInstance
   unsupported.value = resolveMapEngineModeFromInstance(mapInstance) !== MAP_RENDER_MODES.VECTOR
   if (unsupported.value) return
@@ -734,8 +871,17 @@ const handleMapWarning = (warning) => {
   if (warning?.code === 'engine_fatal' || warning?.code === 'vector_engine_init_failed') unsupported.value = true
 }
 
+const retryMap = () => {
+  cleanupMap()
+  mapFailed.value = false
+  mapStyle.value = resolveProfileMapLibreStyle()
+  mapKey.value += 1
+  startMapInitTimer()
+}
+
 const cleanupMap = () => {
   clearPendingIdle()
+  clearMapInitTimer()
   if (map.value) {
     if (styleLoadHandler) map.value.off?.('style.load', styleLoadHandler)
     if (resizeHandler) map.value.off?.('resize', resizeHandler)
@@ -756,17 +902,17 @@ const resetPlayer = () => {
   setBuffering(false)
   seekToMs(0)
   loadToken += 1
-  photoLoadToken += 1
   cleanupMap()
-  revokePhotoUrls()
-  scenePhotoStatus.value = new Map()
+  rewindPhotos.reset()
   viewerVisible.value = false
   replayData.value = null
-  sessionPhotos.value = null
+  withoutPhotos.value = false
   unsupported.value = false
+  mapFailed.value = false
   projectionFallback.value = false
   loadError.value = ''
   autoStarted = false
+  resumeAfterViewer = false
 }
 
 const close = () => {
@@ -786,12 +932,16 @@ const handleKeydown = (event) => {
   else if (event.key === 'ArrowRight' && !onScrubber) nextScene()
   else if (event.key === 'ArrowLeft' && !onScrubber) previousScene()
 }
-const handleVisibilityChange = () => { if (document.hidden) pause() }
-
-const captureSessionPhotos = () => {
-  if (props.visible && sessionPhotos.value === null && props.photosPayload?.settled) {
-    sessionPhotos.value = Array.isArray(props.photosPayload.photos) ? props.photosPayload.photos : []
+const autoStart = () => {
+  if (controllerReady.value && !reducedMotion.value && !autoStarted && !documentHidden.value) {
+    autoStarted = true
+    play()
   }
+}
+const handleVisibilityChange = () => {
+  documentHidden.value = document.hidden
+  if (document.hidden) pause()
+  else autoStart()
 }
 
 watch(() => props.visible, async (visible) => {
@@ -800,24 +950,28 @@ watch(() => props.visible, async (visible) => {
     resetPlayer()
     return
   }
-  captureSessionPhotos()
   mapStyle.value = resolveProfileMapLibreStyle()
   reducedMotion.value = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
   await loadReplay()
   await nextTick()
   playerRef.value?.focus()
 }, { immediate: true })
-watch(() => props.photosPayload, captureSessionPhotos)
-watch(currentSceneIndex, loadPhotosFrom)
-watch(story, () => {
-  restartPhotoLoading()
-  buildCameraPlan()
+const mapMounted = computed(() => props.visible && !loading.value && !loadError.value && hasStoryContent.value)
+watch(mapMounted, (mounted) => {
+  if (mounted && !mapReady.value) startMapInitTimer()
+  else if (!mounted) clearMapInitTimer()
 })
+// Once each chapter's photos are chosen, their previews load in film order.
+watch(() => rewindPhotos.chapterPhotos.value, (photos) => {
+  if (photos) rewindPhotos.preload(story.value.map((scene) => ({ index: scene.index, photos: scenePhotos(scene) })))
+})
+watch(story, buildCameraPlan)
 watch([mapReady, replayData, topPlaces], setupLayers, { deep: true })
 watch([elapsedMs, cameraPlan], renderFrame)
-watch(controllerReady, (ready) => {
-  if (ready && !reducedMotion.value && !autoStarted) {
-    autoStarted = true
+watch(controllerReady, autoStart)
+watch(viewerVisible, (visible) => {
+  if (!visible && resumeAfterViewer) {
+    resumeAfterViewer = false
     play()
   }
 })
@@ -877,6 +1031,14 @@ onBeforeUnmount(() => {
 .cinematic-buffering,.cinematic-notice { position:absolute; z-index:12; left:50%; transform:translateX(-50%); padding:.45rem .8rem; border-radius:999px; background:rgba(2,6,23,.78); font-size:.8rem }
 .cinematic-buffering { top:1rem }.cinematic-notice { top:3.9rem; color:#fde68a }
 @media (max-width:720px) { .cinematic-reel { right:1rem; top:26%; width:min(46vw,15rem) }.cinematic-reel-strip li { width:2.6rem }.cinematic-card--caption { bottom:8.5rem }.cinematic-months { gap:.1rem; bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 3.6rem) }.cinematic-months button { font-size:.6rem; letter-spacing:0 }.cinematic-controls { gap:.2rem; padding:.5rem }.cinematic-controls button { width:2rem;height:2rem } }
+@media (max-width:420px) { .cinematic-controls { flex-wrap:wrap; justify-content:center; border-radius:1.25rem; row-gap:.35rem }.cinematic-controls button { width:2.5rem; height:2.5rem }.cinematic-controls input { order:10; flex:1 0 100% }.cinematic-months { bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 6.4rem) }.cinematic-card--caption { bottom:11rem } }
+.cinematic-sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0 }
+.cinematic-gate { position:absolute; z-index:14; left:50%; top:50%; transform:translate(-50%,-50%); display:grid; justify-items:center; gap:.85rem; width:min(26rem,calc(100% - 2rem)); padding:1.4rem 1.2rem; border:1px solid rgba(255,255,255,.2); border-radius:1rem; background:rgba(2,6,23,.86); backdrop-filter:blur(14px); text-align:center }
+.cinematic-gate p { margin:0; font-size:1rem }.cinematic-gate>i { font-size:2rem; color:#fde68a }
+.cinematic-gate-spinner { width:2.5rem; height:2.5rem }
+.cinematic-gate-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem }
+.cinematic-start { position:absolute; z-index:14; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:.7rem; padding:1rem 1.8rem; border:0; border-radius:999px; background:#fff; color:#0b1d4d; font-size:1.2rem; font-weight:800; cursor:pointer; box-shadow:0 1rem 3rem rgba(0,0,0,.45) }
+.cinematic-start:focus-visible { outline:3px solid #93c5fd; outline-offset:3px }
 .cinematic-card-enter-active { transition:opacity .55s ease, transform .7s cubic-bezier(.16,1,.3,1) }
 .cinematic-card-leave-active { transition:opacity .25s ease }
 .cinematic-card-enter-from { opacity:0; transform:translateY(1.2rem) }

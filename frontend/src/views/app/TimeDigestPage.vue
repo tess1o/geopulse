@@ -2,7 +2,7 @@
   <AppLayout variant="default">
     <PageContainer :title="t('analytics.timeDigestPage.title')" :subtitle="t('analytics.timeDigestPage.subtitle')" max-width="large" :loading="isLoading">
       <template #actions>
-        <Button v-if="CINEMATIC_REWIND_ENABLED && canPlayCinematic" :label="cinematicLabel" icon="pi pi-play-circle" @click="cinematicVisible = true" />
+        <Button v-if="canPlayCinematic" :label="cinematicLabel" icon="pi pi-play-circle" @click="cinematicVisible = true" />
         <Button :label="t('analytics.timeDigestPage.exportPdf')" icon="pi pi-file-pdf" outlined :disabled="!currentDigest" @click="exportDialogVisible = true" />
       </template>
 
@@ -16,7 +16,7 @@
 
       <div v-else-if="currentDigest" class="digest-content">
         <DigestMetrics :title="displayPeriod" :metrics="currentDigest.metrics" :comparison="currentDigest.comparison" :highlights="currentDigest.highlights" />
-        <DigestMemories :view-mode="viewMode" :year="selectedYear" :month="selectedMonth" @availability="immichAvailable = $event" @photos-change="rewindPhotosPayload = $event" />
+        <DigestMemories :view-mode="viewMode" :year="selectedYear" :month="selectedMonth" @availability="immichAvailable = $event" />
         <DigestHighlights :highlights="currentDigest.highlights" />
         <div class="digest-feature-grid">
           <DigestTrends :chart-data="currentDigest.activityChart" :view-mode="viewMode" />
@@ -47,7 +47,6 @@
     :year="selectedYear"
     :month="viewMode === 'monthly' ? selectedMonth : null"
     :digest="currentDigest"
-    :photos-payload="rewindPhotosPayload"
   />
 </template>
 
@@ -95,10 +94,7 @@ const exportDialogVisible = ref(false)
 const exporting = ref(false)
 const includePhotos = ref(false)
 const immichAvailable = ref(false)
-// Set to true to restore monthly and yearly playback after testing.
-const CINEMATIC_REWIND_ENABLED = false
 const cinematicVisible = ref(false)
-const rewindPhotosPayload = ref({ photos: [], settled: false })
 
 const hasError = computed(() => digestStore.hasError)
 const errorMessage = computed(() => formatApiErrorDetail(digestError.value, t('analytics.timeDigestPage.loadFailedFallback')))
@@ -132,7 +128,6 @@ const handlePeriodChange = async (period) => {
   immichAvailable.value = false
   includePhotos.value = false
   cinematicVisible.value = false
-  rewindPhotosPayload.value = { photos: [], settled: false }
   await loadDigest()
   updateURL()
 }

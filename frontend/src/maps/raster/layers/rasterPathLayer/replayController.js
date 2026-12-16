@@ -1,10 +1,12 @@
 import L from 'leaflet'
 import { getTripMovementIconClass } from '@/utils/timelineIconUtils'
+import { unwrapReplayLongitudes } from '@/maps/shared/tripReplayMath'
 
 export const createRasterPathReplayController = ({
   getMap,
   getLayerHost,
   getHighlightedTrip,
+  getReplayPathPoints,
   isVisible,
   onReplayPlaying
 }) => {
@@ -39,12 +41,16 @@ export const createRasterPathReplayController = ({
     }
 
     const latitude = Number(cursor.latitude)
-    const longitude = Number(cursor.longitude)
+    let longitude = Number(cursor.longitude)
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
       return
     }
 
     const highlightedTrip = getHighlightedTrip?.()
+    const anchor = getReplayPathPoints?.()?.[cursor.segmentIndex ?? 0]?.longitude ?? highlightedTrip?.longitude
+    if (Number.isFinite(anchor)) {
+      longitude = unwrapReplayLongitudes([[anchor, latitude], [longitude, latitude]])[1][0]
+    }
     const iconClass = getTripMovementIconClass(
       replayState?.movementType || highlightedTrip?.movementType || 'UNKNOWN'
     )
