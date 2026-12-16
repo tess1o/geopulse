@@ -1,5 +1,7 @@
 import {
   getPhotoQualityScore,
+  journeyPhotoLimit,
+  selectJourneyPhotos,
   selectPlacePhotos,
   selectTimeSpreadPhotoMemories,
   selectTripPhotos,
@@ -97,6 +99,60 @@ describe('photo memory curation', () => {
       ]
 
       expect(selectTripPhotos(trip, photos, new Set(['used']))).toEqual([])
+    })
+
+    it('does not collect the next 48 hours of home photos after a drive home', () => {
+      const homeTrip = { ...trip, destinationName: 'Home' }
+      const during = photo('during', '2026-03-10T12:00:00Z')
+      const atHome = photo('at-home', '2026-03-11T12:00:00Z', inSofia)
+      expect(selectTripPhotos(homeTrip, [during, atHome], new Set(), { homeName: 'Home' })).toEqual([during])
+      expect(selectTripPhotos(homeTrip, [during, atHome])).toEqual([during, atHome])
+    })
+  })
+
+  describe('journey photos', () => {
+    const trip = {
+      startTime: '2026-03-10T08:00:00Z', endTime: '2026-03-16T16:00:00Z', nightsAway: 5,
+      destination: {
+        name: 'Lviv', latitude: 49.84, longitude: 24.03, nights: 5,
+        arrivalTime: '2026-03-10T18:00:00Z', departureTime: '2026-03-16T08:00:00Z'
+      }
+    }
+    const photo = (id, takenAt, extra = {}) => ({ id, takenAt, width: 1600, height: 1200, ...extra })
+
+    it('fills a five-night reel with eight destination photos before higher-rated travel photos', () => {
+      const atDestination = Array.from({ length: 8 }, (_, index) => photo(`stay-${index}`, new Date(Date.parse('2026-03-11T00:00:00Z') + index * 15 * 3600_000).toISOString()))
+      const outside = photo('outside', '2026-03-17T12:00:00Z', { latitude: 49.84, longitude: 24.03, isFavorite: true })
+      const travel = photo('outbound', '2026-03-10T12:00:00Z', { isFavorite: true, rating: 5 })
+      const selected = selectJourneyPhotos(trip, [outside, travel, ...atDestination])
+      expect(journeyPhotoLimit(trip)).toBe(8)
+      expect(selected.map(photo => photo.id)).toEqual(atDestination.map(photo => photo.id))
+      expect(selectJourneyPhotos(trip, atDestination, new Set(['stay-3'])).map(photo => photo.id)).not.toContain('stay-3')
+    })
+
+    it('recognises geotagged destination photos outside stay timestamps and tops up from travel', () => {
+      const nearby = photo('nearby', '2026-03-10T12:00:00Z', { latitude: 49.84, longitude: 24.03 })
+      const staying = photo('staying', '2026-03-12T12:00:00Z')
+      const inbound = photo('inbound', '2026-03-16T12:00:00Z', { isFavorite: true })
+      const tiny = photo('tiny', '2026-03-13T12:00:00Z', { width: 100, height: 100 })
+      expect(selectJourneyPhotos(trip, [inbound, nearby, tiny, staying])).toEqual([nearby, staying, inbound])
+    })
+
+    it('spreads photos over the whole window when the journey has no destination', () => {
+      const photos = Array.from({ length: 12 }, (_, index) => photo(`photo-${index}`, new Date(Date.parse(trip.startTime) + index * 12 * 3600_000).toISOString()))
+      const selected = selectJourneyPhotos({ ...trip, destination: null }, photos)
+      expect(selected).toHaveLength(8)
+      expect(selected[0]).toEqual(photos[0])
+      expect(Date.parse(selected.at(-1).takenAt) - Date.parse(selected[0].takenAt)).toBeGreaterThan(4 * 24 * 3600_000)
+      expect(selected.map(photo => photo.takenAt)).toEqual(selected.map(photo => photo.takenAt).sort())
+    })
+
+    it('bounds the photo limit and rejects invalid journey dates', () => {
+      expect(journeyPhotoLimit({ nightsAway: 1 })).toBe(5)
+      expect(journeyPhotoLimit({ nightsAway: 20, destination: { nights: 2 } })).toBe(6)
+      expect(journeyPhotoLimit({ nightsAway: -5 })).toBe(4)
+      expect(journeyPhotoLimit({})).toBe(4)
+      expect(selectJourneyPhotos({ startTime: 'invalid', endTime: trip.endTime }, [])).toEqual([])
     })
   })
 

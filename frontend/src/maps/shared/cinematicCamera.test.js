@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   TRIP_PHASES,
   buildCinematicCameraPlan,
+  buildJourneyPhases,
   buildTripPhases,
   fitCinematicBounds,
   globeZoomForViewport,
+  journeyRouteProgress,
   resolveCinematicCamera,
   tripRouteProgress
 } from './cinematicCamera'
@@ -191,6 +193,128 @@ describe('cinematic camera', () => {
     expect(phases.flightEnd * 9000).toBeCloseTo(1500)
     expect((phases.followEnd - phases.flightEnd) * 9000).toBeCloseTo(4500)
     expect((phases.revealEnd - phases.followEnd) * 9000).toBeCloseTo(800)
+  })
+
+  it.each([
+    ['New York to Kyiv', [[-74, 40.7], [30.52, 50.45]]],
+    ['Kyiv to Lviv', [[30.52, 50.45], [24.03, 49.84]]]
+  ])('fits both endpoints of %s in narrow and desktop viewports with reserved overlay space', (_, coordinates) => {
+    const mercatorY = (latitude) => (1 - Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360)) / Math.PI) / 2
+    for (const size of [{ width: 320, height: 640 }, { width: 1440, height: 900 }]) {
+      const insets = size.width === 320
+        ? { top: 150, right: 0, bottom: 150, left: 0 }
+        : { top: 30, right: 350, bottom: 130, left: 30 }
+      const viewport = { ...size, insets }
+      const entry = buildCinematicCameraPlan({ scenes: scenes([trip(1, coordinates)]), viewport })[2]
+      const worldSize = 512 * (2 ** entry.reveal.zoom)
+      coordinates.forEach(([longitude, latitude]) => {
+        const x = size.width / 2 + (longitude - entry.reveal.center[0]) / 360 * worldSize
+        const y = size.height / 2 + (mercatorY(latitude) - mercatorY(entry.reveal.center[1])) * worldSize
+        expect(x).toBeGreaterThanOrEqual(insets.left)
+        expect(x).toBeLessThanOrEqual(size.width - insets.right)
+        expect(y).toBeGreaterThanOrEqual(insets.top)
+        expect(y).toBeLessThanOrEqual(size.height - insets.bottom)
+      })
+      expect(entry.reveal.zoom).toBeGreaterThanOrEqual(0)
+      if (coordinates[0][0] === -74) expect(entry.reveal.zoom).toBeLessThan(3)
+    }
+  })
+
+  it('keeps inset framing centred in the free area when a tiny route reaches the maximum zoom', () => {
+    const viewport = { width: 1000, height: 800, insets: { right: 300, bottom: 120 } }
+    const fitted = fitCinematicBounds([[30, 50], [30.0001, 50.0001]], viewport, 40, 12.5)
+    const worldSize = 512 * (2 ** fitted.zoom)
+    expect(fitted.zoom).toBe(12.5)
+    expect(500 + (30.00005 - fitted.center[0]) / 360 * worldSize).toBeCloseTo(350)
+  })
+
+  it('builds frozen journey phases and eases each travel leg only in its own phase', () => {
+    const phases = buildJourneyPhases({ outboundMs: 3000, stayMs: 4000, returnMs: 1800 })
+    expect(Object.isFrozen(phases)).toBe(true)
+    expect(phases.durationMs).toBe(12300)
+    const boundaries = [0, phases.flightEnd, phases.outboundEnd, phases.stayEnd, phases.returnEnd, phases.revealEnd, 1]
+    expect(boundaries.slice(1).map((end, index) => Math.round((end - boundaries[index]) * phases.durationMs)))
+      .toEqual([1500, 3000, 4000, 1800, 800, 1200])
+    expect(journeyRouteProgress(0, phases)).toEqual({ outbound: 0, return: 0 })
+    expect(journeyRouteProgress((phases.flightEnd + phases.outboundEnd) / 2, phases).outbound).toBeCloseTo(0.5)
+    expect(journeyRouteProgress((phases.outboundEnd + phases.stayEnd) / 2, phases)).toEqual({ outbound: 1, return: 0 })
+    expect(journeyRouteProgress((phases.stayEnd + phases.returnEnd) / 2, phases).return).toBeCloseTo(0.5)
+    expect(journeyRouteProgress(1, phases)).toEqual({ outbound: 1, return: 1 })
+
+    const absent = buildJourneyPhases({ outboundMs: 0, returnMs: 0 })
+    expect(absent.outboundEnd).toBe(absent.flightEnd)
+    expect(absent.returnEnd).toBe(absent.stayEnd)
+    expect(journeyRouteProgress(absent.flightEnd - 0.01, absent).outbound).toBe(0)
+    expect(journeyRouteProgress(absent.flightEnd, absent).outbound).toBe(1)
+    expect(journeyRouteProgress(absent.stayEnd, absent).return).toBe(1)
+  })
+
+  const journey = (extra = {}, phases = buildJourneyPhases()) => ({
+    type: 'journey',
+    phases,
+    trip: {
+      ...trip(1, [[30, 50], [24, 50], [24.02, 50.01], [24, 50], [30, 50]]),
+      destination: { name: 'Lviv', longitude: 24, latitude: 50 },
+      arrivalPathIndex: 1,
+      departurePathIndex: 3,
+      ...extra
+    }
+  })
+
+  it('flies to a journey, follows both legs, rests at the destination and reveals the complete route', () => {
+    const scene = journey()
+    const plan = buildCinematicCameraPlan({ scenes: [{ type: 'intro' }, { type: 'overview' }, scene, { type: 'closing' }], viewport })
+    const entry = plan[2]
+    const phases = scene.phases
+    const at = (progress, longitude = 24) => resolveCinematicCamera(entry, progress, { cursor: { longitude, latitude: 50 } })
+    expect(entry.type).toBe('journey')
+    expect(entry.stay.center).toEqual([24, 50])
+    expect(entry.stay.zoom).toBeGreaterThanOrEqual(9)
+    expect(entry.stay.zoom).toBeLessThanOrEqual(13)
+    expect(plan[1].to.center[0]).toBeGreaterThan(24)
+    expectSameView(at(0), plan[1].to)
+    expect(at((phases.flightEnd + phases.outboundEnd) / 2, 27).center).toEqual([27, 50])
+    expect(at((phases.flightEnd + phases.outboundEnd) / 2, 27).pitch).toBe(52)
+    expectSameView(at(phases.outboundEnd), entry.arrival)
+    expect(at((phases.outboundEnd + phases.stayEnd) / 2, 25).center).toEqual([24, 50])
+    expectSameView(at(phases.stayEnd), entry.stayEnd)
+    expect(at((phases.stayEnd + phases.returnEnd) / 2, 27).center).toEqual([27, 50])
+    expectSameView(at(phases.revealEnd, 30), entry.reveal)
+    expectSameView(at(1, 30), entry.to)
+    expectSameView(resolveCinematicCamera(plan[3], 0), entry.to)
+  })
+
+  it.each([[0, 1800], [3000, 0], [0, 0]])('skips absent journey legs without invalid or discontinuous camera views (%s, %s)', (outboundMs, returnMs) => {
+    const phases = buildJourneyPhases({ outboundMs, returnMs })
+    const scene = journey({ arrivalPathIndex: outboundMs ? 1 : null, departurePathIndex: returnMs ? 3 : null }, phases)
+    const entry = buildCinematicCameraPlan({ scenes: [scene], viewport })[0]
+    const boundaries = [0, phases.flightEnd, phases.outboundEnd, phases.stayEnd, phases.returnEnd, phases.revealEnd, 1]
+    for (const progress of boundaries) {
+      const cursor = { longitude: progress < phases.returnEnd ? 24 : 30, latitude: 50 }
+      const camera = resolveCinematicCamera(entry, progress, { cursor })
+      expect([...camera.center, camera.zoom, camera.pitch, camera.bearing].every(Number.isFinite)).toBe(true)
+    }
+    if (!outboundMs) expectSameView(resolveCinematicCamera(entry, phases.flightEnd - 1e-9), entry.arrival)
+    if (!returnMs) expectSameView(resolveCinematicCamera(entry, phases.returnEnd), entry.stayEnd)
+  })
+
+  it('uses a flat destination view during a reduced-motion stay and a flat reveal otherwise', () => {
+    const scene = journey()
+    const entry = buildCinematicCameraPlan({ scenes: [scene], viewport })[0]
+    const options = { reducedMotion: true }
+    expect(resolveCinematicCamera(entry, (scene.phases.outboundEnd + scene.phases.stayEnd) / 2, options))
+      .toEqual({ ...entry.stay, pitch: 0 })
+    expect(resolveCinematicCamera(entry, 0, options)).toEqual({ ...entry.to, pitch: 0 })
+    expect(resolveCinematicCamera(entry, 1, options)).toEqual({ ...entry.to, pitch: 0 })
+  })
+
+  it('follows the full path like a trip when a named journey has no destination stay', () => {
+    const scene = journey({ destination: null, arrivalPathIndex: null, departurePathIndex: null })
+    const entry = buildCinematicCameraPlan({ scenes: [scene], viewport })[0]
+    expect(entry.type).toBe('trip')
+    const camera = resolveCinematicCamera(entry, 0.5, { cursor: { longitude: 27, latitude: 50 } })
+    expect(camera.center).toEqual([27, 50])
+    expect([...camera.center, camera.zoom, camera.pitch, camera.bearing].every(Number.isFinite)).toBe(true)
   })
 })
 

@@ -108,11 +108,12 @@ const byPhotoQuality = (first, second) => (getPhotoQualityScore(second.photo) - 
  * than one burst of shots, the best photo of each quarter of the photographed time comes first, then the next
  * best that are at least an eighth of that time apart. Photos in `excludedIds` (used by another trip) are skipped.
  */
-export const selectTripPhotos = (trip, photos, excludedIds = new Set()) => {
+export const selectTripPhotos = (trip, photos, excludedIds = new Set(), { homeName } = {}) => {
   const startMs = toTimeMs(trip?.startTime)
   if (startMs === null) return []
   const endMs = Math.max(startMs, toTimeMs(trip?.endTime) ?? startMs + (Math.max(0, Number(trip?.tripDuration) || 0) * 1000))
   const destination = tripDestination(trip)
+  const returningHome = Boolean(homeName && trip?.destinationName === homeName)
   const atDestination = (photo) => destination !== null
     && photo.latitude != null && photo.longitude != null
     && haversineDistanceMeters(photo, destination) <= TRIP_PHOTO_RADIUS_METERS
@@ -122,32 +123,58 @@ export const selectTripPhotos = (trip, photos, excludedIds = new Set()) => {
     .map((photo) => ({ photo, takenMs: toTimeMs(photo.takenAt) }))
     .filter(({ photo, takenMs }) => takenMs !== null && takenMs >= startMs && (
       takenMs <= endMs
-      || (takenMs <= endMs + TRIP_PHOTO_AFTER_ARRIVAL_MS && atDestination(photo))
+      || (!returningHome && takenMs <= endMs + TRIP_PHOTO_AFTER_ARRIVAL_MS && atDestination(photo))
     ))
   return spreadOverTime(candidates)
 }
 
-// The best photo of each quarter of the photographed time, then the next best at least an eighth of it apart.
-const spreadOverTime = (unsortedCandidates) => {
+// Pick the best photo of each time bucket, then fill with photos at least half a bucket apart.
+const spreadOverTime = (unsortedCandidates, limit = MAX_TRIP_PHOTOS) => {
   const candidates = [...unsortedCandidates].sort((first, second) => byPhotoQuality(first, second)
     || (first.takenMs - second.takenMs)
     || String(first.photo.id).localeCompare(String(second.photo.id)))
-  if (candidates.length === 0) return []
+  if (candidates.length === 0 || limit <= 0) return []
 
   const firstMs = Math.min(...candidates.map(({ takenMs }) => takenMs))
   const spanMs = Math.max(1, Math.max(...candidates.map(({ takenMs }) => takenMs)) - firstMs)
-  const quarterOf = ({ takenMs }) => Math.min(MAX_TRIP_PHOTOS - 1, Math.floor(((takenMs - firstMs) / spanMs) * MAX_TRIP_PHOTOS))
+  const bucketOf = ({ takenMs }) => Math.min(limit - 1, Math.floor(((takenMs - firstMs) / spanMs) * limit))
   const chosen = []
-  for (let quarter = 0; quarter < MAX_TRIP_PHOTOS; quarter += 1) {
-    const best = candidates.find((candidate) => quarterOf(candidate) === quarter)
+  for (let bucket = 0; bucket < limit; bucket += 1) {
+    const best = candidates.find((candidate) => bucketOf(candidate) === bucket)
     if (best) chosen.push(best)
   }
   candidates.forEach((candidate) => {
-    if (chosen.length < MAX_TRIP_PHOTOS && chosen.every((picked) => Math.abs(picked.takenMs - candidate.takenMs) >= spanMs / 8)) {
+    if (chosen.length < limit && chosen.every((picked) => Math.abs(picked.takenMs - candidate.takenMs) >= spanMs / (2 * limit))) {
       chosen.push(candidate)
     }
   })
   return chosen.sort((first, second) => first.takenMs - second.takenMs).map(({ photo }) => photo)
+}
+
+export const journeyPhotoLimit = (trip) => Math.min(8, Math.max(4, 4 + (Number(trip?.destination?.nights ?? trip?.nightsAway ?? 0) || 0)))
+
+export const selectJourneyPhotos = (trip, photos, excludedIds = new Set()) => {
+  const startMs = toTimeMs(trip?.startTime)
+  const endMs = toTimeMs(trip?.endTime)
+  if (startMs === null || endMs === null || endMs < startMs) return []
+  const candidates = [...new Map(curatedPhotos(photos)
+    .filter(photo => photo.id && !excludedIds.has(photo.id))
+    .map(photo => [photo.id, photo])).values()]
+    .map(photo => ({ photo, takenMs: toTimeMs(photo.takenAt) }))
+    .filter(({ takenMs }) => takenMs !== null && takenMs >= startMs && takenMs <= endMs)
+  const destination = trip.destination
+  const arrivalMs = toTimeMs(destination?.arrivalTime)
+  const departureMs = toTimeMs(destination?.departureTime)
+  const destinationPhotos = destination ? candidates.filter(({ photo, takenMs }) => (
+    (arrivalMs !== null && departureMs !== null && takenMs >= arrivalMs && takenMs <= departureMs)
+    || (photo.latitude != null && photo.longitude != null && destination.latitude != null && destination.longitude != null
+      && haversineDistanceMeters(photo, destination) <= TRIP_PHOTO_RADIUS_METERS)
+  )) : []
+  const limit = journeyPhotoLimit(trip)
+  const selected = spreadOverTime(destinationPhotos, limit)
+  const selectedIds = new Set(selected.map(photo => photo.id))
+  const remaining = spreadOverTime(candidates.filter(({ photo }) => !selectedIds.has(photo.id)), limit - selected.length)
+  return [...selected, ...remaining].sort((first, second) => toTimeMs(first.takenAt) - toTimeMs(second.takenAt))
 }
 
 const PLACE_PHOTO_RADIUS_METERS = 500

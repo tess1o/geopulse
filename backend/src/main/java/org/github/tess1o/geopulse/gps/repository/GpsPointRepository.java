@@ -10,6 +10,7 @@ import jakarta.persistence.Query;
 import org.github.tess1o.geopulse.gps.model.GpsPointEntity;
 import org.github.tess1o.geopulse.gps.model.GpsPointFilterDTO;
 import org.github.tess1o.geopulse.gps.model.GpsPointPathPointDTO;
+import org.github.tess1o.geopulse.gps.model.GpsRoutePoint;
 import org.github.tess1o.geopulse.gps.model.RawGpsPointMapPointDTO;
 import org.github.tess1o.geopulse.shared.gps.GpsSourceType;
 import org.github.tess1o.geopulse.shared.service.TimestampUtils;
@@ -72,6 +73,69 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
                 GpsPathRow.class);
         buildEligibleTimePeriodParams(userId, startTime, endTime, maxAccuracy).forEach(query::setParameter);
         return query.getResultList();
+    }
+
+    /**
+     * The user's eligible points within each interval, oldest first, with only what a drawn route needs: one list per
+     * interval, in the order given. The database samples an interval with more than {@code maxPointsPerInterval}
+     * points evenly, always keeping its first and last point, so a long high-frequency leg never reaches the JVM whole.
+     */
+    @SuppressWarnings("unchecked")
+    public List<List<GpsRoutePoint>> findSampledLegRoutes(UUID userId, List<TimeInterval> intervals, Double maxAccuracy,
+                                                          int maxPointsPerInterval) {
+        List<List<GpsRoutePoint>> legs = new java.util.ArrayList<>(intervals.size());
+        intervals.forEach(interval -> legs.add(new java.util.ArrayList<>()));
+        if (intervals.isEmpty()) {
+            return legs;
+        }
+        StringBuilder values = new StringBuilder();
+        for (int index = 0; index < intervals.size(); index++) {
+            values.append(index == 0 ? "" : ", ")
+                    .append("(").append(index).append(", cast(:start").append(index).append(" as timestamptz), cast(:end")
+                    .append(index).append(" as timestamptz))");
+        }
+        var query = getEntityManager().createNativeQuery("""
+                WITH legs(leg, start_time, end_time) AS (VALUES %s)
+                SELECT leg, longitude, latitude, timestamp, altitude FROM (
+                    SELECT l.leg, st_x(g.coordinates) AS longitude, st_y(g.coordinates) AS latitude, g.timestamp, g.altitude,
+                           row_number() OVER (PARTITION BY l.leg ORDER BY g.timestamp) AS position,
+                           count(*) OVER (PARTITION BY l.leg) AS total
+                    FROM legs l
+                    JOIN gps_points g ON g.user_id = :userId AND g.timestamp >= l.start_time AND g.timestamp <= l.end_time
+                    WHERE g.coordinates IS NOT NULL %s
+                ) points
+                WHERE total <= :maxPoints OR position = 1 OR position = total
+                   OR mod(position - 1, cast(ceil(cast(total AS numeric) / :maxPoints) AS bigint)) = 0
+                ORDER BY leg, timestamp
+                """.formatted(values, maxAccuracy == null ? "" : "AND (g.accuracy IS NULL OR g.accuracy <= :maxAccuracy)"))
+                .setParameter("userId", userId)
+                .setParameter("maxPoints", Math.max(2, maxPointsPerInterval));
+        for (int index = 0; index < intervals.size(); index++) {
+            query.setParameter("start" + index, intervals.get(index).start());
+            query.setParameter("end" + index, intervals.get(index).end());
+        }
+        if (maxAccuracy != null) {
+            query.setParameter("maxAccuracy", maxAccuracy);
+        }
+        for (Object[] row : (List<Object[]>) query.getResultList()) {
+            legs.get(((Number) row[0]).intValue()).add(new GpsRoutePoint(((Number) row[1]).doubleValue(),
+                    ((Number) row[2]).doubleValue(), toInstant(row[3]), row[4] == null ? null : ((Number) row[4]).doubleValue()));
+        }
+        return legs;
+    }
+
+    private static Instant toInstant(Object value) {
+        if (value instanceof Instant instant) {
+            return instant;
+        }
+        if (value instanceof java.time.OffsetDateTime offset) {
+            return offset.toInstant();
+        }
+        return ((java.sql.Timestamp) value).toInstant();
+    }
+
+    /** A closed time interval {@code [start, end]}. */
+    public record TimeInterval(Instant start, Instant end) {
     }
 
     public List<GpsPointPathPointDTO> findPathPoints(

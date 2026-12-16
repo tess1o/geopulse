@@ -29,6 +29,21 @@ export const buildTripPhases = ({ followMs = TRIP_FOLLOW_MS, holdMs = TRIP_HOLD_
   })
 }
 export const TRIP_PHASES = buildTripPhases()
+
+export const buildJourneyPhases = ({ outboundMs = 3000, stayMs = 4000, returnMs = 1800 } = {}) => {
+  const outbound = Math.max(0, outboundMs)
+  const stay = Math.max(0, stayMs)
+  const returning = Math.max(0, returnMs)
+  const durationMs = TRIP_FLIGHT_MS + outbound + stay + returning + TRIP_REVEAL_MS + TRIP_HOLD_MS
+  return Object.freeze({
+    durationMs,
+    flightEnd: TRIP_FLIGHT_MS / durationMs,
+    outboundEnd: (TRIP_FLIGHT_MS + outbound) / durationMs,
+    stayEnd: (TRIP_FLIGHT_MS + outbound + stay) / durationMs,
+    returnEnd: (TRIP_FLIGHT_MS + outbound + stay + returning) / durationMs,
+    revealEnd: (durationMs - TRIP_HOLD_MS) / durationMs
+  })
+}
 const FOLLOW_PITCH = 52
 const REVEAL_PITCH = 28
 const FOLLOW_DRIFT = 6 // degrees the chase camera turns while following, so it never feels static
@@ -39,14 +54,17 @@ const PLACE_ZOOM = 10.5
 const MAX_TRIP_ZOOM = 12.5
 
 // The route draws with a gentle start and finish while the camera follows it.
-export const tripRouteProgress = (sceneProgress, phases = TRIP_PHASES) => {
-  const linear = clamp(
-    (sceneProgress - phases.flightEnd) / (phases.followEnd - phases.flightEnd),
-    0,
-    1
-  )
+const routePhaseProgress = (progress, start, end) => {
+  if (end === start) return progress >= end ? 1 : 0
+  const linear = clamp((progress - start) / (end - start), 0, 1)
   return (1 - Math.cos(Math.PI * linear)) / 2
 }
+export const tripRouteProgress = (sceneProgress, phases = TRIP_PHASES) => routePhaseProgress(sceneProgress, phases.flightEnd, phases.followEnd)
+
+export const journeyRouteProgress = (sceneProgress, phases) => ({
+  outbound: routePhaseProgress(sceneProgress, phases.flightEnd, phases.outboundEnd),
+  return: routePhaseProgress(sceneProgress, phases.stayEnd, phases.returnEnd)
+})
 
 // Zoom at which the globe's diameter is `fill` × the viewport's shorter side. MapLibre draws the globe with a
 // radius of worldSize / (2π·cos(latitude)) so the centre keeps its Mercator scale, hence the cosine.
@@ -107,18 +125,24 @@ const latitudeOfMercatorY = (y) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y)))
  * Computed here rather than with map.cameraForBounds, which on a globe can give up and return undefined. The
  * globe keeps Mercator scale at its centre, so the zoom holds for both projections.
  */
-export const fitCinematicBounds = (bounds, viewport, padding = 0) => {
+export const fitCinematicBounds = (bounds, viewport, padding = 0, maxZoom = Infinity) => {
   if (!bounds) return null
   const [[west, south], [east, north]] = bounds
-  const width = Math.max(1, (Number(viewport?.width) || 0) - (2 * padding))
-  const height = Math.max(1, (Number(viewport?.height) || 0) - (2 * padding))
+  const { top: insetTop = 0, right = 0, bottom: insetBottom = 0, left = 0 } = viewport?.insets || {}
+  const width = Math.max(1, (Number(viewport?.width) || 0) - left - right - (2 * padding))
+  const height = Math.max(1, (Number(viewport?.height) || 0) - insetTop - insetBottom - (2 * padding))
   const top = mercatorY(north)
   const bottom = mercatorY(south)
   const spanX = Math.max((east - west) / 360, 1e-7)
   const spanY = Math.max(bottom - top, 1e-7)
+  const zoom = clamp(Math.log2(Math.min(width / spanX, height / spanY) / 512), 0, maxZoom)
+  const worldSize = 512 * (2 ** zoom)
   return {
-    center: [(west + east) / 2, latitudeOfMercatorY((top + bottom) / 2)],
-    zoom: Math.log2(Math.min(width / spanX, height / spanY) / 512)
+    center: [
+      (west + east) / 2 + ((right - left) * 180 / worldSize),
+      latitudeOfMercatorY((top + bottom) / 2 + ((insetBottom - insetTop) / (2 * worldSize)))
+    ],
+    zoom
   }
 }
 
@@ -126,7 +150,7 @@ const tripCoordinates = (trip) => unwrapReplayLongitudes((Array.isArray(trip?.pa
   .map((point) => [Number(point?.longitude), Number(point?.latitude)]))
 
 const sceneCoordinates = (scenes) => scenes.flatMap((scene) => {
-  if (scene.type === 'trip') return tripCoordinates(scene.trip)
+  if (scene.type === 'trip' || scene.type === 'journey') return tripCoordinates(scene.trip)
   if (scene.type === 'place') return [[scene.place.coordinates[1], scene.place.coordinates[0]]]
   return []
 })
@@ -147,7 +171,7 @@ export const resolveCinematicHome = (scenes = []) => {
  */
 export const buildCinematicCameraPlan = ({ scenes = [], viewport }) => {
   const padding = Math.round(clamp(Math.min(viewport?.width || 0, viewport?.height || 0) * 0.16, 40, 160))
-  const fit = (coordinates) => fitCinematicBounds(boundsOf(coordinates), viewport, padding)
+  const fit = (coordinates, maxZoom = Infinity) => fitCinematicBounds(boundsOf(coordinates), viewport, padding, maxZoom)
   const heroZoom = (latitude) => globeZoomForViewport(viewport, latitude)
 
   const overviewFit = fit(sceneCoordinates(scenes))
@@ -173,24 +197,29 @@ export const buildCinematicCameraPlan = ({ scenes = [], viewport }) => {
       entry = { type: 'intro', from: introStart, to: introEnd }
     } else if (scene.type === 'overview') {
       entry = { type: 'overview', from: previousEnd, to: overview }
-    } else if (scene.type === 'trip') {
+    } else if (scene.type === 'trip' || scene.type === 'journey') {
       const coordinates = tripCoordinates(scene.trip)
+      const destination = scene.type === 'journey' ? scene.trip.destination : null
       const start = coordinates[0]
       const end = coordinates.at(-1)
-      const tripFit = fit(coordinates)
-      const revealZoom = clamp(tripFit?.zoom ?? 8, 3, MAX_TRIP_ZOOM)
-      const followZoom = clamp(revealZoom + FOLLOW_ZOOM_IN, 4, MAX_TRIP_ZOOM + 1)
-      const bearing = start && end && (start[0] !== end[0] || start[1] !== end[1])
-        ? initialBearing(start, end)
+      const destinationCenter = destination ? [destination.longitude, destination.latitude] : null
+      const tripFit = fit(coordinates, MAX_TRIP_ZOOM)
+      const revealZoom = tripFit?.zoom ?? 8
+      const followZoom = clamp(revealZoom + FOLLOW_ZOOM_IN, 0, MAX_TRIP_ZOOM + 1)
+      const headingTo = destinationCenter || end
+      const bearing = start && headingTo && (start[0] !== headingTo[0] || start[1] !== headingTo[1])
+        ? initialBearing(start, headingTo)
         : previousEnd.bearing
       // Lean towards the travel direction, but stay near north-up so the viewer keeps their bearings.
       const cameraBearing = clamp(((bearing + 540) % 360) - 180, -MAX_TRIP_BEARING, MAX_TRIP_BEARING)
-      const followStart = view(start || homeCenter, followZoom, FOLLOW_PITCH, cameraBearing)
+      const followStart = view(destination && scene.trip.arrivalPathIndex == null ? destinationCenter : start || homeCenter, followZoom, FOLLOW_PITCH, cameraBearing)
       const reveal = view(tripFit?.center || end || homeCenter, revealZoom, REVEAL_PITCH, cameraBearing + FOLLOW_DRIFT)
       const flightFit = fit([previousEnd.center, followStart.center])
       entry = {
         type: 'trip',
-        phases: scene.phases || TRIP_PHASES,
+        phases: scene.type === 'journey' && !destination && scene.phases?.returnEnd !== undefined
+          ? { ...scene.phases, followEnd: scene.phases.returnEnd }
+          : scene.phases || TRIP_PHASES,
         from: previousEnd,
         followStart,
         followZoom,
@@ -198,6 +227,20 @@ export const buildCinematicCameraPlan = ({ scenes = [], viewport }) => {
         peakZoom: Math.min(flightFit?.zoom ?? followZoom, previousEnd.zoom, followZoom) - 0.4,
         reveal,
         to: { ...reveal, zoom: reveal.zoom + HOLD_PUSH_IN, bearing: reveal.bearing + 3 }
+      }
+      if (destination) {
+        const arrivalIndex = scene.trip.arrivalPathIndex ?? 0
+        const departureIndex = scene.trip.departurePathIndex ?? coordinates.length - 1
+        const localFit = fit([...coordinates.slice(arrivalIndex, departureIndex + 1), destinationCenter], 13)
+        const stay = view(destinationCenter, clamp(localFit?.zoom ?? PLACE_ZOOM, 9, 13), 40, cameraBearing + FOLLOW_DRIFT)
+        entry = {
+          ...entry,
+          type: 'journey',
+          phases: scene.phases || buildJourneyPhases(),
+          arrival: view(scene.trip.arrivalPathIndex == null ? destinationCenter : coordinates[arrivalIndex], followZoom, FOLLOW_PITCH, cameraBearing + (scene.trip.arrivalPathIndex == null ? 0 : FOLLOW_DRIFT)),
+          stay,
+          stayEnd: { ...stay, bearing: stay.bearing + 4 }
+        }
       }
     } else if (scene.type === 'place') {
       const center = [scene.place.coordinates[1], scene.place.coordinates[0]]
@@ -225,10 +268,13 @@ export const buildCinematicCameraPlan = ({ scenes = [], viewport }) => {
  */
 export const resolveCinematicCamera = (entry, progress, { cursor = null, reducedMotion = false } = {}) => {
   if (!entry) return null
-  if (reducedMotion) {
-    return { ...entry.to, pitch: 0 }
-  }
   const p = clamp(Number(progress) || 0, 0, 1)
+  if (reducedMotion) {
+    const target = entry.type === 'journey' && p >= entry.phases.outboundEnd && p < entry.phases.stayEnd
+      ? entry.stay
+      : entry.to
+    return { ...target, pitch: 0 }
+  }
 
   if (entry.type === 'intro') {
     return interpolateView(entry.from, entry.to, easeOutCubic(p))
@@ -249,6 +295,26 @@ export const resolveCinematicCamera = (entry, progress, { cursor = null, reduced
   const followCenter = cursor && Number.isFinite(cursor.longitude) && Number.isFinite(cursor.latitude)
     ? [cursor.longitude, cursor.latitude]
     : entry.followStart.center
+  if (entry.type === 'journey') {
+    const progress = journeyRouteProgress(p, phases)
+    const follow = view(followCenter, entry.followZoom, FOLLOW_PITCH, entry.bearing + FOLLOW_DRIFT * (progress.outbound + progress.return))
+    if (p < phases.outboundEnd) return follow
+    if (p < phases.stayEnd) {
+      const stayProgress = (p - phases.outboundEnd) / (phases.stayEnd - phases.outboundEnd)
+      if (stayProgress < 0.2) return interpolateView(entry.arrival, entry.stay, easeInOutCubic(stayProgress / 0.2))
+      return interpolateView(entry.stay, entry.stayEnd, (stayProgress - 0.2) / 0.8)
+    }
+    const stayEnd = phases.stayEnd > phases.outboundEnd ? entry.stayEnd : entry.arrival
+    if (p < phases.returnEnd) {
+      const returnProgress = (p - phases.stayEnd) / (phases.returnEnd - phases.stayEnd)
+      return interpolateView(stayEnd, follow, easeInOutCubic(clamp(returnProgress / 0.2, 0, 1)))
+    }
+    if (p < phases.revealEnd) {
+      const from = phases.returnEnd > phases.stayEnd ? follow : stayEnd
+      return interpolateView(from, entry.reveal, easeInOutCubic((p - phases.returnEnd) / (phases.revealEnd - phases.returnEnd)))
+    }
+    return interpolateView(entry.reveal, entry.to, (p - phases.revealEnd) / (1 - phases.revealEnd))
+  }
   const follow = view(followCenter, entry.followZoom, FOLLOW_PITCH, entry.bearing + (FOLLOW_DRIFT * tripRouteProgress(p, phases)))
   if (p < phases.followEnd) return follow
   if (p < phases.revealEnd) {

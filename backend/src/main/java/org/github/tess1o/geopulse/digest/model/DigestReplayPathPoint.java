@@ -16,4 +16,6 @@ public class DigestReplayPathPoint {
     private double longitude;
     private Double altitude;
     private Instant timestamp;
+    /** True when no line joins this point to the previous one: they belong to different legs. */
+    private boolean breakBefore;
 }
