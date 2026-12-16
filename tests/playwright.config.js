@@ -46,6 +46,14 @@ const isolatedSpecs = [
   '**/timeline-preferences.spec.js',
   '**/api-tokens.spec.js',
   '**/admin-users.spec.js',
+  '**/timeline-edit-window-rebuild.spec.js',
+  '**/gps-ingestion-contracts.spec.js',
+  '**/geofence-ingestion.spec.js',
+  '**/import-format-fidelity.spec.js',
+  '**/resource-authorization.spec.js',
+  '**/session-contracts.spec.js',
+  '**/statistics-contracts.spec.js',
+  '**/coverage.spec.js',
 ];
 
 // OIDC sign-in specs switch global auth settings (password login off, a single provider), which would
