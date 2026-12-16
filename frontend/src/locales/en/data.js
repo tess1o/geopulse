@@ -503,7 +503,8 @@ export default {
             googleTimeline: { label: 'Google Timeline', description: 'Import from Google Timeline/Takeout JSON files' },
             gpx: { label: 'GPX', description: 'Import from GPX track/route files or ZIP archives containing multiple GPX files' },
             geojson: { label: 'GeoJSON', description: 'Import from GeoJSON file (Point or LineString features)' },
-            csv: { label: 'CSV', description: 'Import from CSV file' }
+            csv: { label: 'CSV', description: 'Import from CSV file' },
+            immich: { label: 'Immich photos', description: 'Add stays where your Immich photos were taken' }
         },
         formatInfoMessages: {
             owntracks: 'OwnTracks import will add GPS location data to your GeoPulse timeline.',
@@ -548,5 +549,49 @@ export default {
         importFailedUnknown: 'The import failed for an unknown reason.',
         jobRunningHint: 'You can leave this page while the import runs. You will get a notification when it finishes.',
         viewTimeline: 'View Timeline'
+    },
+    immichImport: {
+        intro: 'Adds stays where your Immich photos were taken, on days that have no other GPS data. Photos taken close together become one stay, and a single photo becomes a short stay. The time between stays is left as a gap: photos show where you were, not how you got there.',
+        notConfigured: 'Connect Immich in your profile to add stays from your photos.',
+        openImmichSettings: 'Open Immich settings',
+        photosTitle: 'Photos to use',
+        albumsLabel: 'Albums',
+        albumsPlaceholder: 'All my photos',
+        albumsHint: 'Leave empty to use all your photos. Only your own photos are used, not ones shared by partners.',
+        albumsLoadFailed: 'Could not load Immich albums',
+        limitToRange: 'Only photos taken within a date range',
+        preview: 'Preview',
+        previewHint: 'Nothing is saved until you import. Reading a large library can take a minute.',
+        previewFailedSummary: 'Preview failed',
+        previewTitle: 'Preview',
+        photosFound: 'Photos found',
+        photosUsed: 'Photos used',
+        staysToAdd: 'Stays to add',
+        daysFilled: 'Days filled',
+        period: 'From {first} to {last}',
+        skippedTitle: 'Photos left out',
+        skipped: {
+            dayHasTracking: 'On days that already have GPS data',
+            noLocation: 'Without a location',
+            noTime: 'Without a capture time',
+            notOwned: 'Shared by other Immich users',
+            archivedOrHidden: 'Archived, hidden or in the trash',
+            notAnImage: 'Videos'
+        },
+        nothingToImport: 'None of these photos can be added: they have no location, or they were taken on days that already have GPS data.',
+        plannedStaysTitle: 'Stays to add',
+        photoCount: 'Photos: {count}',
+        moreStays: '…and {count} more',
+        importButton: 'Import stays ({count})',
+        replaceNote: 'Importing a period again replaces the stays an earlier Immich import added there.',
+        removeTitle: 'Remove photo stays',
+        removeDescription: 'Deletes all points that Immich imports added and regenerates your timeline. Your tracked GPS data stays as it is.',
+        removeButton: 'Remove Immich stays',
+        removeConfirmHeader: 'Remove Immich stays?',
+        removeConfirmMessage: 'All stays added from Immich photos will be removed, and your timeline will be regenerated.',
+        removedSummary: 'Immich stays removed',
+        removedDetail: '{count} points removed. Your timeline is being regenerated.',
+        nothingToRemove: 'There are no Immich stays to remove.',
+        removeFailedSummary: 'Removal failed'
     }
 }

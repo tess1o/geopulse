@@ -140,6 +140,9 @@ GeoPulse can import data from six different formats:
 | **GeoJSON** | GeoJSON Point/LineString | `.json`, `.geojson` | GIS data, custom exports |
 | **CSV** | Structured CSV format | `.csv` | Custom data sources, spreadsheets |
 
+You can also add stays from where your photos were taken, without a file: choose **Immich photos** as the format. See
+[Adding stays from Immich photos](../personalization/immich-integration.md#adding-stays-from-your-photos).
+
 ### Import Workflow
 
 #### 1. Select Import Format

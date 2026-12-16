@@ -2,6 +2,8 @@ package org.github.tess1o.geopulse.importdata.model;
 
 import lombok.Data;
 import lombok.ToString;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichPhotoStayPlanner;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -64,6 +66,11 @@ public class ImportJob {
     private DebugImportRequest debugImportRequest;
     private DebugImportReport debugImportReport;
 
+    // Immich photo imports only: which photos to use, and the stays planned from them during validation
+    private ImmichTimelineImportRequest immichImportRequest;
+    @ToString.Exclude
+    private ImmichPhotoStayPlanner.Plan immichImportPlan;
+
     public ImportJob(UUID userId, ImportOptions options, String fileName, byte[] fileData) {
         this.jobId = UUID.randomUUID();
         this.userId = userId;
@@ -79,6 +86,15 @@ public class ImportJob {
         this.estimatedProcessingTime = Instant.now().plusSeconds(120); // 2 minutes estimate
     }
     
+    /**
+     * A job that reads its data from a connected service rather than from an uploaded file.
+     */
+    public static ImportJob fromService(UUID userId, ImportOptions options, String sourceName) {
+        ImportJob job = new ImportJob(userId, options, sourceName, new byte[0]);
+        job.setProgressMessage("Reading data from " + sourceName + "...");
+        return job;
+    }
+
     public void updateProgress(int progress, String message) {
         this.progress = progress;
         this.progressMessage = message;

@@ -34,9 +34,14 @@ import org.github.tess1o.geopulse.immich.model.TestImmichConnectionRequest;
 import org.github.tess1o.geopulse.immich.model.TestImmichConnectionResponse;
 import org.github.tess1o.geopulse.immich.model.UpdateImmichConfigRequest;
 import org.github.tess1o.geopulse.immich.service.ImmichService;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportPreview;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportRequest;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportService;
+import org.github.tess1o.geopulse.importdata.model.ImportJobResponse;
 import org.github.tess1o.geopulse.shared.api.ApiPaths;
 import org.jboss.resteasy.reactive.RestResponse;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -62,6 +67,9 @@ public class ImmichResource {
 
     @Inject
     ImmichService immichService;
+
+    @Inject
+    ImmichTimelineImportService immichTimelineImportService;
 
     @Inject
     CurrentUserService currentUserService;
@@ -191,6 +199,42 @@ public class ImmichResource {
                     + "link.")
     public CompletableFuture<List<ImmichAlbum>> listAlbums() {
         return immichService.listAlbums(currentUserService.getCurrentUserId());
+    }
+
+    @GET
+    @Path("/timeline-imports/preview")
+    @Blocking
+    @Operation(summary = "Preview a timeline import from Immich photos",
+            description = "Reads the user's own Immich photos, optionally only those in some albums and taken in a "
+                    + "time range, and returns the stays an import would add to the timeline and the photos it "
+                    + "would leave out. Nothing is saved. Photos only fill days without other GPS data. Reading a "
+                    + "large library can take a while.")
+    public ImmichTimelineImportPreview previewTimelineImport(
+            @Parameter(description = "Only photos in at least one of these albums. Repeat for several albums.")
+            @QueryParam("albumIds") List<String> albumIds,
+            @Parameter(description = "Only photos taken at or after this time, as an ISO-8601 date-time with offset. "
+                    + "Send together with `endTime`.", example = "2015-01-01T00:00:00Z")
+            @QueryParam("startTime") String startTime,
+            @Parameter(description = "Only photos taken at or before this time. Send together with `startTime`.",
+                    example = "2015-12-31T23:59:59Z")
+            @QueryParam("endTime") String endTime) {
+        ImmichTimelineImportRequest request = new ImmichTimelineImportRequest(
+                albumIds, parseInstant(startTime, "startTime"), parseInstant(endTime, "endTime"));
+        return immichTimelineImportService.preview(currentUserService.getCurrentUserId(), request);
+    }
+
+    @POST
+    @Path("/timeline-imports")
+    @Blocking
+    @Operation(summary = "Import timeline stays from Immich photos",
+            description = "Starts an import job that adds the stays the preview shows: GPS points with the source "
+                    + "`IMMICH`, placed where the photos were taken. Re-importing a period replaces the Immich "
+                    + "points an earlier import added there. Only one import can run at a time; poll `GET "
+                    + "/api/v1/imports/{importJobId}` for progress. Delete `/api/v1/gps/points/sources/IMMICH` to "
+                    + "remove everything Immich imports added.")
+    public ImportJobResponse startTimelineImport(@NotNull @Valid ImmichTimelineImportRequest request) {
+        return ImportJobResponse.from(
+                immichTimelineImportService.startImport(currentUserService.getCurrentUserId(), request));
     }
 
     @POST
@@ -330,6 +374,17 @@ public class ImmichResource {
             return request;
         } catch (DateTimeParseException | NullPointerException exception) {
             throw new GeoPulseException(INVALID_IMMICH_SEARCH, "startDate and endDate must use ISO-8601 format", exception);
+        }
+    }
+
+    private static Instant parseInstant(String value, String name) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException exception) {
+            throw new GeoPulseException(INVALID_IMMICH_SEARCH, name + " must use ISO-8601 format", exception);
         }
     }
 

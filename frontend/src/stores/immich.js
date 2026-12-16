@@ -105,6 +105,37 @@ export const useImmichStore = defineStore('immich', {
       }
     },
 
+    async previewTimelineImport({ albumIds = [], startTime = null, endTime = null } = {}) {
+      try {
+        // Repeated albumIds=... parameters; axios would send albumIds[]=... for an array
+        const params = new URLSearchParams()
+        albumIds.forEach(albumId => params.append('albumIds', albumId))
+        if (startTime && endTime) {
+          params.append('startTime', startTime)
+          params.append('endTime', endTime)
+        }
+        return await apiService.get('/integrations/immich/timeline-imports/preview', params)
+      } catch (error) {
+        throw this.fail(error, 'Failed to preview the Immich import')
+      }
+    },
+
+    async startTimelineImport(request) {
+      try {
+        return await apiService.post('/integrations/immich/timeline-imports', request)
+      } catch (error) {
+        throw this.fail(error, 'Failed to start the Immich import')
+      }
+    },
+
+    async removeImportedPoints() {
+      try {
+        return await apiService.delete('/gps/points/sources/IMMICH')
+      } catch (error) {
+        throw this.fail(error, 'Failed to remove Immich stays')
+      }
+    },
+
     async fetchSharedPhotos(linkId, token, startTime = null, endTime = null) {
       try {
         const params = {}

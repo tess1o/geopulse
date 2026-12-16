@@ -851,6 +851,33 @@ public class GpsPointService {
         return new GpsPointDeleteResult(deletedCount, earliestTimestamp);
     }
 
+    /**
+     * Delete all GPS points of the user that came from one source, for example everything an Immich import added.
+     */
+    @Transactional
+    public GpsPointDeleteResult deleteGpsPointsBySource(UUID userId, GpsSourceType sourceType) {
+        Instant earliestTimestamp = em.createQuery("""
+                        SELECT MIN(gp.timestamp) FROM GpsPointEntity gp
+                        WHERE gp.user.id = :userId AND gp.sourceType = :sourceType
+                        """, Instant.class)
+                .setParameter("userId", userId)
+                .setParameter("sourceType", sourceType)
+                .getSingleResult();
+        if (earliestTimestamp == null) {
+            return new GpsPointDeleteResult(0, null);
+        }
+
+        int deletedCount = em.createQuery("DELETE FROM GpsPointEntity gp WHERE gp.user.id = :userId AND gp.sourceType = :sourceType")
+                .setParameter("userId", userId)
+                .setParameter("sourceType", sourceType)
+                .executeUpdate();
+        // Committed with the delete, so the timeline still catches up if the scheduled regeneration never runs.
+        rebuildRequestRepository.request(userId, earliestTimestamp);
+
+        log.info("Deleted {} {} GPS points for user {}", deletedCount, sourceType, userId);
+        return new GpsPointDeleteResult(deletedCount, earliestTimestamp);
+    }
+
     public Optional<GpsPointDTO> getLastKnownPosition(UUID userId) {
         return gpsPointRepository.findLatest(userId).map(point -> {
             GpsPointDTO dto = gpsPointMapper.toGpsPointDTO(point);

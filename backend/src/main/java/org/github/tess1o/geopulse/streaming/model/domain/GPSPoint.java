@@ -27,6 +27,7 @@ public class GPSPoint implements GpsPoint {
     private double accuracy; // GPS accuracy in meters
     private Boolean onWater; // nullable when environmental evidence has not been calculated
     private Double altitude; // meters, nullable when the source sent none
+    private boolean photoObservation; // placed from a photo's location by an Immich import, not recorded by a tracker
 
     public GPSPoint(double latitude, double longitude, double speed, double accuracy, Instant timestamp) {
         this.latitude = latitude;

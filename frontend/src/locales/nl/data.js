@@ -502,7 +502,8 @@ export default {
             googleTimeline: { label: 'Google Timeline', description: 'Importeren vanuit Google Timeline/Takeout JSON-bestanden' },
             gpx: { label: 'GPX', description: 'Importeren vanuit GPX-spoor/routebestanden of ZIP-archieven met meerdere GPX-bestanden' },
             geojson: { label: 'GeoJSON', description: 'Importeren vanuit GeoJSON-bestand (Point- of LineString-functies)' },
-            csv: { label: 'CSV', description: 'Importeren vanuit CSV-bestand' }
+            csv: { label: 'CSV', description: 'Importeren vanuit CSV-bestand' },
+            immich: { label: 'Immich-foto\'s', description: 'Verblijfplaatsen toevoegen waar uw Immich-foto\'s zijn gemaakt' }
         },
         formatInfoMessages: {
             owntracks: 'OwnTracks-import voegt GPS-locatiegegevens toe aan uw GeoPulse-tijdlijn.',
@@ -547,5 +548,49 @@ export default {
         importFailedUnknown: 'De import is om een onbekende reden mislukt.',
         jobRunningHint: 'U kunt deze pagina verlaten terwijl de import draait. U krijgt een melding wanneer deze klaar is.',
         viewTimeline: 'Tijdlijn bekijken'
+    },
+    immichImport: {
+        intro: 'Voegt verblijfplaatsen toe waar uw Immich-foto\'s zijn gemaakt, op dagen zonder andere GPS-gegevens. Foto\'s die dicht bij elkaar en kort na elkaar zijn gemaakt, worden één verblijfplaats, en een losse foto wordt een korte verblijfplaats. De tijd tussen verblijfplaatsen blijft een gat: foto\'s laten zien waar u was, niet hoe u daar kwam.',
+        notConfigured: 'Koppel Immich in uw profiel om verblijfplaatsen uit uw foto\'s toe te voegen.',
+        openImmichSettings: 'Immich-instellingen openen',
+        photosTitle: 'Te gebruiken foto\'s',
+        albumsLabel: 'Albums',
+        albumsPlaceholder: 'Al mijn foto\'s',
+        albumsHint: 'Laat leeg om al uw foto\'s te gebruiken. Alleen uw eigen foto\'s worden gebruikt, niet die door partners zijn gedeeld.',
+        albumsLoadFailed: 'Immich-albums konden niet worden geladen',
+        limitToRange: 'Alleen foto\'s uit een datumbereik',
+        preview: 'Voorbeeld',
+        previewHint: 'Er wordt niets opgeslagen voordat u importeert. Het lezen van een grote bibliotheek kan een minuut duren.',
+        previewFailedSummary: 'Voorbeeld mislukt',
+        previewTitle: 'Voorbeeld',
+        photosFound: 'Gevonden foto\'s',
+        photosUsed: 'Gebruikte foto\'s',
+        staysToAdd: 'Nieuwe verblijfplaatsen',
+        daysFilled: 'Gevulde dagen',
+        period: 'Van {first} tot {last}',
+        skippedTitle: 'Niet gebruikte foto\'s',
+        skipped: {
+            dayHasTracking: 'Op dagen die al GPS-gegevens hebben',
+            noLocation: 'Zonder locatie',
+            noTime: 'Zonder opnametijd',
+            notOwned: 'Gedeeld door andere Immich-gebruikers',
+            archivedOrHidden: 'Gearchiveerd, verborgen of in de prullenbak',
+            notAnImage: 'Video\'s'
+        },
+        nothingToImport: 'Geen van deze foto\'s kan worden toegevoegd: ze hebben geen locatie, of ze zijn gemaakt op dagen die al GPS-gegevens hebben.',
+        plannedStaysTitle: 'Nieuwe verblijfplaatsen',
+        photoCount: 'Foto\'s: {count}',
+        moreStays: '…en nog {count}',
+        importButton: 'Verblijfplaatsen importeren ({count})',
+        replaceNote: 'Een periode opnieuw importeren vervangt de verblijfplaatsen die een eerdere Immich-import daar heeft toegevoegd.',
+        removeTitle: 'Fotoverblijfplaatsen verwijderen',
+        removeDescription: 'Verwijdert alle punten die Immich-imports hebben toegevoegd en bouwt uw tijdlijn opnieuw op. Uw vastgelegde GPS-gegevens blijven ongewijzigd.',
+        removeButton: 'Immich-verblijfplaatsen verwijderen',
+        removeConfirmHeader: 'Immich-verblijfplaatsen verwijderen?',
+        removeConfirmMessage: 'Alle verblijfplaatsen die uit Immich-foto\'s zijn toegevoegd, worden verwijderd en uw tijdlijn wordt opnieuw opgebouwd.',
+        removedSummary: 'Immich-verblijfplaatsen verwijderd',
+        removedDetail: '{count} punten verwijderd. Uw tijdlijn wordt opnieuw opgebouwd.',
+        nothingToRemove: 'Er zijn geen Immich-verblijfplaatsen om te verwijderen.',
+        removeFailedSummary: 'Verwijderen mislukt'
     }
 }

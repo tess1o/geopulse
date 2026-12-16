@@ -205,8 +205,15 @@
             </div>
           </div>
 
+          <ImmichPhotoImport
+              v-if="isImmichFormat"
+              :read-only="readOnly"
+              :locked="isFormLocked"
+              @started="onImmichImportStarted"
+          />
+
           <!-- File Upload -->
-          <div class="form-section">
+          <div v-else class="form-section">
             <h3 class="form-section-title">{{ t('data.importTab.selectFileTitle') }}</h3>
             <FileDropZone
                 v-model="selectedFile"
@@ -394,7 +401,7 @@
           </div>
 
           <!-- Import Actions -->
-          <div class="form-actions">
+          <div v-if="!isImmichFormat" class="form-actions">
             <Button
                 :label="t('data.importTab.startImport')"
                 icon="pi pi-upload"
@@ -484,6 +491,7 @@ import {showDemoModeToast} from '@/utils/demoMode'
 import {formatApiErrorDetail, normalizeApiError} from '@/utils/apiErrorDetail'
 import {formatMessageDescriptor} from '@/utils/messageDescriptor'
 import FileDropZone from '@/components/ui/forms/FileDropZone.vue'
+import ImmichPhotoImport from '@/components/data-export-import/ImmichPhotoImport.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -630,10 +638,19 @@ const importFormatOptions = computed(() => [
     acceptedFormats: '.csv',
     uploadFunction: 'uploadCsvImportFile',
     supportsDataTypeSelection: false
+  },
+  {
+    label: t('data.importTab.formats.immich.label'),
+    value: 'immich',
+    description: t('data.importTab.formats.immich.description'),
+    fileExtensions: [],
+    acceptedFormats: '',
+    supportsDataTypeSelection: false
   }
 ])
 
 // Computed
+const isImmichFormat = computed(() => importFormat.value === 'immich')
 const isFormLocked = computed(() => props.readOnly || isUploading.value || hasActiveImportJob.value)
 
 const canStartImport = computed(() => {
@@ -749,6 +766,12 @@ const startImport = async () => {
       })
     }
   }
+}
+
+// Immich imports read photos from the server instead of an uploaded file; progress shows like any other import
+const onImmichImportStarted = (job) => {
+  startImportStatusPolling(job.importJobId)
+  scrollToCard(jobStatusCard)
 }
 
 const refreshImportJobs = async () => {

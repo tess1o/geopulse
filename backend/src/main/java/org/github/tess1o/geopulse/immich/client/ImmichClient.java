@@ -14,6 +14,7 @@ import org.github.tess1o.geopulse.immich.model.ImmichAlbumDetail;
 import org.github.tess1o.geopulse.immich.model.ImmichAsset;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchRequest;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchResponse;
+import org.github.tess1o.geopulse.immich.model.ImmichUser;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -46,7 +47,7 @@ public class ImmichClient {
                 .thenCompose(firstPage -> {
                     List<ImmichAsset> allItems = new ArrayList<>(safeItems(firstPage));
                     return fetchRemainingPages(baseUrl, apiKey, request, firstPage, allItems, 0)
-                            .thenApply(ignored -> buildMergedResponse(firstPage, allItems));
+                            .thenApply(complete -> buildMergedResponse(firstPage, allItems, !complete));
                 });
     }
 
@@ -95,7 +96,8 @@ public class ImmichClient {
         return future;
     }
 
-    private CompletableFuture<Void> fetchRemainingPages(
+    /** Completes with false when the page limit stopped the fetch before the last page. */
+    private CompletableFuture<Boolean> fetchRemainingPages(
             String baseUrl,
             String apiKey,
             ImmichSearchRequest originalRequest,
@@ -105,12 +107,12 @@ public class ImmichClient {
     ) {
         if (depth >= MAX_PAGES) {
             log.warn("Reached max Immich pagination depth ({})", MAX_PAGES);
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(resolveNextPage(currentResponse, originalRequest, allItems.size()) == null);
         }
 
         Integer nextPage = resolveNextPage(currentResponse, originalRequest, allItems.size());
         if (nextPage == null) {
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(true);
         }
 
         ImmichSearchRequest nextRequest = copyRequestForNextPage(originalRequest, nextPage, resolvePageSize(currentResponse, originalRequest));
@@ -118,7 +120,7 @@ public class ImmichClient {
                 .thenCompose(nextResponse -> {
                     List<ImmichAsset> nextItems = safeItems(nextResponse);
                     if (nextItems.isEmpty()) {
-                        return CompletableFuture.completedFuture(null);
+                        return CompletableFuture.completedFuture(true);
                     }
                     allItems.addAll(nextItems);
                     return fetchRemainingPages(baseUrl, apiKey, originalRequest, nextResponse, allItems, depth + 1);
@@ -127,7 +129,8 @@ public class ImmichClient {
 
     private ImmichSearchResponse buildMergedResponse(
             ImmichSearchResponse firstPage,
-            List<ImmichAsset> allItems
+            List<ImmichAsset> allItems,
+            boolean truncated
     ) {
         ImmichSearchResponse merged = new ImmichSearchResponse();
         ImmichSearchResponse.ImmichSearchAssets mergedAssets = new ImmichSearchResponse.ImmichSearchAssets();
@@ -141,6 +144,7 @@ public class ImmichClient {
         mergedAssets.setCount(allItems.size());
         mergedAssets.setItems(allItems);
         merged.setAssets(mergedAssets);
+        merged.setTruncated(truncated);
         return merged;
     }
 
@@ -238,6 +242,52 @@ public class ImmichClient {
 
         } catch (Exception e) {
             log.error("Failed to list albums from Immich server {}: {}", baseUrl, e.getMessage(), e);
+            future.completeExceptionally(e);
+        }
+
+        return future;
+    }
+
+    /** The ID of the Immich user the API key belongs to. */
+    public CompletableFuture<String> getCurrentUserId(String baseUrl, String apiKey) {
+        CompletableFuture<String> future = new CompletableFuture<>();
+
+        try {
+            WebClient client = WebClient.create(vertx);
+            URI uri = URI.create(baseUrl);
+
+            client
+                    .get(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
+                            uri.getHost(), "/api/users/me")
+                    .ssl(uri.getScheme().equals("https"))
+                    .timeout(Math.max(searchTimeoutSeconds, 1) * 1000L)
+                    .putHeader("x-api-key", apiKey)
+                    .send()
+                    .onComplete(ar -> {
+                        client.close();
+                        if (ar.succeeded()) {
+                            HttpResponse<Buffer> response = ar.result();
+                            if (response.statusCode() != 200) {
+                                future.completeExceptionally(new RuntimeException("Immich API error: " + response.statusCode() + " - " + response.bodyAsString()));
+                                return;
+                            }
+                            try {
+                                ImmichUser user = objectMapper.readValue(response.bodyAsString(), ImmichUser.class);
+                                if (user.getId() == null || user.getId().isBlank()) {
+                                    future.completeExceptionally(new RuntimeException("Immich user response has no id"));
+                                    return;
+                                }
+                                future.complete(user.getId());
+                            } catch (Exception e) {
+                                future.completeExceptionally(new RuntimeException("Failed to parse Immich user response", e));
+                            }
+                        } else {
+                            future.completeExceptionally(ar.cause());
+                        }
+                    });
+
+        } catch (Exception e) {
+            log.error("Failed to get the current user from Immich server {}: {}", baseUrl, e.getMessage(), e);
             future.completeExceptionally(e);
         }
 

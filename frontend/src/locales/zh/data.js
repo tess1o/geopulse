@@ -580,6 +580,10 @@ export default {
             csv: {
                 label: "CSV",
                 description: "从 CSV 文件导入"
+            },
+            immich: {
+                label: "Immich 照片",
+                description: "在 Immich 照片的拍摄地点添加停留"
             }
         },
         formatInfoMessages: {
@@ -625,5 +629,49 @@ export default {
         importFailedUnknown: "导入失败，原因未知。",
         jobRunningHint: "导入期间可以离开此页。导入完成后，你会收到通知。",
         viewTimeline: "查看时间线"
+    },
+    immichImport: {
+        intro: "在没有其他 GPS 数据的日子里，在 Immich 照片的拍摄地点添加停留。相近时间、相近地点拍摄的照片合并为一个停留，单张照片会成为一个短暂停留。停留之间的时间保留为数据缺失：照片只说明你去过哪里，不说明你是怎么到达的。",
+        notConfigured: "请先在个人资料中连接 Immich，才能从照片添加停留。",
+        openImmichSettings: "打开 Immich 设置",
+        photosTitle: "要使用的照片",
+        albumsLabel: "相册",
+        albumsPlaceholder: "我的全部照片",
+        albumsHint: "留空则使用你的全部照片。只使用你自己的照片，不包括伙伴共享的照片。",
+        albumsLoadFailed: "无法加载 Immich 相册",
+        limitToRange: "仅使用某个日期范围内拍摄的照片",
+        preview: "预览",
+        previewHint: "导入前不会保存任何内容。读取大型图库可能需要一分钟。",
+        previewFailedSummary: "预览失败",
+        previewTitle: "预览",
+        photosFound: "找到的照片",
+        photosUsed: "使用的照片",
+        staysToAdd: "将添加的停留",
+        daysFilled: "填充的天数",
+        period: "从 {first} 到 {last}",
+        skippedTitle: "未使用的照片",
+        skipped: {
+            dayHasTracking: "所在日期已有 GPS 数据",
+            noLocation: "没有位置",
+            noTime: "没有拍摄时间",
+            notOwned: "其他 Immich 用户共享的照片",
+            archivedOrHidden: "已归档、隐藏或在回收站中",
+            notAnImage: "视频"
+        },
+        nothingToImport: "这些照片都无法添加：它们没有位置，或拍摄于已有 GPS 数据的日期。",
+        plannedStaysTitle: "将添加的停留",
+        photoCount: "照片：{count}",
+        moreStays: "……另有 {count} 个",
+        importButton: "导入停留（{count}）",
+        replaceNote: "再次导入某个时间段时，会替换之前 Immich 导入在该时间段添加的停留。",
+        removeTitle: "移除照片停留",
+        removeDescription: "删除所有 Immich 导入添加的位置点，并重新生成时间线。你记录的 GPS 数据保持不变。",
+        removeButton: "移除 Immich 停留",
+        removeConfirmHeader: "移除 Immich 停留？",
+        removeConfirmMessage: "所有从 Immich 照片添加的停留都会被移除，时间线将重新生成。",
+        removedSummary: "已移除 Immich 停留",
+        removedDetail: "已移除 {count} 个位置点。时间线正在重新生成。",
+        nothingToRemove: "没有可移除的 Immich 停留。",
+        removeFailedSummary: "移除失败"
     }
 }

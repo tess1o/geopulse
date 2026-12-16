@@ -580,6 +580,10 @@ export default {
             "csv": {
                 "label": "CSV",
                 "description": "Aus einer CSV-Datei importieren"
+            },
+            "immich": {
+                "label": "Immich-Fotos",
+                "description": "Aufenthalte dort hinzufügen, wo deine Immich-Fotos aufgenommen wurden"
             }
         },
         "formatInfoMessages": {
@@ -625,5 +629,49 @@ export default {
         "importFailedUnknown": "Der Import ist aus unbekanntem Grund fehlgeschlagen.",
         "jobRunningHint": "Du kannst diese Seite verlassen, während der Import läuft. Du bekommst eine Benachrichtigung, sobald er fertig ist.",
         "viewTimeline": "Zeitleiste ansehen"
+    },
+    "immichImport": {
+        "intro": "Fügt Aufenthalte dort hinzu, wo deine Immich-Fotos aufgenommen wurden, an Tagen ohne andere GPS-Daten. Fotos, die nah beieinander und kurz nacheinander entstanden sind, werden zu einem Aufenthalt, ein einzelnes Foto zu einem kurzen Aufenthalt. Die Zeit zwischen den Aufenthalten bleibt eine Lücke: Fotos zeigen, wo du warst, nicht wie du dorthin gekommen bist.",
+        "notConfigured": "Verbinde Immich in deinem Profil, um Aufenthalte aus deinen Fotos hinzuzufügen.",
+        "openImmichSettings": "Immich-Einstellungen öffnen",
+        "photosTitle": "Zu verwendende Fotos",
+        "albumsLabel": "Alben",
+        "albumsPlaceholder": "Alle meine Fotos",
+        "albumsHint": "Leer lassen, um alle deine Fotos zu verwenden. Es werden nur deine eigenen Fotos verwendet, keine von Partnern geteilten.",
+        "albumsLoadFailed": "Immich-Alben konnten nicht geladen werden",
+        "limitToRange": "Nur Fotos aus einem Zeitraum",
+        "preview": "Vorschau",
+        "previewHint": "Nichts wird gespeichert, bevor du importierst. Das Lesen einer großen Bibliothek kann eine Minute dauern.",
+        "previewFailedSummary": "Vorschau fehlgeschlagen",
+        "previewTitle": "Vorschau",
+        "photosFound": "Gefundene Fotos",
+        "photosUsed": "Verwendete Fotos",
+        "staysToAdd": "Neue Aufenthalte",
+        "daysFilled": "Gefüllte Tage",
+        "period": "Vom {first} bis {last}",
+        "skippedTitle": "Nicht verwendete Fotos",
+        "skipped": {
+            "dayHasTracking": "An Tagen, die bereits GPS-Daten haben",
+            "noLocation": "Ohne Standort",
+            "noTime": "Ohne Aufnahmezeit",
+            "notOwned": "Von anderen Immich-Nutzern geteilt",
+            "archivedOrHidden": "Archiviert, ausgeblendet oder im Papierkorb",
+            "notAnImage": "Videos"
+        },
+        "nothingToImport": "Keines dieser Fotos kann hinzugefügt werden: Sie haben keinen Standort oder wurden an Tagen aufgenommen, die bereits GPS-Daten haben.",
+        "plannedStaysTitle": "Neue Aufenthalte",
+        "photoCount": "Fotos: {count}",
+        "moreStays": "… und {count} weitere",
+        "importButton": "Aufenthalte importieren ({count})",
+        "replaceNote": "Ein erneuter Import eines Zeitraums ersetzt die Aufenthalte, die ein früherer Immich-Import dort hinzugefügt hat.",
+        "removeTitle": "Foto-Aufenthalte entfernen",
+        "removeDescription": "Löscht alle Punkte, die Immich-Importe hinzugefügt haben, und erstellt deine Zeitleiste neu. Deine aufgezeichneten GPS-Daten bleiben unverändert.",
+        "removeButton": "Immich-Aufenthalte entfernen",
+        "removeConfirmHeader": "Immich-Aufenthalte entfernen?",
+        "removeConfirmMessage": "Alle aus Immich-Fotos hinzugefügten Aufenthalte werden entfernt und deine Zeitleiste wird neu erstellt.",
+        "removedSummary": "Immich-Aufenthalte entfernt",
+        "removedDetail": "{count} Punkte entfernt. Deine Zeitleiste wird neu erstellt.",
+        "nothingToRemove": "Es gibt keine Immich-Aufenthalte zum Entfernen.",
+        "removeFailedSummary": "Entfernen fehlgeschlagen"
     }
 }

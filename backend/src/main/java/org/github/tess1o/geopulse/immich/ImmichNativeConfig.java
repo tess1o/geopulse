@@ -2,6 +2,8 @@ package org.github.tess1o.geopulse.immich;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import org.github.tess1o.geopulse.immich.model.*;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportPreview;
+import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportRequest;
 
 @RegisterForReflection(targets = {
         ImmichPreferences.class,
@@ -21,7 +23,12 @@ import org.github.tess1o.geopulse.immich.model.*;
         TestImmichConnectionResponse.class,
         ImmichConnectionStatus.class,
         ImmichPhotoMapMarkerDto.class,
-        ImmichPhotoMapMarkersResponse.class
+        ImmichPhotoMapMarkersResponse.class,
+        ImmichUser.class,
+        ImmichTimelineImportRequest.class,
+        ImmichTimelineImportPreview.class,
+        ImmichTimelineImportPreview.Skipped.class,
+        ImmichTimelineImportPreview.Stay.class
 })
 public class ImmichNativeConfig {
 }
