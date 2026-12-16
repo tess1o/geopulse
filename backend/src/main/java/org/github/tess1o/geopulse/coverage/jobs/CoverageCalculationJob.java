@@ -46,11 +46,6 @@ public class CoverageCalculationJob {
     @StaticInitSafe
     int maxConcurrentTasks;
 
-    @ConfigProperty(name = "geopulse.coverage.processing.stale-timeout-seconds",
-            defaultValue = "" + CoverageDefaults.PROCESSING_STALE_TIMEOUT_SECONDS)
-    @StaticInitSafe
-    int processingStaleTimeoutSeconds;
-
     private Semaphore semaphore;
 
     @Inject
@@ -85,10 +80,7 @@ public class CoverageCalculationJob {
         }
         long startedAtNanos = metricsStart();
         String result = "success";
-        List<UUID> usersToProcess = coverageRepository.findUsersWithNewCoverage(
-                CoverageDefaults.MAX_ACCURACY_METERS,
-                processingStaleTimeoutSeconds
-        );
+        List<UUID> usersToProcess = coverageRepository.findUsersWithPendingCoverage(CoverageDefaults.MAX_ACCURACY_METERS);
         countUsers("discovered", usersToProcess.size());
 
         if (usersToProcess.isEmpty()) {

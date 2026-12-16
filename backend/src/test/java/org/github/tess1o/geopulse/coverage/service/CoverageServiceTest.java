@@ -1,8 +1,10 @@
 package org.github.tess1o.geopulse.coverage.service;
 
-import jakarta.transaction.Transactional;
+import org.github.tess1o.geopulse.coverage.model.CoverageDirtyMonth;
 import org.github.tess1o.geopulse.coverage.model.CoverageProcessingCursor;
+import org.github.tess1o.geopulse.coverage.model.CoverageProgressPhase;
 import org.github.tess1o.geopulse.coverage.repository.CoverageRepository;
+import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -13,19 +15,28 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.lang.reflect.Method;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @Tag("unit")
 class CoverageServiceTest {
+
+    private static final CoverageDirtyMonth MARCH = new CoverageDirtyMonth(LocalDate.parse("2026-03-01"), 7);
+    private static final CoverageDirtyMonth APRIL = new CoverageDirtyMonth(LocalDate.parse("2026-04-01"), 8);
+    private static final CoverageProcessingCursor CURSOR = cursor("2026-04-30T00:00:00Z", 100L);
+    private static final CoverageProcessingCursor CHUNK = cursor("2026-05-01T00:00:00Z", 200L);
+    private static final CoverageProcessingCursor NEWEST = cursor("2026-05-02T00:00:00Z", 300L);
 
     @Mock
     CoverageRepository coverageRepository;
@@ -40,144 +51,140 @@ class CoverageServiceTest {
     CoverageService coverageService;
 
     private UUID userId;
+    private UUID token;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
+        token = UUID.randomUUID();
         coverageService.batchSize = 5_000;
+        coverageService.monthChunkPoints = 10_000;
     }
 
     @Test
-    void processUserCoverage_noPendingPoints_delegatesOnceAndStops() {
-        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(null);
-        when(coverageBatchProcessor.processNextBatch(userId, null, 5_000)).thenReturn(null);
+    void processUserCoverage_plansRebuildsMonthsOldestFirstAppendsThenRebuildsTheMap() {
+        when(coverageBatchProcessor.isCoverageEnabled(userId)).thenReturn(true);
+        when(coverageBatchProcessor.isFullBuildNeeded(userId)).thenReturn(true);
+        when(coverageBatchProcessor.findNextDirtyMonth(userId)).thenReturn(MARCH, APRIL, null);
+        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(CURSOR);
+        when(coverageBatchProcessor.findAppendUpperBound(userId, CURSOR)).thenReturn(NEWEST);
+        when(coverageBatchProcessor.appendChunk(userId, token, CURSOR, NEWEST, 5_000)).thenReturn(CHUNK);
+        when(coverageBatchProcessor.appendChunk(userId, token, CHUNK, NEWEST, 5_000)).thenReturn(null);
+        when(coverageBatchProcessor.isRollupRebuildNeeded(userId)).thenReturn(true);
 
-        coverageService.processUserCoverage(userId);
+        assertThat(coverageService.processUserCoverage(userId, token)).isTrue();
 
-        InOrder inOrder = inOrder(coverageBatchProcessor);
-        inOrder.verify(coverageBatchProcessor).findProcessingCursor(userId);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, null, 5_000);
-        inOrder.verifyNoMoreInteractions();
+        InOrder order = inOrder(coverageBatchProcessor);
+        order.verify(coverageBatchProcessor).startPhase(userId, token, CoverageProgressPhase.PLANNING);
+        order.verify(coverageBatchProcessor).planFullBuild(userId, token);
+        order.verify(coverageBatchProcessor).startMonth(userId, token, MARCH.month());
+        order.verify(coverageBatchProcessor).rebuildMonth(userId, token, MARCH, 10_000);
+        order.verify(coverageBatchProcessor).startMonth(userId, token, APRIL.month());
+        order.verify(coverageBatchProcessor).rebuildMonth(userId, token, APRIL, 10_000);
+        order.verify(coverageBatchProcessor).startPhase(userId, token, CoverageProgressPhase.APPENDING);
+        order.verify(coverageBatchProcessor).appendChunk(userId, token, CURSOR, NEWEST, 5_000);
+        order.verify(coverageBatchProcessor).appendChunk(userId, token, CHUNK, NEWEST, 5_000);
+        order.verify(coverageBatchProcessor).startPhase(userId, token, CoverageProgressPhase.UPDATING_MAP);
+        order.verify(coverageBatchProcessor).rebuildLifetimeTiles(userId, token);
     }
 
     @Test
-    void processUserCoverage_singleBatch_advancesUntilNoMoreBatches() {
-        CoverageProcessingCursor batchCursor = new CoverageProcessingCursor(
-                Instant.parse("2026-01-01T00:00:00Z"),
-                100L
-        );
+    void processUserCoverage_trackedUserWithNothingMarked_onlyAppends() {
+        when(coverageBatchProcessor.isCoverageEnabled(userId)).thenReturn(true);
+        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(CURSOR);
+        when(coverageBatchProcessor.findAppendUpperBound(userId, CURSOR)).thenReturn(null);
 
-        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(null);
-        when(coverageBatchProcessor.processNextBatch(userId, null, 5_000)).thenReturn(batchCursor);
-        when(coverageBatchProcessor.processNextBatch(userId, batchCursor, 5_000)).thenReturn(null);
+        assertThat(coverageService.processUserCoverage(userId, token)).isTrue();
 
-        coverageService.processUserCoverage(userId);
-
-        InOrder inOrder = inOrder(coverageBatchProcessor);
-        inOrder.verify(coverageBatchProcessor).findProcessingCursor(userId);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, null, 5_000);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, batchCursor, 5_000);
-        inOrder.verifyNoMoreInteractions();
+        verify(coverageBatchProcessor, never()).planFullBuild(any(), any());
+        verify(coverageBatchProcessor, never()).rebuildMonth(any(), any(), any(), anyInt());
+        verify(coverageBatchProcessor, never()).appendChunk(any(), any(), any(), any(), anyInt());
+        verify(coverageBatchProcessor, never()).rebuildLifetimeTiles(any(), any());
     }
 
     @Test
-    void processUserCoverage_multipleBatches_passesCommittedCursorToNextBatch() {
-        CoverageProcessingCursor batch1 = new CoverageProcessingCursor(
-                Instant.parse("2026-01-01T00:00:00Z"),
-                5_000L
-        );
-        CoverageProcessingCursor batch2 = new CoverageProcessingCursor(
-                Instant.parse("2026-01-02T00:00:00Z"),
-                10_000L
-        );
+    void processUserCoverage_coverageTurnedOffBetweenMonths_stopsAndLeavesTheRestMarked() {
+        when(coverageBatchProcessor.isCoverageEnabled(userId)).thenReturn(true, true, false);
+        when(coverageBatchProcessor.findNextDirtyMonth(userId)).thenReturn(MARCH);
 
-        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(null);
-        when(coverageBatchProcessor.processNextBatch(userId, null, 5_000)).thenReturn(batch1);
-        when(coverageBatchProcessor.processNextBatch(userId, batch1, 5_000)).thenReturn(batch2);
-        when(coverageBatchProcessor.processNextBatch(userId, batch2, 5_000)).thenReturn(null);
+        assertThat(coverageService.processUserCoverage(userId, token)).isFalse();
 
-        coverageService.processUserCoverage(userId);
-
-        InOrder inOrder = inOrder(coverageBatchProcessor);
-        inOrder.verify(coverageBatchProcessor).findProcessingCursor(userId);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, null, 5_000);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, batch1, 5_000);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, batch2, 5_000);
-        inOrder.verifyNoMoreInteractions();
+        verify(coverageBatchProcessor).rebuildMonth(userId, token, MARCH, 10_000);
+        verify(coverageBatchProcessor, never()).findAppendUpperBound(any(), any());
+        verify(coverageBatchProcessor, never()).rebuildLifetimeTiles(any(), any());
     }
 
     @Test
-    void processUserCoverage_existingCursor_startsFromPersistedCursor() {
-        CoverageProcessingCursor existing = new CoverageProcessingCursor(
-                Instant.parse("2025-12-01T00:00:00Z"),
-                1L
-        );
-        CoverageProcessingCursor batch1 = new CoverageProcessingCursor(
-                Instant.parse("2026-01-01T00:00:00Z"),
-                5_000L
-        );
+    void processUserCoverage_coverageOff_writesNothing() {
+        when(coverageBatchProcessor.isCoverageEnabled(userId)).thenReturn(false);
 
-        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(existing);
-        when(coverageBatchProcessor.processNextBatch(userId, existing, 5_000)).thenReturn(batch1);
-        when(coverageBatchProcessor.processNextBatch(userId, batch1, 5_000)).thenReturn(null);
+        assertThat(coverageService.processUserCoverage(userId, token)).isFalse();
 
-        coverageService.processUserCoverage(userId);
-
-        InOrder inOrder = inOrder(coverageBatchProcessor);
-        inOrder.verify(coverageBatchProcessor).findProcessingCursor(userId);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, existing, 5_000);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, batch1, 5_000);
-        inOrder.verifyNoMoreInteractions();
+        verify(coverageBatchProcessor, never()).planFullBuild(any(), any());
+        verify(coverageBatchProcessor, never()).findNextDirtyMonth(any());
     }
 
     @Test
-    void rebuildUserCoverage_resetsInDedicatedTransactionThenProcessesBatches() {
-        when(coverageBatchProcessor.findProcessingCursor(userId)).thenReturn(null);
-        when(coverageBatchProcessor.processNextBatch(userId, null, 5_000)).thenReturn(null);
+    void processUserCoverage_lostFlag_propagatesSoTheRunStops() {
+        when(coverageBatchProcessor.isCoverageEnabled(userId)).thenReturn(true);
+        when(coverageBatchProcessor.findNextDirtyMonth(userId)).thenReturn(MARCH);
+        org.mockito.Mockito.doThrow(new CoverageLeaseLostException(userId))
+                .when(coverageBatchProcessor).rebuildMonth(userId, token, MARCH, 10_000);
 
-        coverageService.rebuildUserCoverage(userId);
-
-        InOrder inOrder = inOrder(coverageBatchProcessor);
-        inOrder.verify(coverageBatchProcessor).resetForRebuild(userId);
-        inOrder.verify(coverageBatchProcessor).findProcessingCursor(userId);
-        inOrder.verify(coverageBatchProcessor).processNextBatch(userId, null, 5_000);
-        inOrder.verifyNoMoreInteractions();
+        assertThatThrownBy(() -> coverageService.processUserCoverage(userId, token))
+                .isInstanceOf(CoverageLeaseLostException.class);
     }
 
     @Test
-    void processUserCoverage_invalidBatchSize_failsBeforeTouchingDatabase() {
-        coverageService.batchSize = 0;
+    void processUserCoverage_invalidChunkSize_failsBeforeAnyWork() {
+        coverageService.monthChunkPoints = 0;
 
-        assertThatThrownBy(() -> coverageService.processUserCoverage(userId))
+        assertThatThrownBy(() -> coverageService.processUserCoverage(userId, token))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("geopulse.coverage.processing.batch-size must be at least 1");
-
-        verifyNoInteractions(coverageBatchProcessor);
+                .hasMessageContaining("month-chunk-points");
+        verify(coverageBatchProcessor, never()).isCoverageEnabled(any());
     }
 
     @Test
-    void transactionBoundaries_areOnBatchProcessorNotCoverageLoop() throws NoSuchMethodException {
-        Method processUserCoverage = CoverageService.class.getMethod("processUserCoverage", UUID.class);
-        Method rebuildUserCoverage = CoverageService.class.getMethod("rebuildUserCoverage", UUID.class);
-        Method findProcessingCursor = CoverageBatchProcessor.class.getMethod("findProcessingCursor", UUID.class);
-        Method processNextBatch = CoverageBatchProcessor.class.getMethod(
-                "processNextBatch",
-                UUID.class,
-                CoverageProcessingCursor.class,
-                int.class
-        );
-        Method resetForRebuild = CoverageBatchProcessor.class.getMethod("resetForRebuild", UUID.class);
+    void getCoverageSummary_whileRebuilding_throws() {
+        when(coverageRepository.isRebuilding(userId)).thenReturn(true);
 
-        assertThat(processUserCoverage.getAnnotation(Transactional.class)).isNull();
-        assertThat(rebuildUserCoverage.getAnnotation(Transactional.class)).isNull();
-        assertRequiresNew(findProcessingCursor);
-        assertRequiresNew(processNextBatch);
-        assertRequiresNew(resetForRebuild);
+        assertThatThrownBy(() -> coverageService.getCoverageSummary(userId, 20))
+                .isInstanceOf(CoverageRebuildingException.class);
+        verify(coverageRepository, never()).countCoverageCells(any(), anyInt());
     }
 
-    private static void assertRequiresNew(Method method) {
-        Transactional transactional = method.getAnnotation(Transactional.class);
-        assertThat(transactional).isNotNull();
-        assertThat(transactional.value()).isEqualTo(Transactional.TxType.REQUIRES_NEW);
+    @Test
+    void getCoverageSummary_countsCellsOfTheGrid() {
+        when(coverageRepository.countCoverageCells(userId, 20)).thenReturn(2_500L);
+
+        assertThat(coverageService.getCoverageSummary(userId, 20).areaSquareKm()).isEqualTo(1.0);
+    }
+
+    @Test
+    void setUserCoverageEnabled_on_requestsAFullBuildUnlessTracked() {
+        UserEntity user = new UserEntity();
+        when(userRepository.findById(userId)).thenReturn(user);
+
+        coverageService.setUserCoverageEnabled(userId, true);
+
+        assertThat(user.isCoverageEnabled()).isTrue();
+        verify(coverageRepository).requestFullBuildIfUntracked(userId);
+    }
+
+    @Test
+    void setUserCoverageEnabled_off_requestsNothing() {
+        UserEntity user = new UserEntity();
+        user.setCoverageEnabled(true);
+        when(userRepository.findById(userId)).thenReturn(user);
+
+        coverageService.setUserCoverageEnabled(userId, false);
+
+        assertThat(user.isCoverageEnabled()).isFalse();
+        verify(coverageRepository, never()).requestFullBuildIfUntracked(any());
+    }
+
+    private static CoverageProcessingCursor cursor(String timestamp, long pointId) {
+        return new CoverageProcessingCursor(Instant.parse(timestamp), pointId);
     }
 }

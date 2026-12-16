@@ -14,7 +14,6 @@ export default {
         importing: 'Importing data... ({progress}%)',
         clearing_existing_data: 'Clearing existing data...',
         timeline_generation: 'Generating timeline...',
-        coverage_recalculation: 'Recalculating coverage...',
         completed: 'Import completed',
         failed: 'Import failed'
     }

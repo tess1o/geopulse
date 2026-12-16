@@ -608,7 +608,6 @@ export default {
             "importingMerge": "GPS-Punkte werden importiert (Abgleich mit vorhandenen Daten) …",
             "generatingTimeline": "Zeitleiste wird erstellt …"
         },
-        "timelineGenerationCompleted": "Zeitleiste erstellt",
         "gpsPointsLoaded": "{loaded} / {total} GPS-Punkte geladen",
         "locationsGeocoded": "{resolved} / {total} Orte geocodiert{pending}",
         "pendingSuffix": " ({count} ausstehend)",
@@ -628,7 +627,11 @@ export default {
         "invalidFileDetail": "{name} ist keine {label}-Datei. Unterstützt: {extensions}",
         "importFailedUnknown": "Der Import ist aus unbekanntem Grund fehlgeschlagen.",
         "jobRunningHint": "Du kannst diese Seite verlassen, während der Import läuft. Du bekommst eine Benachrichtigung, sobald er fertig ist.",
-        "viewTimeline": "Zeitleiste ansehen"
+        "viewTimeline": "Zeitleiste ansehen",
+        "coverageUpdating": "Die Abdeckung wird im Hintergrund aktualisiert.",
+        "coverageUpdatingAfterFailure": "Die von diesem Import gespeicherten GPS-Punkte werden im Hintergrund in die Abdeckung übernommen.",
+        "coverageOff": "Die Abdeckung ist ausgeschaltet; sie holt diesen Import nach, sobald du sie einschaltest.",
+        "openCoverage": "Abdeckung öffnen"
     },
     "immichImport": {
         "intro": "Fügt Aufenthalte dort hinzu, wo deine Immich-Fotos aufgenommen wurden, an Tagen ohne andere GPS-Daten. Fotos, die nah beieinander und kurz nacheinander entstanden sind, werden zu einem Aufenthalt, ein einzelnes Foto zu einem kurzen Aufenthalt. Die Zeit zwischen den Aufenthalten bleibt eine Lücke: Fotos zeigen, wo du warst, nicht wie du dorthin gekommen bist.",

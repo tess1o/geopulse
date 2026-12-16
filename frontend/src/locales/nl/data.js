@@ -527,7 +527,6 @@ export default {
             importingMerge: 'GPS-punten importeren (samenvoegen met bestaande data)...',
             generatingTimeline: 'Tijdlijn genereren...'
         },
-        timelineGenerationCompleted: 'Tijdlijngeneratie voltooid',
         gpsPointsLoaded: '{loaded} / {total} GPS-punten geladen',
         locationsGeocoded: '{resolved} / {total} locaties gecodeerd{pending}',
         pendingSuffix: ' ({count} in afwachting)',
@@ -547,7 +546,11 @@ export default {
         invalidFileDetail: '{name} is geen {label}-bestand. Ondersteund: {extensions}',
         importFailedUnknown: 'De import is om een onbekende reden mislukt.',
         jobRunningHint: 'U kunt deze pagina verlaten terwijl de import draait. U krijgt een melding wanneer deze klaar is.',
-        viewTimeline: 'Tijdlijn bekijken'
+        viewTimeline: 'Tijdlijn bekijken',
+        coverageUpdating: 'De dekking wordt op de achtergrond bijgewerkt.',
+        coverageUpdatingAfterFailure: 'De GPS-punten die deze import heeft opgeslagen, worden op de achtergrond aan de dekking toegevoegd.',
+        coverageOff: 'Dekking staat uit; deze import wordt verwerkt zodra u dekking inschakelt.',
+        openCoverage: 'Dekking openen'
     },
     immichImport: {
         intro: 'Voegt verblijfplaatsen toe waar uw Immich-foto\'s zijn gemaakt, op dagen zonder andere GPS-gegevens. Foto\'s die dicht bij elkaar en kort na elkaar zijn gemaakt, worden één verblijfplaats, en een losse foto wordt een korte verblijfplaats. De tijd tussen verblijfplaatsen blijft een gat: foto\'s laten zien waar u was, niet hoe u daar kwam.',

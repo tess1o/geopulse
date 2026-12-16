@@ -20,8 +20,8 @@ import org.github.tess1o.geopulse.coverage.model.CoverageSettingsRequest;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
+import org.github.tess1o.geopulse.coverage.service.CoverageRebuildingException;
 import org.github.tess1o.geopulse.coverage.service.CoverageService;
-import org.github.tess1o.geopulse.importdata.service.ImportJobService;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 
 import java.util.Map;
@@ -45,24 +45,23 @@ public class CoverageResource {
     private final CoverageService coverageService;
     private final CoverageProcessingService processingService;
     private final CurrentUserService currentUserService;
-    private final ImportJobService importJobService;
 
     @Inject
     public CoverageResource(CoverageService coverageService,
                             CoverageProcessingService processingService,
-                            CurrentUserService currentUserService,
-                            ImportJobService importJobService) {
+                            CurrentUserService currentUserService) {
         this.coverageService = coverageService;
         this.processingService = processingService;
         this.currentUserService = currentUserService;
-        this.importJobService = importJobService;
     }
 
     @GET
     @Path("/status")
     @Operation(summary = "Get coverage status",
             description = "Returns whether coverage is enabled for the signed-in user and the state of coverage "
-                    + "processing: whether it is running and when it last finished.")
+                    + "processing: whether it is running, how many months of history are left to rebuild, whether "
+                    + "the map is being rebuilt, the timestamp of the newest GPS point processed, and a revision that "
+                    + "changes whenever the map or the area total changes.")
     public CoverageStatus getCoverageStatus() {
         UUID userId = currentUserService.getCurrentUserId();
         return coverageService.getCoverageStatus(userId);
@@ -73,8 +72,11 @@ public class CoverageResource {
     @APIResponse(responseCode = "200", description = "Coverage settings updated")
     @APIResponse(responseCode = "400", description = "Invalid coverage settings")
     @Operation(summary = "Enable or disable coverage",
-            description = "Turns coverage on or off for the signed-in user. Turning it on starts calculating "
-                    + "coverage from existing GPS points in the background.")
+            description = "Turns coverage on or off for the signed-in user. Turning it on for the first time "
+                    + "calculates coverage from existing GPS points in the background. Turning it off stops a "
+                    + "calculation in progress once the month or batch of points it is saving is done; status reports "
+                    + "processing until then. The coverage calculated so far is kept, and turning coverage back on "
+                    + "continues from where it stopped and catches up with GPS changes made while it was off.")
     public CoverageStatus updateCoverageSettings(CoverageSettingsRequest request) {
         if (request == null || request.enabled() == null) {
             throw new GeoPulseException(COVERAGE_ENABLED_REQUIRED, "enabled is required",
@@ -96,11 +98,10 @@ public class CoverageResource {
     @POST
     @Path("/recalculations")
     @APIResponse(responseCode = "200", description = "Coverage recalculation started")
-    @APIResponse(responseCode = "400", description = "Coverage is not enabled")
-    @APIResponse(responseCode = "409", description = "An import already manages recalculation")
+    @APIResponse(responseCode = "403", description = "Coverage is not enabled")
     @Operation(summary = "Recalculate coverage",
-            description = "Rebuilds coverage from all GPS points in the background. Coverage must be enabled. Not "
-                    + "allowed while an import is running, because the import updates coverage itself.")
+            description = "Rebuilds coverage from all GPS points in the background, month by month. Coverage must "
+                    + "be enabled. The previous map stays visible until the rebuild finishes.")
     public CoverageStatus recalculateCoverage() {
         UserEntity user = currentUserService.getCurrentUser();
         if (!user.isCoverageEnabled()) {
@@ -108,12 +109,7 @@ public class CoverageResource {
         }
 
         UUID userId = user.getId();
-        if (importJobService.hasActiveImportJob(userId)) {
-            throw new GeoPulseException(COVERAGE_RECALCULATION_CONFLICT,
-                    "Coverage recalculation is already managed by the active import job");
-        }
-
-        processingService.startFullRecalculationAsync(userId);
+        processingService.startFullBuildAsync(userId);
 
         return coverageService.getCoverageStatus(userId);
     }
@@ -188,9 +184,11 @@ public class CoverageResource {
     @APIResponse(responseCode = "200", description = "Coverage summary retrieved")
     @APIResponse(responseCode = "400", description = "Invalid coverage grid")
     @APIResponse(responseCode = "403", description = "Coverage is not enabled")
+    @APIResponse(responseCode = "409", description = "Coverage is being rebuilt")
     @Operation(summary = "Get coverage summary",
             description = "Returns totals for one grid size, such as the number of explored cells and the covered "
-                    + "area. Coverage must be enabled.")
+                    + "area. Coverage must be enabled. While coverage is being rebuilt as a whole, as after enabling "
+                    + "it or recalculating, the totals are incomplete and the request fails with COVERAGE_REBUILDING.")
     public CoverageSummary getCoverageSummary(
             @Parameter(description = "Grid cell size in meters: 20, 50 (default), 250, 1000, 5000, 20000, or 40000.",
                     example = "50")
@@ -205,9 +203,11 @@ public class CoverageResource {
             throw new GeoPulseException(UNSUPPORTED_COVERAGE_GRID, "Unsupported grid size", Map.of("grid", grid));
         }
 
-        UUID userId = user.getId();
-
-        return coverageService.getCoverageSummary(userId, grid);
+        try {
+            return coverageService.getCoverageSummary(user.getId(), grid);
+        } catch (CoverageRebuildingException e) {
+            throw new GeoPulseException(COVERAGE_REBUILDING, "Coverage is being rebuilt", e);
+        }
     }
 
 

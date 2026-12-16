@@ -1,9 +1,8 @@
 package org.github.tess1o.geopulse.importdata.service;
 
 import org.github.tess1o.geopulse.admin.deletion.UserDeletionService;
-import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
-import org.github.tess1o.geopulse.coverage.service.CoverageService;
+import org.github.tess1o.geopulse.importdata.model.ImportCoverageUpdate;
 import org.github.tess1o.geopulse.importdata.model.ImportJob;
 import org.github.tess1o.geopulse.importdata.model.ImportOptions;
 import org.github.tess1o.geopulse.importdata.model.ImportStatus;
@@ -24,6 +23,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -41,9 +42,6 @@ class ImportJobServiceCoverageTest {
 
     @Mock
     TimelineJobProgressService timelineJobProgressService;
-
-    @Mock
-    CoverageService coverageService;
 
     @Mock
     CoverageProcessingService coverageProcessingService;
@@ -68,7 +66,61 @@ class ImportJobServiceCoverageTest {
     }
 
     @Test
-    void processImportJobs_waitsForImportOwnedCoverageThenCompletes() {
+    void processImportJobs_completesWithoutWaitingAndStartsACoverageUpdate() {
+        ImportJob job = jobWithCompletedTimeline(true);
+        when(coverageProcessingService.requestUpdateAsync(userId)).thenReturn(true);
+
+        importJobService.processImportJobs();
+
+        assertThat(job.getStatus()).isEqualTo(ImportStatus.COMPLETED);
+        assertThat(job.getProgress()).isEqualTo(100);
+        assertThat(job.getCoverageUpdate()).isEqualTo(ImportCoverageUpdate.UPDATING);
+        verify(coverageProcessingService, times(1)).requestUpdateAsync(userId);
+        verifyNoInteractions(badgeRecalculationService);
+        verify(dataJobNotificationService, times(1)).importFinished(job);
+    }
+
+    @Test
+    void processImportJobs_coverageOff_reportsIt() {
+        ImportJob job = jobWithCompletedTimeline(true);
+        when(coverageProcessingService.requestUpdateAsync(userId)).thenReturn(false);
+
+        importJobService.processImportJobs();
+
+        assertThat(job.getStatus()).isEqualTo(ImportStatus.COMPLETED);
+        assertThat(job.getCoverageUpdate()).isEqualTo(ImportCoverageUpdate.OFF);
+    }
+
+    @Test
+    void processImportJobs_noGpsData_leavesCoverageAlone() {
+        ImportJob job = jobWithCompletedTimeline(false);
+
+        importJobService.processImportJobs();
+
+        assertThat(job.getStatus()).isEqualTo(ImportStatus.COMPLETED);
+        assertThat(job.getCoverageUpdate()).isNull();
+        verify(coverageProcessingService, never()).requestUpdateAsync(userId);
+    }
+
+    @Test
+    void processImportJobs_failedAfterClearingPoints_stillStartsACoverageUpdate() throws Exception {
+        ImportJob job = importJobService.createImportJob(userId, importOptions(), "locations.json", "{}".getBytes());
+        job.setStatus(ImportStatus.PROCESSING);
+        job.setDetectedDataTypes(List.of("rawgps"));
+        doAnswer(invocation -> {
+            job.setGpsDataChanged(true);
+            throw new IllegalStateException("injected failure after clearing");
+        }).when(importDataService).processImportData(job);
+        when(coverageProcessingService.requestUpdateAsync(userId)).thenReturn(true);
+
+        importJobService.processImportJobs();
+
+        assertThat(job.getStatus()).isEqualTo(ImportStatus.FAILED);
+        assertThat(job.getCoverageUpdate()).isEqualTo(ImportCoverageUpdate.UPDATING);
+        verify(coverageProcessingService, times(1)).requestUpdateAsync(userId);
+    }
+
+    private ImportJob jobWithCompletedTimeline(boolean gpsDataChanged) {
         ImportJob job = importJobService.createImportJob(
                 userId,
                 importOptions(),
@@ -78,7 +130,7 @@ class ImportJobServiceCoverageTest {
         job.setStatus(ImportStatus.PROCESSING);
         job.setDetectedDataTypes(List.of("rawgps"));
         job.setDataProcessingCompleted(true);
-        job.setGpsDataImported(true);
+        job.setGpsDataChanged(gpsDataChanged);
         job.setTimelineJobId(timelineJobId);
         // ImportDataService ran finishTimelineJob for this timeline job, which recalculates badges.
         job.setBadgesRecalculatedAfterImport(true);
@@ -92,31 +144,7 @@ class ImportJobServiceCoverageTest {
                 .build();
         when(timelineJobProgressService.getJobProgress(timelineJobId))
                 .thenReturn(Optional.of(timelineJob));
-        when(coverageService.getCoverageStatus(userId))
-                .thenReturn(
-                        new CoverageStatus(true, false, true, null, null),
-                        new CoverageStatus(true, false, true, null, null),
-                        new CoverageStatus(true, true, true, null, null),
-                        new CoverageStatus(true, false, true, null, null)
-                );
-        when(coverageProcessingService.startFullRecalculationAsync(userId)).thenReturn(true);
-
-        importJobService.processImportJobs();
-
-        assertThat(job.getStatus()).isEqualTo(ImportStatus.PROCESSING);
-        assertThat(job.getProgress()).isEqualTo(95);
-        assertThat(job.getProgressMessage()).isEqualTo("Recalculating coverage...");
-        assertThat(job.isCoverageRecalculationStarted()).isTrue();
-        verifyNoInteractions(dataJobNotificationService);
-
-        importJobService.processImportJobs();
-
-        assertThat(job.getStatus()).isEqualTo(ImportStatus.COMPLETED);
-        assertThat(job.getProgress()).isEqualTo(100);
-        assertThat(job.getProgressMessage()).isEqualTo("Import completed successfully");
-        verify(coverageProcessingService, times(1)).startFullRecalculationAsync(userId);
-        verifyNoInteractions(badgeRecalculationService);
-        verify(dataJobNotificationService, times(1)).importFinished(job);
+        return job;
     }
 
     @Test

@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.auth.service.AuthenticationService;
+import org.github.tess1o.geopulse.coverage.CoverageTestSupport;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.testsupport.SerializedDatabaseTest;
 import org.github.tess1o.geopulse.testsupport.TestIds;
@@ -49,6 +50,7 @@ class CoverageContractTest {
     @Inject AuthenticationService authenticationService;
     @Inject UserRepository userRepository;
     @Inject EntityManager entityManager;
+    @Inject CoverageTestSupport support;
 
     private UUID ownerId;
     private String ownerToken;
@@ -92,8 +94,6 @@ class CoverageContractTest {
 
     @Test
     void everythingIsForbiddenWhileCoverageIsDisabled() {
-        // Note: the OpenAPI annotation on /recalculations documents "Coverage is not enabled" as 400,
-        // but COVERAGE_DISABLED is a 403.
         assertProblemEnvelope(authenticated(ownerToken).when().post(COVERAGE + "/recalculations"),
                 403, "COVERAGE_DISABLED");
         assertProblemEnvelope(authenticated(ownerToken).queryParam("bbox", VALID_BBOX)
@@ -129,13 +129,12 @@ class CoverageContractTest {
     @Test
     void cellsAreIndexTriplesInIndexOrderAndReportTruncation() {
         enableCoverage();
+        // Tiles of 64 x 64 cells: cell (-8237, 4968) is tile (-129, 77), index 19 * 64 + 40.
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
-                        "INSERT INTO coverage_cells (user_id, grid_m, cell_x, cell_y, first_seen, last_seen, seen_count) " +
-                                "VALUES (:userId, 1000, -8237, 4968, NOW(), NOW(), 7), " +
-                                "       (:userId, 1000, -8238, 4969, NOW(), NOW(), 1), " +
-                                "       (:userId, 1000, -8238, 4968, NOW(), NOW(), 3), " +
-                                "       (:userId, 1000, 0, 0, NOW(), NOW(), 9), " +
-                                "       (:userId, 50, -164753, 99363, NOW(), NOW(), 2)")
+                        "INSERT INTO coverage_tiles (user_id, grid_m, tile_x, tile_y, cell_idx, cell_count) " +
+                                "VALUES (:userId, 1000, -129, 77, '{1192,1193,1256}', '{3,1,7}'), " +
+                                "       (:userId, 1000, 0, 0, '{0}', '{9}'), " +
+                                "       (:userId, 50, -2575, 1552, '{3043}', '{2}')")
                 .setParameter("userId", ownerId)
                 .executeUpdate());
 
@@ -160,6 +159,96 @@ class CoverageContractTest {
                 .when().get(COVERAGE + "/cells");
         assertThat(exact.jsonPath().getBoolean("truncated")).isFalse();
         assertThat(exact.jsonPath().getList("cells")).hasSize(3);
+    }
+
+    @Test
+    void summaryIsUnavailableWhileCoverageIsRebuilt() {
+        enableCoverage();
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "INSERT INTO coverage_state (user_id, tracking, rollup_rebuild_needed, revision) " +
+                                "VALUES (:userId, true, true, 3)")
+                .setParameter("userId", ownerId)
+                .executeUpdate());
+
+        assertProblemEnvelope(authenticated(ownerToken).when().get(COVERAGE + "/summary"),
+                409, "COVERAGE_REBUILDING");
+        Response status = authenticated(ownerToken).when().get(COVERAGE + "/status");
+        assertThat(status.jsonPath().getBoolean("rebuilding")).isTrue();
+        assertThat(status.jsonPath().getLong("revision")).isEqualTo(3);
+        assertThat(status.jsonPath().getString("progress.phase")).isEqualTo("UPDATING_MAP");
+        assertThat(authenticated(ownerToken).queryParam("bbox", VALID_BBOX).when().get(COVERAGE + "/cells")
+                .statusCode()).as("the map keeps showing the previous coverage").isEqualTo(200);
+    }
+
+    @Test
+    void summaryIsUnavailableWhileARequestedFullBuildWaitsToStart() {
+        enableCoverage();
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "INSERT INTO coverage_state (user_id, tracking, full_build_requested) VALUES (:userId, true, true)")
+                .setParameter("userId", ownerId)
+                .executeUpdate());
+
+        assertProblemEnvelope(authenticated(ownerToken).when().get(COVERAGE + "/summary"),
+                409, "COVERAGE_REBUILDING");
+        Response status = authenticated(ownerToken).when().get(COVERAGE + "/status");
+        assertThat(status.jsonPath().getString("progress.phase")).isEqualTo("PLANNING");
+        assertThat(status.jsonPath().getBoolean("processing")).isFalse();
+    }
+
+    /** The whole flow the Coverage page drives: turn on, follow the status until done, recalculate, read the area. */
+    @Test
+    void enablingAndRecalculatingRunInTheBackgroundUntilTheStatusIsIdle() {
+        support.addWalks(ownerId);
+
+        Response enabled = authenticated(ownerToken).body(Map.of("enabled", true)).when().put(COVERAGE + "/settings");
+        assertThat(enabled.statusCode()).isEqualTo(200);
+        assertThat(enabled.jsonPath().getBoolean("userEnabled")).isTrue();
+        support.awaitDone(ownerId);
+
+        Response done = authenticated(ownerToken).when().get(COVERAGE + "/status");
+        assertThat(done.jsonPath().getBoolean("processing")).isFalse();
+        assertThat(done.jsonPath().getBoolean("rebuilding")).isFalse();
+        assertThat(done.jsonPath().getBoolean("hasCells")).isTrue();
+        assertThat((Object) done.jsonPath().get("progress")).isNull();
+        assertThat((Object) done.jsonPath().get("lastFailure")).isNull();
+        assertThat((Object) done.jsonPath().get("processingStartedAt")).isNull();
+        Response summary = authenticated(ownerToken).queryParam("grid", 20).when().get(COVERAGE + "/summary");
+        assertThat(summary.statusCode()).isEqualTo(200);
+        long cells = summary.jsonPath().getLong("totalCells");
+        assertThat(cells).isPositive();
+
+        Response recalculation = authenticated(ownerToken).body("{}").when().post(COVERAGE + "/recalculations");
+        assertThat(recalculation.statusCode()).isEqualTo(200);
+        support.awaitDone(ownerId);
+        assertThat(authenticated(ownerToken).queryParam("grid", 20).when().get(COVERAGE + "/summary")
+                .jsonPath().getLong("totalCells")).isEqualTo(cells);
+        support.assertMatchesReference(ownerId);
+    }
+
+    @Test
+    void aFailedBuildIsReportedInTheStatusAndTurningCoverageOnAgainRetriesIt() {
+        support.addWalks(ownerId);
+        try (CoverageTestSupport.Fault ignored = support.failInserts("coverage_tile_months", ownerId,
+                "NEW.month = DATE '2026-02-01'")) {
+            assertThat(authenticated(ownerToken).body(Map.of("enabled", true)).when().put(COVERAGE + "/settings")
+                    .statusCode()).isEqualTo(200);
+            support.awaitSettled(ownerId);
+        }
+
+        Response failed = authenticated(ownerToken).when().get(COVERAGE + "/status");
+        assertThat(failed.jsonPath().getBoolean("processing")).isFalse();
+        assertThat(failed.jsonPath().getString("lastFailure.phase")).isEqualTo("REBUILDING");
+        assertThat(failed.jsonPath().getString("lastFailure.month")).isEqualTo("2026-02-01");
+        assertThat(failed.jsonPath().getString("lastFailure.failedAt")).isNotBlank();
+        assertThat(failed.jsonPath().getString("progress.phase")).isEqualTo("REBUILDING");
+        assertThat(failed.jsonPath().getInt("progress.monthsRemaining")).isEqualTo(2);
+
+        Response retried = authenticated(ownerToken).body(Map.of("enabled", true)).when().put(COVERAGE + "/settings");
+        assertThat(retried.statusCode()).isEqualTo(200);
+        support.awaitDone(ownerId);
+        assertThat((Object) authenticated(ownerToken).when().get(COVERAGE + "/status").jsonPath().get("lastFailure"))
+                .isNull();
+        support.assertMatchesReference(ownerId);
     }
 
     @Test

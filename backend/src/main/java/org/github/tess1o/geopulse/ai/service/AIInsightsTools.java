@@ -8,6 +8,7 @@ import org.github.tess1o.geopulse.ai.model.AIStatisticsDTO;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
 import org.github.tess1o.geopulse.coverage.CoverageDefaults;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
+import org.github.tess1o.geopulse.coverage.service.CoverageRebuildingException;
 import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.github.tess1o.geopulse.digest.service.DigestService;
 import org.github.tess1o.geopulse.insight.model.JourneyInsights;
@@ -97,6 +98,12 @@ public class AIInsightsTools {
                     "Unsupported grid size. Use 20, 50, 250, 1000, 5000, 20000 or 40000.",
                     Map.of("argument", "gridMeters", "gridMeters", grid));
         }
-        return coverageService.getCoverageSummary(user.getId(), grid);
+        try {
+            return coverageService.getCoverageSummary(user.getId(), grid);
+        } catch (CoverageRebuildingException e) {
+            throw new AIToolException("COVERAGE_REBUILDING",
+                    "Coverage is being rebuilt, so the explored area is not available yet. GeoPulse's Coverage page "
+                            + "shows the progress; try again when it has finished.", e);
+        }
     }
 }

@@ -23,9 +23,7 @@ import org.github.tess1o.geopulse.gps.service.simplification.PathSimplificationS
 import org.github.tess1o.geopulse.gps.service.simplification.TimelineSegmentBoundary;
 import org.github.tess1o.geopulse.gpssource.model.GpsSourceConfigEntity;
 import org.github.tess1o.geopulse.gpssource.service.GpsSourceService;
-import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
-import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.github.tess1o.geopulse.prometheus.GeoPulseWorkloadMetrics;
 import jakarta.validation.Valid;
 import org.github.tess1o.geopulse.shared.geo.GpsPoint;
@@ -73,7 +71,6 @@ public class GpsPointResource {
     private final TimelineConfigurationProvider configurationProvider;
     private final GpsSourceService gpsSourceService;
     private final AsyncTimelineGenerationService asyncTimelineGenerationService;
-    private final CoverageService coverageService;
     private final CoverageProcessingService coverageProcessingService;
 
     @Inject
@@ -89,7 +86,6 @@ public class GpsPointResource {
                             TimelineConfigurationProvider configurationProvider,
                             GpsSourceService gpsSourceService,
                             AsyncTimelineGenerationService asyncTimelineGenerationService,
-                            CoverageService coverageService,
                             CoverageProcessingService coverageProcessingService) {
         this.gpsPointService = gpsPointService;
         this.currentUserService = currentUserService;
@@ -97,7 +93,6 @@ public class GpsPointResource {
         this.configurationProvider = configurationProvider;
         this.gpsSourceService = gpsSourceService;
         this.asyncTimelineGenerationService = asyncTimelineGenerationService;
-        this.coverageService = coverageService;
         this.coverageProcessingService = coverageProcessingService;
     }
 
@@ -622,7 +617,7 @@ public class GpsPointResource {
     @RolesAllowed({"USER", "ADMIN"})
     @Operation(summary = "Update a GPS point",
             description = "Corrects the coordinates or other fields of a GPS point. Timeline regeneration from the "
-                    + "point's time, and a coverage rebuild when coordinates moved and coverage is enabled, are "
+                    + "point's time, and a coverage update of the affected months when coverage is enabled, are "
                     + "scheduled in the background; the response says what was scheduled.")
     public GpsPointUpdateResponse updateGpsPoint(
             @Parameter(description = "GPS point ID.")
@@ -633,7 +628,7 @@ public class GpsPointResource {
         try {
             GpsPointUpdateResult updateResult = gpsPointService.updateGpsPoint(pointId, editDto, userId);
             BackgroundRefresh refresh = scheduleBackgroundRefresh(
-                    userId, updateResult.earliestAffectedTimestamp(), updateResult.coordinatesChanged());
+                    userId, updateResult.earliestAffectedTimestamp());
             return new GpsPointUpdateResponse(
                     updateResult.points().getFirst(),
                     refresh.timelineJobId(),
@@ -661,14 +656,14 @@ public class GpsPointResource {
     @Operation(summary = "Update several GPS points",
             description = "Applies corrections to several GPS points in one transaction (at most 1000, each point "
                     + "once). Like single edits, schedules one timeline regeneration from the earliest edited point, "
-                    + "and a coverage rebuild when coordinates moved, in the background.")
+                    + "and a coverage update, in the background.")
     public GpsPointBulkUpdateResponse updateGpsPoints(@Valid BulkEditGpsPointsDto bulkEditDto) {
         UUID userId = currentUserService.getCurrentUserId();
         log.info("Received request to update {} GPS points for user {}", bulkEditDto.getEdits().size(), userId);
 
         GpsPointUpdateResult updateResult = gpsPointService.updateGpsPoints(bulkEditDto.getEdits(), userId);
         BackgroundRefresh refresh = scheduleBackgroundRefresh(
-                userId, updateResult.earliestAffectedTimestamp(), updateResult.coordinatesChanged());
+                userId, updateResult.earliestAffectedTimestamp());
         return new GpsPointBulkUpdateResponse(
                 updateResult.points().size(),
                 refresh.timelineJobId(),
@@ -694,6 +689,7 @@ public class GpsPointResource {
         log.info("Received request to delete ALL GPS data for user {}", userId);
 
         gpsPointService.deleteAllGpsData(userId);
+        scheduleCoverageUpdateIfEnabled(userId);
     }
 
     /**
@@ -707,8 +703,8 @@ public class GpsPointResource {
     @Path("/{pointId}")
     @RolesAllowed({"USER", "ADMIN"})
     @Operation(summary = "Delete a GPS point",
-            description = "Deletes a GPS point. Timeline regeneration from the point's time, and a coverage rebuild "
-                    + "when coverage is enabled, are scheduled in the background; the response says what was "
+            description = "Deletes a GPS point. Timeline regeneration from the point's time, and a coverage update "
+                    + "of the affected months when coverage is enabled, are scheduled in the background; the response says what was "
                     + "scheduled.")
     public GpsPointDeleteResponse deleteGpsPoint(
             @Parameter(description = "GPS point ID.")
@@ -740,7 +736,7 @@ public class GpsPointResource {
     @RolesAllowed({"USER", "ADMIN"})
     @Operation(summary = "Delete several GPS points",
             description = "Deletes the GPS points with the given IDs. Like single deletion, schedules timeline "
-                    + "regeneration from the earliest deleted point and a coverage rebuild in the background.")
+                    + "regeneration from the earliest deleted point and a coverage update in the background.")
     public GpsPointDeleteResponse deleteGpsPoints(@Valid BulkDeleteGpsPointsDto bulkDeleteDto) {
         UUID userId = currentUserService.getCurrentUserId();
         log.info("Received request to delete {} GPS points for user {}",
@@ -781,7 +777,7 @@ public class GpsPointResource {
             return new GpsPointDeleteResponse(0, null, false, false);
         }
 
-        BackgroundRefresh refresh = scheduleBackgroundRefresh(userId, deleteResult.earliestAffectedTimestamp(), true);
+        BackgroundRefresh refresh = scheduleBackgroundRefresh(userId, deleteResult.earliestAffectedTimestamp());
         return new GpsPointDeleteResponse(
                 deleteResult.deletedCount(),
                 refresh.timelineJobId(),
@@ -795,16 +791,16 @@ public class GpsPointResource {
 
     /**
      * Schedule the derived-data refresh after GPS points changed: timeline regeneration from the earliest affected
-     * point, plus a coverage rebuild when point locations were affected.
+     * point, plus a coverage update. The triggers on gps_points decide which months the change affects; a change
+     * coverage does not read, such as telemetry, marks none and the update finds nothing to do.
      */
-    private BackgroundRefresh scheduleBackgroundRefresh(UUID userId, Instant earliestAffectedTimestamp,
-                                                        boolean coverageAffected) {
+    private BackgroundRefresh scheduleBackgroundRefresh(UUID userId, Instant earliestAffectedTimestamp) {
         AsyncTimelineGenerationService.TimelineSchedulingResult timelineResult =
                 asyncTimelineGenerationService.scheduleTimelineRegenerationFromTimestamp(
                         userId,
                         earliestAffectedTimestamp);
 
-        boolean coverageRebuildScheduled = coverageAffected && scheduleCoverageRebuildIfEnabled(userId);
+        boolean coverageRebuildScheduled = scheduleCoverageUpdateIfEnabled(userId);
 
         return new BackgroundRefresh(
                 timelineResult.jobId(),
@@ -812,18 +808,12 @@ public class GpsPointResource {
                 coverageRebuildScheduled);
     }
 
-    private boolean scheduleCoverageRebuildIfEnabled(UUID userId) {
+    /** Starts a coverage update; the triggers on gps_points already marked the months the change affects. */
+    private boolean scheduleCoverageUpdateIfEnabled(UUID userId) {
         try {
-            CoverageStatus status = coverageService.getCoverageStatus(userId);
-            if (!status.userEnabled()) {
-                return false;
-            }
-
-            CoverageProcessingService.CoverageSchedulingResult result =
-                    coverageProcessingService.requestFullRecalculationAsync(userId);
-            return result.scheduled();
+            return coverageProcessingService.requestUpdateAsync(userId);
         } catch (Exception e) {
-            log.warn("Failed to schedule coverage rebuild after GPS change for user {}: {}", userId, e.getMessage(), e);
+            log.warn("Failed to schedule coverage update after GPS change for user {}: {}", userId, e.getMessage(), e);
             return false;
         }
     }

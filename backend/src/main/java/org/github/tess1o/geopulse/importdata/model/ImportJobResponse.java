@@ -22,7 +22,8 @@ public record ImportJobResponse(
         int progress,
         Instant createdAt,
         Instant completedAt,
-        UUID timelineJobId
+        UUID timelineJobId,
+        ImportCoverageUpdate coverageUpdate
 ) {
     public static ImportJobResponse from(ImportJob job) {
         ImportPhase phase = phase(job);
@@ -39,7 +40,8 @@ public record ImportJobResponse(
                 job.getProgress(),
                 job.getCreatedAt(),
                 job.getCompletedAt(),
-                job.getTimelineJobId());
+                job.getTimelineJobId(),
+                job.getCoverageUpdate());
     }
 
     private static ImportPhase phase(ImportJob job) {

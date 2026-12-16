@@ -4,8 +4,9 @@ import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
+import org.github.tess1o.geopulse.coverage.service.CoverageRebuildingException;
 import org.github.tess1o.geopulse.coverage.service.CoverageService;
-import org.github.tess1o.geopulse.importdata.service.ImportJobService;
+import org.github.tess1o.geopulse.shared.api.ApiErrorCode;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -35,9 +36,6 @@ class CoverageResourceTest {
     @Mock
     CurrentUserService currentUserService;
 
-    @Mock
-    ImportJobService importJobService;
-
     CoverageResource coverageResource;
     UUID userId;
     UserEntity user;
@@ -47,8 +45,7 @@ class CoverageResourceTest {
         coverageResource = new CoverageResource(
                 coverageService,
                 processingService,
-                currentUserService,
-                importJobService
+                currentUserService
         );
         userId = UUID.randomUUID();
         user = new UserEntity();
@@ -57,27 +54,26 @@ class CoverageResourceTest {
     }
 
     @Test
-    void recalculateCoverage_returnsConflictWhenImportIsActive() {
+    void recalculateCoverage_requestsAFullBuild() {
+        CoverageStatus status = new CoverageStatus(true, true, false, null, null, null, 0, true, null);
         when(currentUserService.getCurrentUser()).thenReturn(user);
-        when(importJobService.hasActiveImportJob(userId)).thenReturn(true);
-
-        assertThatThrownBy(coverageResource::recalculateCoverage)
-                .isInstanceOf(GeoPulseException.class)
-                .hasMessageContaining("Coverage recalculation is already managed by the active import job");
-        verifyNoInteractions(processingService);
-    }
-
-    @Test
-    void recalculateCoverage_startsFullRecalculationWhenNoImportIsActive() {
-        CoverageStatus status = new CoverageStatus(true, true, false, null, null);
-        when(currentUserService.getCurrentUser()).thenReturn(user);
-        when(importJobService.hasActiveImportJob(userId)).thenReturn(false);
         when(coverageService.getCoverageStatus(userId)).thenReturn(status);
 
         CoverageStatus response = coverageResource.recalculateCoverage();
 
         assertThat(response).isSameAs(status);
-        verify(processingService).startFullRecalculationAsync(userId);
+        verify(processingService).startFullBuildAsync(userId);
+    }
+
+    @Test
+    void getCoverageSummary_whileRebuilding_returnsTheRebuildingCode() {
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+        when(coverageService.isGridSupported(20)).thenReturn(true);
+        when(coverageService.getCoverageSummary(userId, 20)).thenThrow(new CoverageRebuildingException(userId));
+
+        assertThatThrownBy(() -> coverageResource.getCoverageSummary(20))
+                .isInstanceOfSatisfying(GeoPulseException.class,
+                        e -> assertThat(e.code()).isEqualTo(ApiErrorCode.COVERAGE_REBUILDING));
     }
 
     @Test
@@ -96,6 +92,6 @@ class CoverageResourceTest {
         assertThatThrownBy(() -> coverageResource.getCoverageCells("0,0,1,1", null, null))
                 .isInstanceOf(GeoPulseException.class)
                 .hasMessageContaining("Coverage is not enabled for this user");
-        verifyNoInteractions(coverageService, processingService, importJobService);
+        verifyNoInteractions(coverageService, processingService);
     }
 }

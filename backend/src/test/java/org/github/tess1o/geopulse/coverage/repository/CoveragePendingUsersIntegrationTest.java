@@ -19,10 +19,13 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Which users the scheduled coverage job picks up: enabled, active, idle (or stale) users with unprocessed points. */
+/**
+ * Which users the scheduled coverage job picks up: enabled, active, idle users with points after their cursor, marked
+ * months, a pending full build or lifetime-tile rebuild, or coverage that was never built.
+ */
 @QuarkusTest
 @QuarkusTestResource(value = PostgisTestResource.class)
-class CoverageUsersWithNewPointsIntegrationTest {
+class CoveragePendingUsersIntegrationTest {
 
     private static final Instant T0 = Instant.parse("2026-04-01T10:00:00Z");
 
@@ -51,7 +54,11 @@ class CoverageUsersWithNewPointsIntegrationTest {
         addPoint(onlyInaccurateNewPoint, T0.plusSeconds(3_600), CoverageDefaults.MAX_ACCURACY_METERS + 1);
         UUID resetCursor = enabledUserWithPoints(true);
         processedUpToLastPoint(resetCursor);
-        QuarkusTransaction.requiringNew().run(() -> coverageRepository.resetProcessingCursor(resetCursor));
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "UPDATE coverage_state SET last_processed = NULL, last_processed_point_id = NULL " +
+                                "WHERE user_id = :userId")
+                .setParameter("userId", resetCursor)
+                .executeUpdate());
 
         List<UUID> found = find();
 
@@ -66,27 +73,61 @@ class CoverageUsersWithNewPointsIntegrationTest {
         UUID inactive = enabledUserWithPoints(true);
         QuarkusTransaction.requiringNew().run(() -> entityManager.find(UserEntity.class, inactive).setActive(false));
         UUID busy = enabledUserWithPoints(true);
-        QuarkusTransaction.requiringNew().run(() -> coverageRepository.tryStartProcessing(busy, 60));
-        UUID stale = enabledUserWithPoints(true);
+        QuarkusTransaction.requiringNew().run(() -> coverageRepository.tryStartProcessing(busy));
+        UUID longRunning = enabledUserWithPoints(true);
         QuarkusTransaction.requiringNew().run(() -> {
-            coverageRepository.tryStartProcessing(stale, 60);
+            coverageRepository.tryStartProcessing(longRunning);
             entityManager.createNativeQuery("UPDATE coverage_state SET processing_started_at = NOW() - INTERVAL '2 hours' " +
                             "WHERE user_id = :userId")
-                    .setParameter("userId", stale)
+                    .setParameter("userId", longRunning)
                     .executeUpdate();
         });
-        UUID withoutPoints = seed.user("coverage-new-none", "UTC").getId();
-        QuarkusTransaction.requiringNew().run(() -> entityManager.find(UserEntity.class, withoutPoints).setCoverageEnabled(true));
 
         List<UUID> found = find();
 
-        assertThat(found).contains(stale);
-        assertThat(found).doesNotContain(disabled, inactive, busy, withoutPoints);
+        assertThat(found).as("a long month transaction is never taken over").doesNotContain(longRunning);
+        assertThat(found).doesNotContain(disabled, inactive, busy);
+    }
+
+    @Test
+    void picksUpToDateUsersWithRebuildWorkOrNeverBuiltCoverage() {
+        UUID requested = enabledUserWithPoints(true);
+        processedUpToLastPoint(requested);
+        QuarkusTransaction.requiringNew().run(() -> coverageRepository.requestFullBuild(requested));
+        UUID marked = enabledUserWithPoints(true);
+        processedUpToLastPoint(marked);
+        updateState(marked, "UPDATE coverage_state SET last_processed = last_processed + INTERVAL '1 second' " +
+                "WHERE user_id = :userId");
+        addPoint(marked, T0.plusSeconds(5), 5.0);
+        UUID mapPending = enabledUserWithPoints(true);
+        processedUpToLastPoint(mapPending);
+        updateState(mapPending, "UPDATE coverage_state SET rollup_rebuild_needed = true WHERE user_id = :userId");
+        UUID untracked = enabledUserWithPoints(true);
+        processedUpToLastPoint(untracked);
+        updateState(untracked, "UPDATE coverage_state SET tracking = false WHERE user_id = :userId");
+        UUID withoutPoints = seed.user("coverage-new-none", "UTC").getId();
+        QuarkusTransaction.requiringNew().run(() -> entityManager.find(UserEntity.class, withoutPoints).setCoverageEnabled(true));
+        UUID requestedButOff = enabledUserWithPoints(false);
+        processedUpToLastPoint(requestedButOff);
+        QuarkusTransaction.requiringNew().run(() -> coverageRepository.requestFullBuild(requestedButOff));
+        UUID upToDate = enabledUserWithPoints(true);
+        processedUpToLastPoint(upToDate);
+
+        List<UUID> found = find();
+
+        assertThat(found).contains(requested, marked, mapPending, untracked, withoutPoints);
+        assertThat(found).doesNotContain(requestedButOff, upToDate);
+    }
+
+    private void updateState(UUID userId, String sql) {
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(sql)
+                .setParameter("userId", userId)
+                .executeUpdate());
     }
 
     private List<UUID> find() {
-        return QuarkusTransaction.requiringNew().call(() -> coverageRepository.findUsersWithNewCoverage(
-                CoverageDefaults.MAX_ACCURACY_METERS, CoverageDefaults.PROCESSING_STALE_TIMEOUT_SECONDS));
+        return QuarkusTransaction.requiringNew().call(() -> coverageRepository.findUsersWithPendingCoverage(
+                CoverageDefaults.MAX_ACCURACY_METERS));
     }
 
     private UUID enabledUserWithPoints(boolean coverageEnabled) {
@@ -119,8 +160,15 @@ class CoverageUsersWithNewPointsIntegrationTest {
                     .setParameter("userId", userId)
                     .setMaxResults(1)
                     .getSingleResult();
-            coverageRepository.upsertLastProcessed(userId,
-                    new CoverageProcessingCursor(last.getTimestamp(), last.getId()));
+            entityManager.createNativeQuery("INSERT INTO coverage_state (user_id, tracking, last_processed, " +
+                                    "last_processed_point_id) VALUES (:userId, true, :lastProcessed, :lastProcessedPointId) " +
+                                    "ON CONFLICT (user_id) DO UPDATE SET tracking = true, " +
+                                    "last_processed = EXCLUDED.last_processed, " +
+                                    "last_processed_point_id = EXCLUDED.last_processed_point_id")
+                    .setParameter("userId", userId)
+                    .setParameter("lastProcessed", last.getTimestamp())
+                    .setParameter("lastProcessedPointId", last.getId())
+                    .executeUpdate();
         });
     }
 }

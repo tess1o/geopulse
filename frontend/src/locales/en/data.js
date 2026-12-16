@@ -528,7 +528,6 @@ export default {
             importingMerge: 'Importing GPS points (merging with existing data)...',
             generatingTimeline: 'Generating timeline...'
         },
-        timelineGenerationCompleted: 'Timeline generation completed',
         gpsPointsLoaded: '{loaded} / {total} GPS points loaded',
         locationsGeocoded: '{resolved} / {total} locations geocoded{pending}',
         pendingSuffix: ' ({count} pending)',
@@ -548,7 +547,11 @@ export default {
         invalidFileDetail: '{name} is not a {label} file. Supported: {extensions}',
         importFailedUnknown: 'The import failed for an unknown reason.',
         jobRunningHint: 'You can leave this page while the import runs. You will get a notification when it finishes.',
-        viewTimeline: 'View Timeline'
+        viewTimeline: 'View Timeline',
+        coverageUpdating: 'Coverage is updating in the background.',
+        coverageUpdatingAfterFailure: 'The GPS points this import saved are being added to coverage in the background.',
+        coverageOff: 'Coverage is off; it catches up with this import when you turn it on.',
+        openCoverage: 'Open Coverage'
     },
     immichImport: {
         intro: 'Adds stays where your Immich photos were taken, on days that have no other GPS data. Photos taken close together become one stay, and a single photo becomes a short stay. The time between stays is left as a gap: photos show where you were, not how you got there.',

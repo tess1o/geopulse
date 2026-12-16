@@ -38,17 +38,17 @@ class CoverageQueryPlanIntegrationTest {
     EntityManager entityManager;
 
     @Test
-    void cellsQueryRangeScansCellXInThePrimaryKey() {
+    void cellsQueryRangeScansTilesInThePrimaryKey() {
         UUID userId = seed.user("coverage-plan-cells", "UTC").getId();
 
         List<String> plan = inRolledBackTransaction(() -> {
             entityManager.createNativeQuery(
-                            "INSERT INTO coverage_cells (user_id, grid_m, cell_x, cell_y, first_seen, last_seen, seen_count) " +
-                                    "SELECT :userId, 20, x, y, NOW(), NOW(), 1 " +
-                                    "FROM generate_series(169900, 170100) x, generate_series(65000, 65040) y")
+                            "INSERT INTO coverage_tiles (user_id, grid_m, tile_x, tile_y, cell_idx, cell_count) " +
+                                    "SELECT :userId, 20, x, y, '{0,1}', '{1,1}' " +
+                                    "FROM generate_series(2650, 2660) x, generate_series(1010, 1020) y")
                     .setParameter("userId", userId)
                     .executeUpdate();
-            // A small table would be scanned sequentially; the question is whether the index can bound cell_x.
+            // A small table would be scanned sequentially; the question is whether the index can bound tile_x.
             entityManager.createNativeQuery("SELECT set_config('enable_seqscan', 'off', true)").getSingleResult();
             Query explain = entityManager.createNativeQuery("EXPLAIN " + CoverageRepository.CELLS_SQL);
             CoverageRepository.bindCellsQuery(explain, userId, 30.52, 50.44, 30.55, 50.46, 20, 100);
@@ -56,16 +56,16 @@ class CoverageQueryPlanIntegrationTest {
         });
 
         assertThat(plan).as(String.join("\n", plan))
-                .anySatisfy(line -> assertThat(line).contains("Index Cond").contains("cell_x"));
+                .anySatisfy(line -> assertThat(line).contains("Index Cond").contains("tile_x"));
     }
 
     @Test
-    void usersWithNewPointsProbeTheKeysetIndexFromTheCursor() {
+    void usersWithPendingCoverageProbeTheKeysetIndexFromTheCursor() {
         List<String> plan = inRolledBackTransaction(() -> {
             entityManager.createNativeQuery("SELECT set_config('enable_seqscan', 'off', true)").getSingleResult();
-            return planLines(entityManager.createNativeQuery("EXPLAIN " + CoverageRepository.USERS_WITH_NEW_POINTS_SQL)
-                    .setParameter("maxAccuracy", CoverageDefaults.MAX_ACCURACY_METERS)
-                    .setParameter("staleTimeoutSeconds", CoverageDefaults.PROCESSING_STALE_TIMEOUT_SECONDS));
+            return planLines(entityManager.createNativeQuery(
+                            "EXPLAIN " + CoverageRepository.USERS_WITH_PENDING_COVERAGE_SQL)
+                    .setParameter("maxAccuracy", CoverageDefaults.MAX_ACCURACY_METERS));
         });
 
         assertThat(plan).as(String.join("\n", plan)).anySatisfy(line -> assertThat(line)
@@ -73,13 +73,40 @@ class CoverageQueryPlanIntegrationTest {
     }
 
     @Test
-    void coverageCellsHasOnlyThePrimaryKeyIndex() {
+    void tileTablesHaveOnlyTheIndexesTheyNeed() {
         @SuppressWarnings("unchecked")
         List<String> indexes = QuarkusTransaction.requiringNew().call(() -> entityManager.createNativeQuery(
-                        "SELECT indexname FROM pg_indexes WHERE tablename = 'coverage_cells' ORDER BY indexname")
+                        "SELECT indexname FROM pg_indexes " +
+                                "WHERE tablename IN ('coverage_tiles', 'coverage_tile_months') ORDER BY indexname")
                 .getResultList());
 
-        assertThat(indexes).containsExactly("pk_coverage_cells");
+        assertThat(indexes).containsExactly(
+                "idx_coverage_tile_months_tile", "pk_coverage_tile_months", "pk_coverage_tiles");
+    }
+
+    /** Recomputing a lifetime tile reads only that tile's month rows, through the tile index. */
+    @Test
+    void lifetimeTileRecomputeLooksUpEachTilesMonthRows() {
+        UUID userId = seed.user("coverage-plan-recompute", "UTC").getId();
+
+        List<String> plan = inRolledBackTransaction(() -> {
+            entityManager.createNativeQuery(
+                            "INSERT INTO coverage_tile_months (user_id, month, grid_m, tile_x, tile_y, cell_idx, cell_count) " +
+                                    "SELECT :userId, CAST(m AS date), 20, x, 1010, '{0,1}', '{1,1}' " +
+                                    "FROM generate_series(TIMESTAMP '2020-01-01', '2026-01-01', INTERVAL '1 month') m, " +
+                                    "generate_series(2650, 2700) x")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+            entityManager.createNativeQuery("SELECT set_config('enable_seqscan', 'off', true)").getSingleResult();
+            return planLines(entityManager.createNativeQuery("EXPLAIN " + CoverageRepository.RECOMPUTE_TILES_SQL)
+                    .setParameter("userId", userId)
+                    .setParameter("grids", "{20}")
+                    .setParameter("tileXs", "{2660}")
+                    .setParameter("tileYs", "{1010}"));
+        });
+
+        assertThat(plan).as(String.join("\n", plan)).anySatisfy(line -> assertThat(line)
+                .contains("idx_coverage_tile_months_tile"));
     }
 
     /**
@@ -88,20 +115,21 @@ class CoverageQueryPlanIntegrationTest {
      * JIT stays on here: the statement's own estimates must keep it under {@code jit_above_cost}.
      */
     @Test
-    void incrementalUpsertIsCheapEnoughNotToBeJitCompiled() {
+    void incrementalMergeIsCheapEnoughNotToBeJitCompiled() {
         UUID userId = userWith20000AnalyzedPoints("coverage-plan-jit");
         CoverageProcessingCursor processed = QuarkusTransaction.requiringNew().call(() ->
-                coverageRepository.findBatchUpperBound(userId, null, CoverageDefaults.MAX_ACCURACY_METERS, 19_970));
+                coverageRepository.findBatchUpperBound(userId, null, null, CoverageDefaults.MAX_ACCURACY_METERS, 19_970)
+                        .upperBound());
 
         List<String> plan = inRolledBackTransaction(() -> {
             entityManager.createNativeQuery("SELECT set_config('jit', 'on', true)").getSingleResult();
             CoverageProcessingCursor upper = coverageRepository.findBatchUpperBound(
-                    userId, processed, CoverageDefaults.MAX_ACCURACY_METERS, 1_000);
+                    userId, processed, null, CoverageDefaults.MAX_ACCURACY_METERS, 1_000).upperBound();
             List<String> lines = new ArrayList<>();
             for (List<Integer> gridSizes : CoverageDefaults.GRID_SIZE_PASSES) {
                 Query explain = entityManager.createNativeQuery(
-                        "EXPLAIN (ANALYZE) " + CoverageRepository.upsertCellsSql(gridSizes));
-                CoverageRepository.bindUpsertCells(explain, userId, processed, upper);
+                        "EXPLAIN (ANALYZE) " + CoverageRepository.mergeTilesSql(gridSizes));
+                CoverageRepository.bindMergeTiles(explain, userId, processed, upper);
                 lines.addAll(planLines(explain));
             }
             return lines;
@@ -111,11 +139,33 @@ class CoverageQueryPlanIntegrationTest {
     }
 
     /**
+     * The batch bound reads the next points in index order and stops at the batch size; counting them must not make
+     * PostgreSQL read the rest of the history first, as a count window outside the limit would.
+     */
+    @Test
+    void batchUpperBoundReadsOnlyTheBatchInIndexOrder() {
+        UUID userId = userWith20000AnalyzedPoints("coverage-plan-bound");
+
+        List<String> plan = inRolledBackTransaction(() -> {
+            Query explain = entityManager.createNativeQuery(
+                    "EXPLAIN (ANALYZE) " + CoverageRepository.BATCH_UPPER_BOUND_SQL);
+            CoverageRepository.bindBatchUpperBound(explain, userId, null, null,
+                    CoverageDefaults.MAX_ACCURACY_METERS, 1_000);
+            return planLines(explain);
+        });
+
+        assertThat(plan).as(String.join("\n", plan))
+                .anySatisfy(line -> assertThat(line).contains("WindowAgg"))
+                .anySatisfy(line -> assertThat(line).contains("Index").contains("gps_points"))
+                .noneMatch(line -> line.contains("Seq Scan on gps_points") || line.contains("Bitmap Heap Scan"));
+    }
+
+    /**
      * pgJDBC switches to a server-side prepared statement after five executions, and PostgreSQL may then use a generic
      * plan. The new points must still be an index range from the lower cursor to the upper one there.
      */
     @Test
-    void upsertGenericPlanRangeScansFromTheCursor() {
+    void mergeGenericPlanRangeScansFromTheCursor() {
         UUID userId = userWith20000AnalyzedPoints("coverage-plan-generic");
         Map<String, String> arguments = Map.of(
                 "userId", "'" + userId + "'",
@@ -132,7 +182,7 @@ class CoverageQueryPlanIntegrationTest {
                     .getSingleResult();
             List<String> lines = new ArrayList<>();
             for (List<Integer> gridSizes : CoverageDefaults.GRID_SIZE_PASSES) {
-                lines.addAll(explainPrepared(CoverageRepository.upsertCellsSql(gridSizes), arguments));
+                lines.addAll(explainPrepared(CoverageRepository.mergeTilesSql(gridSizes), arguments));
             }
             return lines;
         });
@@ -142,24 +192,30 @@ class CoverageQueryPlanIntegrationTest {
     }
 
     /**
-     * Coverage was batched because a single expansion filled pgsql_tmp (#553). Splitting the grids into passes must not
-     * need more temp space than the per-grid statement it replaced did for its largest grid, the 20 m one, and nothing
-     * may store the samples. Measured where both spill: small work_mem, a tracker-like history.
+     * Coverage was batched because a single expansion filled pgsql_tmp (#553). No pass of the tile merge may need more
+     * temp space than the per-cell implementation's statement did for its largest grid, the 20 m one, and nothing may
+     * store the samples. Measured where both spill: small work_mem, a tracker-like history.
      */
     @Test
     void noPassWritesMoreTempThanTheFinestGridStatementDid() {
         UUID userId = userWithTrackerHistory("coverage-plan-temp", 20_000);
         CoverageProcessingCursor upper = QuarkusTransaction.requiringNew().call(() ->
-                coverageRepository.findBatchUpperBound(userId, null, CoverageDefaults.MAX_ACCURACY_METERS, 20_000));
+                coverageRepository.findBatchUpperBound(userId, null, null, CoverageDefaults.MAX_ACCURACY_METERS, 20_000)
+                        .upperBound());
 
         for (String workMem : List.of("1MB", "8MB")) {
             List<String> legacy = inRolledBackTransaction(() -> {
                 entityManager.createNativeQuery("SELECT set_config('work_mem', '" + workMem + "', true)").getSingleResult();
                 coverageRepository.configureBatchSession();
                 Query explain = entityManager.createNativeQuery(
-                        "EXPLAIN (ANALYZE, BUFFERS) " + CoverageUpsertParityIntegrationTest.LEGACY_UPSERT_SQL);
-                CoverageRepository.bindUpsertCells(explain, userId, null, upper);
-                explain.setParameter("gridMeters", CoverageDefaults.GRID_SIZES_METERS_ORDERED.getFirst());
+                        "EXPLAIN (ANALYZE, BUFFERS) " + CoverageReference.REFERENCE_CELLS_SQL);
+                explain.setParameter("userId", userId)
+                        .setParameter("gridMeters", CoverageDefaults.GRID_SIZES_METERS_ORDERED.getFirst())
+                        .setParameter("radiusMeters", CoverageDefaults.RADIUS_METERS)
+                        .setParameter("segmentizeMeters", CoverageDefaults.SEGMENTIZE_METERS)
+                        .setParameter("maxGapSeconds", CoverageDefaults.MAX_GAP_SECONDS)
+                        .setParameter("maxSpeedMps", CoverageDefaults.MAX_SPEED_MPS)
+                        .setParameter("maxAccuracy", CoverageDefaults.MAX_ACCURACY_METERS);
                 return planLines(explain);
             });
             long legacyTemp = tempBlocksWritten(legacy);
@@ -171,8 +227,8 @@ class CoverageQueryPlanIntegrationTest {
                             .getSingleResult();
                     coverageRepository.configureBatchSession();
                     Query explain = entityManager.createNativeQuery(
-                            "EXPLAIN (ANALYZE, BUFFERS) " + CoverageRepository.upsertCellsSql(gridSizes));
-                    CoverageRepository.bindUpsertCells(explain, userId, null, upper);
+                            "EXPLAIN (ANALYZE, BUFFERS) " + CoverageRepository.mergeTilesSql(gridSizes));
+                    CoverageRepository.bindMergeTiles(explain, userId, null, upper);
                     return planLines(explain);
                 });
                 assertThat(tempBlocksWritten(plan)).as("pass %s at work_mem %s\n%s", gridSizes, workMem,
@@ -200,6 +256,21 @@ class CoverageQueryPlanIntegrationTest {
         });
 
         assertThat(settings).isEqualTo("off 4MB");
+    }
+
+    @Test
+    void rebuildSessionRaisesWorkMemForItsTransactionOnly() {
+        String settings = inRolledBackTransaction(() -> {
+            coverageRepository.configureRebuildSession("64MB");
+            return (String) entityManager.createNativeQuery(
+                            "SELECT current_setting('jit') || ' ' || current_setting('work_mem')")
+                    .getSingleResult();
+        });
+        String after = QuarkusTransaction.requiringNew().call(() -> (String) entityManager.createNativeQuery(
+                "SELECT current_setting('work_mem')").getSingleResult());
+
+        assertThat(settings).isEqualTo("off 64MB");
+        assertThat(after).isNotEqualTo("64MB");
     }
 
     private UUID userWith20000AnalyzedPoints(String prefix) {

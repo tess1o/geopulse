@@ -94,3 +94,39 @@ describe('coverage cells response', () => {
     }
   })
 })
+
+describe('coverage status refresh', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.resetAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('keeps the last status and marks it stale when a background refresh fails, until one succeeds', async () => {
+    const store = useCoverageStore()
+    const running = { userEnabled: false, processing: true }
+    apiService.get.mockResolvedValueOnce(running)
+    await store.fetchCoverageStatus()
+
+    apiService.get.mockRejectedValueOnce(new Error('network down'))
+    expect(await store.fetchCoverageStatus({ silent: true })).toEqual(running)
+    expect(store.status).toEqual(running)
+    expect(store.statusStale).toBe(true)
+    expect(store.statusError).toBeNull()
+
+    const stopped = { userEnabled: false, processing: false }
+    apiService.get.mockResolvedValueOnce(stopped)
+    await store.fetchCoverageStatus({ silent: true })
+    expect(store.status).toEqual(stopped)
+    expect(store.statusStale).toBe(false)
+  })
+
+  it('reports an error when a background refresh fails before any status arrived', async () => {
+    const store = useCoverageStore()
+    apiService.get.mockRejectedValueOnce(new Error('backend restarting'))
+
+    expect(await store.fetchCoverageStatus({ silent: true })).toBeNull()
+    expect(store.statusError).not.toBeNull()
+    expect(store.statusStale).toBe(false)
+  })
+})

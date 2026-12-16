@@ -246,7 +246,7 @@ These metrics are recorded as work happens. They are intended to help correlate 
 | `geopulse_coverage_batch_duration_seconds`       | Coverage batch duration.                                         | `component`, `mode`, `result` |
 | `geopulse_coverage_batch_stage_duration_seconds` | Coverage batch stage duration.                                   | `component`, `stage`, `mode`, `grid_m`, `result` |
 | `geopulse_coverage_batches_total`                | Coverage batches processed.                                      | `component`, `mode`, `result` |
-| `geopulse_coverage_cells_upserted_total`         | Coverage cells upserted.                                         | `component`, `grid_m`, `result` |
+| `geopulse_coverage_tiles_merged_total`           | Coverage month tiles written (64 x 64 cells each).              | `component`, `grid_m`, `result` |
 | `geopulse_boat_evidence_duration_seconds`        | Boat/water evidence lookup, enrichment, trip statistics, and maintenance duration. | `component`, `operation`, `result` |
 | `geopulse_boat_evidence_points_total`            | Boat/water evidence points processed.                            | `component`, `operation`, `result` |
 | `geopulse_boat_evidence_maintenance_users_total` | Boat/water evidence maintenance users processed.                 | `component`, `operation`, `result` |

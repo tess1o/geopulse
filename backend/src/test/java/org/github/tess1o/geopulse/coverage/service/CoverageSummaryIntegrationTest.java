@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.coverage.CoverageDefaults;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
+import org.github.tess1o.geopulse.coverage.repository.CoverageRepository;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.testsupport.TimelineSeeder;
 import org.github.tess1o.geopulse.user.model.UserEntity;
@@ -36,6 +37,9 @@ class CoverageSummaryIntegrationTest {
     CoverageService coverageService;
 
     @Inject
+    CoverageRepository coverageRepository;
+
+    @Inject
     TimelineSeeder seed;
 
     private UUID walkerId;
@@ -45,6 +49,7 @@ class CoverageSummaryIntegrationTest {
     @Transactional
     void setUp() {
         UserEntity walker = seed.user("coverage-walker", "UTC");
+        walker.setCoverageEnabled(true);
         walkerId = walker.getId();
         Instant start = Instant.parse("2026-03-01T10:00:00Z");
         for (int i = 0; i <= 20; i++) {
@@ -52,6 +57,7 @@ class CoverageSummaryIntegrationTest {
         }
 
         UserEntity inaccurate = seed.user("coverage-inaccurate", "UTC");
+        inaccurate.setCoverageEnabled(true);
         inaccurateId = inaccurate.getId();
         for (int i = 0; i <= 20; i++) {
             seed.gpsPoint(inaccurate, start.plusSeconds(i * 20L), START_LAT, START_LON + i * LON_STEP,
@@ -69,7 +75,7 @@ class CoverageSummaryIntegrationTest {
 
     @Test
     void summaryMatchesTheProcessedCells() {
-        coverageService.processUserCoverage(walkerId);
+        process(walkerId);
 
         long previous = Long.MAX_VALUE;
         for (int grid : CoverageDefaults.GRID_SIZES_METERS_ORDERED) {
@@ -93,18 +99,27 @@ class CoverageSummaryIntegrationTest {
 
     @Test
     void processingAgainAddsNothingNew() {
-        coverageService.processUserCoverage(walkerId);
+        process(walkerId);
         long first = coverageService.getCoverageSummary(walkerId, 50).totalCells();
 
-        coverageService.processUserCoverage(walkerId);
+        process(walkerId);
 
         assertThat(coverageService.getCoverageSummary(walkerId, 50).totalCells()).isEqualTo(first);
     }
 
     @Test
     void pointsLessAccurateThanTheLimitAddNoCoverage() {
-        coverageService.processUserCoverage(inaccurateId);
+        process(inaccurateId);
 
         assertThat(coverageService.getCoverageSummary(inaccurateId, 50).totalCells()).isZero();
+    }
+
+    private void process(UUID userId) {
+        UUID lease = coverageRepository.tryStartProcessing(userId);
+        try {
+            coverageService.processUserCoverage(userId, lease);
+        } finally {
+            coverageRepository.finishProcessing(userId, lease, false);
+        }
     }
 }

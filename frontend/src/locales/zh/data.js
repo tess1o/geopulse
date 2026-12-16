@@ -608,7 +608,6 @@ export default {
             importingMerge: "正在导入 GPS 点并与现有数据合并…",
             generatingTimeline: "正在生成时间线…"
         },
-        timelineGenerationCompleted: "时间线生成完成",
         gpsPointsLoaded: "已加载 {loaded} / {total} 个 GPS 点",
         locationsGeocoded: "已为 {resolved} / {total} 个位置解析地址{pending}",
         pendingSuffix: "（{count} 个待处理）",
@@ -628,7 +627,11 @@ export default {
         invalidFileDetail: "{name} 不是 {label} 文件。支持的扩展名为 {extensions}",
         importFailedUnknown: "导入失败，原因未知。",
         jobRunningHint: "导入期间可以离开此页。导入完成后，你会收到通知。",
-        viewTimeline: "查看时间线"
+        viewTimeline: "查看时间线",
+        coverageUpdating: "足迹覆盖正在后台更新。",
+        coverageUpdatingAfterFailure: "此次导入已保存的 GPS 位置点正在后台加入足迹覆盖。",
+        coverageOff: "足迹覆盖已关闭；启用后会补上本次导入。",
+        openCoverage: "打开足迹覆盖"
     },
     immichImport: {
         intro: "在没有其他 GPS 数据的日子里，在 Immich 照片的拍摄地点添加停留。相近时间、相近地点拍摄的照片合并为一个停留，单张照片会成为一个短暂停留。停留之间的时间保留为数据缺失：照片只说明你去过哪里，不说明你是怎么到达的。",

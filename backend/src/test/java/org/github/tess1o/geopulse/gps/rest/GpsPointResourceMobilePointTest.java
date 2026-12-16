@@ -2,9 +2,7 @@ package org.github.tess1o.geopulse.gps.rest;
 
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
-import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
-import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.github.tess1o.geopulse.geofencing.service.GeofenceEvaluationService;
 import org.github.tess1o.geopulse.gps.exceptions.GpsCoordinateDuplicateException;
 import org.github.tess1o.geopulse.gps.mapper.GpsPointMapper;
@@ -88,8 +86,6 @@ class GpsPointResourceMobilePointTest {
     @Mock
     AsyncTimelineGenerationService asyncTimelineGenerationService;
 
-    @Mock
-    CoverageService coverageService;
 
     @Mock
     CoverageProcessingService coverageProcessingService;
@@ -105,7 +101,6 @@ class GpsPointResourceMobilePointTest {
                 configurationProvider,
                 gpsSourceService,
                 asyncTimelineGenerationService,
-                coverageService,
                 coverageProcessingService
         );
     }
@@ -122,10 +117,7 @@ class GpsPointResourceMobilePointTest {
                 .thenReturn(new GpsPointDeleteResult(2, earliestTimestamp));
         when(asyncTimelineGenerationService.scheduleTimelineRegenerationFromTimestamp(userId, earliestTimestamp))
                 .thenReturn(new AsyncTimelineGenerationService.TimelineSchedulingResult(timelineJobId, true, false));
-        when(coverageService.getCoverageStatus(userId))
-                .thenReturn(new CoverageStatus(true, true, true, null, null));
-        when(coverageProcessingService.requestFullRecalculationAsync(userId))
-                .thenReturn(new CoverageProcessingService.CoverageSchedulingResult(true, true));
+        when(coverageProcessingService.requestUpdateAsync(userId)).thenReturn(true);
 
         GpsPointDeleteResponse response = resource.deleteGpsPoints(request);
 
@@ -134,7 +126,7 @@ class GpsPointResourceMobilePointTest {
         assertEquals(true, response.timelineRegenerationScheduled());
         assertEquals(true, response.coverageRebuildScheduled());
         verify(asyncTimelineGenerationService).scheduleTimelineRegenerationFromTimestamp(userId, earliestTimestamp);
-        verify(coverageProcessingService).requestFullRecalculationAsync(userId);
+        verify(coverageProcessingService).requestUpdateAsync(userId);
     }
 
     @Test
@@ -152,7 +144,7 @@ class GpsPointResourceMobilePointTest {
         assertNull(response.timelineJobId());
         assertEquals(false, response.timelineRegenerationScheduled());
         assertEquals(false, response.coverageRebuildScheduled());
-        verifyNoInteractions(asyncTimelineGenerationService, coverageService, coverageProcessingService);
+        verifyNoInteractions(asyncTimelineGenerationService, coverageProcessingService);
     }
 
     @Test
@@ -490,13 +482,10 @@ class GpsPointResourceMobilePointTest {
 
         when(currentUserService.getCurrentUserId()).thenReturn(userId);
         when(gpsPointService.updateGpsPoints(edits, userId))
-                .thenReturn(new GpsPointUpdateResult(List.of(dto(10L), dto(11L)), earliestTimestamp, true));
+                .thenReturn(new GpsPointUpdateResult(List.of(dto(10L), dto(11L)), earliestTimestamp));
         when(asyncTimelineGenerationService.scheduleTimelineRegenerationFromTimestamp(userId, earliestTimestamp))
                 .thenReturn(new AsyncTimelineGenerationService.TimelineSchedulingResult(timelineJobId, true, false));
-        when(coverageService.getCoverageStatus(userId))
-                .thenReturn(new CoverageStatus(true, true, true, null, null));
-        when(coverageProcessingService.requestFullRecalculationAsync(userId))
-                .thenReturn(new CoverageProcessingService.CoverageSchedulingResult(true, true));
+        when(coverageProcessingService.requestUpdateAsync(userId)).thenReturn(true);
 
         GpsPointBulkUpdateResponse response = resource.updateGpsPoints(new BulkEditGpsPointsDto(edits));
 
@@ -507,7 +496,7 @@ class GpsPointResourceMobilePointTest {
     }
 
     @Test
-    void updateGpsPoint_skipsCoverageRebuildWhenCoordinatesUnchanged() {
+    void updateGpsPoint_coverageOff_schedulesOnlyTheTimeline() {
         UUID userId = UUID.randomUUID();
         Instant timestamp = Instant.parse("2026-08-13T10:18:57Z");
         EditGpsPointDto edit = editItem(10L, 50.0, 30.0, 0.0);
@@ -515,7 +504,7 @@ class GpsPointResourceMobilePointTest {
 
         when(currentUserService.getCurrentUserId()).thenReturn(userId);
         when(gpsPointService.updateGpsPoint(10L, edit, userId))
-                .thenReturn(new GpsPointUpdateResult(List.of(updated), timestamp, false));
+                .thenReturn(new GpsPointUpdateResult(List.of(updated), timestamp));
         when(asyncTimelineGenerationService.scheduleTimelineRegenerationFromTimestamp(userId, timestamp))
                 .thenReturn(new AsyncTimelineGenerationService.TimelineSchedulingResult(null, true, true));
 
@@ -525,7 +514,7 @@ class GpsPointResourceMobilePointTest {
         assertNull(response.timelineJobId());
         assertTrue(response.timelineRegenerationScheduled());
         assertFalse(response.coverageRebuildScheduled());
-        verifyNoInteractions(coverageService, coverageProcessingService);
+        verify(coverageProcessingService).requestUpdateAsync(userId);
     }
 
     @Test
@@ -543,7 +532,6 @@ class GpsPointResourceMobilePointTest {
 
         assertEquals(2, result.points().size());
         assertEquals(Instant.parse("2026-08-13T10:18:57Z"), result.earliestAffectedTimestamp());
-        assertFalse(result.coordinatesChanged());
         assertEquals(0.0, first.getVelocity());
         assertEquals(3.5, second.getVelocity());
         verify(repository).persist(first);
@@ -552,7 +540,7 @@ class GpsPointResourceMobilePointTest {
     }
 
     @Test
-    void updateGpsPoints_reportsMovedCoordinates() {
+    void updateGpsPoints_movesTheCoordinates() {
         GpsPointRepository repository = mock(GpsPointRepository.class);
         GpsPointService service = serviceForEdits(repository, mock(TimelineRebuildRequestRepository.class));
         UUID userId = UUID.randomUUID();
@@ -561,7 +549,7 @@ class GpsPointResourceMobilePointTest {
 
         GpsPointUpdateResult result = service.updateGpsPoints(List.of(editItem(10L, 50.5, 30.0, 1.0)), userId);
 
-        assertTrue(result.coordinatesChanged());
+        assertEquals(1, result.points().size());
         assertEquals(50.5, point.getCoordinates().getY());
         assertEquals(30.0, point.getCoordinates().getX());
     }

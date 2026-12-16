@@ -244,11 +244,13 @@ Full backup settings can be managed in **Administration > Settings > Backup**. F
 | `GEOPULSE_BACKUP_RESTORE_USERNAME` | `(empty)` | Optional dedicated restore role username; empty falls back to the application datasource username. Property: \`geopulse.backup.restore.username\`. | Role must be able to create/rename databases, manage connections, create required extensions, and assume the application role. | Backend restart |
 | `GEOPULSE_BACKUP_RESTORE_PASSWORD` | `(empty)` | Password for the dedicated restore role; empty falls back to the application datasource password. Property: \`geopulse.backup.restore.password\`. | Sensitive secret. Store in secret manager; do not commit to VCS. | Backend restart |
 
-### Coverage (1)
+### Coverage (3)
 
 | Variable | Default | Comment | Restrictions | Restart |
 |---|---|---|---|---|
-| `GEOPULSE_COVERAGE_PROCESSING_BATCH_SIZE` | `50000` | Number of GPS points processed per coverage calculation batch. Larger values are faster but may use more PostgreSQL temporary disk space. Property: \`geopulse.coverage.processing.batch-size\`. | Positive integer value. | Backend restart |
+| `GEOPULSE_COVERAGE_PROCESSING_BATCH_SIZE` | `50000` | Number of new GPS points added to coverage per transaction when coverage catches up with live tracking or newer imported points. Larger values are faster but may use more PostgreSQL temporary disk space. Property: \`geopulse.coverage.processing.batch-size\`. | Positive integer value. | Backend restart |
+| `GEOPULSE_COVERAGE_PROCESSING_MONTH_CHUNK_POINTS` | `100000` | Number of GPS points per statement when one month of history is rebuilt. A month is always rebuilt in one transaction; this only bounds the memory and temporary disk space of each statement. Property: \`geopulse.coverage.processing.month-chunk-points\`. | Positive integer value. | Backend restart |
+| `GEOPULSE_COVERAGE_PROCESSING_WORK_MEM` | `64MB` | PostgreSQL \`work_mem\` for the transactions that rebuild a month or the lifetime coverage map, set only for those transactions. Property: \`geopulse.coverage.processing.work-mem\`. | A PostgreSQL memory size such as \`64MB\`. Used once per concurrent coverage task. | Backend restart |
 
 ### Timeline and Trip Intelligence (94)
 

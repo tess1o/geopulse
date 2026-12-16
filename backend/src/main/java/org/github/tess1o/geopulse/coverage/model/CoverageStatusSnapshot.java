@@ -7,6 +7,10 @@ public record CoverageStatusSnapshot(
         boolean processing,
         boolean hasCells,
         Instant lastProcessed,
-        Instant processingStartedAt
+        Instant processingStartedAt,
+        CoverageProgress progress,
+        long revision,
+        boolean rebuilding,
+        CoverageFailure lastFailure
 ) {
 }
