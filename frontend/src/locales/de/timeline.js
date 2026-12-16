@@ -667,7 +667,6 @@ export default {
         "retry": "Erneut versuchen",
         "mapLoadFailed": "Die Route für die Karte konnte nicht geladen werden.",
         "actions": {
-            "tableAndExport": "Tabelle & Export",
             "menu": "Zeitleistenaktionen"
         },
         "progressiveLoad": {

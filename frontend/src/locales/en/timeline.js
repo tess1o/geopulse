@@ -648,7 +648,6 @@ export default {
         retry: 'Retry',
         mapLoadFailed: 'Couldn\'t load the map path.',
         actions: {
-            tableAndExport: 'Table & export',
             menu: 'Timeline actions'
         },
         progressiveLoad: {

@@ -674,7 +674,6 @@ export default {
         retry: '重试',
         mapLoadFailed: '无法加载地图路线。',
         actions: {
-            tableAndExport: '表格与导出',
             menu: '时间线操作'
         },
         progressiveLoad: {

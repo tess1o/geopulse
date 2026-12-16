@@ -645,7 +645,6 @@ export default {
         retry: 'Opnieuw proberen',
         mapLoadFailed: 'De route voor de kaart kon niet worden geladen.',
         actions: {
-            tableAndExport: 'Tabel & export',
             menu: 'Tijdlijnacties'
         },
         progressiveLoad: {

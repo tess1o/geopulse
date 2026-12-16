@@ -46,15 +46,6 @@
 
         <template #handle-actions>
           <Button
-            as="router-link"
-            :to="reportsLink"
-            :label="t('timeline.page.actions.tableAndExport')"
-            icon="pi pi-table"
-            size="small"
-            text
-            class="timeline-table-action"
-          />
-          <Button
             icon="pi pi-ellipsis-v"
             text
             rounded
@@ -481,16 +472,10 @@ const filteredTimelineData = computed(() => (
   filterTimelineItems(timelineDataWithStayTelemetry.value, timelineFiltersStore)
 ))
 
-const reportsLink = computed(() => ({
-  path: '/app/timeline-reports',
-  query: { start: route.query.start, end: route.query.end }
-}))
-
 const timelineActionsMenuRef = ref(null)
 const timelineActionItems = computed(() => [
   { label: t('ui.mainApp.shareLabel'), icon: 'pi pi-share-alt', command: () => { showShareDialog.value = true } },
   { label: t('ui.mainApp.reconstructLabel'), icon: 'pi pi-map', command: () => openTimelineReconstructionDialog() },
-  { label: t('timeline.page.actions.tableAndExport'), icon: 'pi pi-table', command: () => router.push(reportsLink.value) },
   // The menu is the phone's, where the sheet can show the map, both, or the list.
   { separator: true },
   { label: t('timeline.splitLayout.modes.map'), icon: 'pi pi-map', command: () => timelineSplitLayoutRef.value?.setSheetState('collapsed') },
@@ -1457,16 +1442,12 @@ watch(() => timelineReconstructionRequestToken.value, () => {
   font-weight: 400;
 }
 
-/* The handle's actions: a labelled table link where there is room, everything in the menu on phones. */
+/* The actions menu is the phone's; on desktop Share and Reconstruct sit in the navbar. */
 .timeline-actions-menu-button {
   display: none;
 }
 
 @media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  .timeline-table-action {
-    display: none;
-  }
-
   .timeline-actions-menu-button {
     display: inline-flex;
     width: 2.5rem;

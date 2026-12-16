@@ -646,7 +646,6 @@ export default {
         retry: 'Повторити',
         mapLoadFailed: 'Не вдалося завантажити маршрут для карти.',
         actions: {
-            tableAndExport: 'Таблиця й експорт',
             menu: 'Дії з хронологією'
         },
         progressiveLoad: {
