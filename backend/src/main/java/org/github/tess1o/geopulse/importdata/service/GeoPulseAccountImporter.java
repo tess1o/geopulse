@@ -285,6 +285,6 @@ public class GeoPulseAccountImporter {
                 return Optional.of(user);
             }
         }
-        return userRepository.findByEmailIgnoreCase(email);
+        return userRepository.findByEmail(email);
     }
 }

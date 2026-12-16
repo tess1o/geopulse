@@ -10,15 +10,19 @@ import org.github.tess1o.geopulse.admin.model.Role;
 import org.github.tess1o.geopulse.auth.model.AuthResponse;
 import org.github.tess1o.geopulse.auth.service.AuthenticationService;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
+import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.testsupport.SerializedDatabaseTest;
 import org.github.tess1o.geopulse.testsupport.TestIds;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.service.SecurePasswordUtils;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
 import java.util.Map;
 
+import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.USER_REGISTRATION_CONFLICT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @QuarkusTest
 @QuarkusTestResource(value = PostgisTestResource.class)
@@ -31,6 +35,9 @@ class AdminBootstrapAdminEmailIntegrationTest extends AbstractAdminBootstrapInte
 
     @Inject
     SecurePasswordUtils securePasswordUtils;
+
+    @Inject
+    UserInvitationService invitationService;
 
     @Test
     void freshDatabaseWithConfiguredAdminEmailDoesNotPromoteNonMatchingFirstUser() {
@@ -46,6 +53,38 @@ class AdminBootstrapAdminEmailIntegrationTest extends AbstractAdminBootstrapInte
 
         assertEquals(Role.ADMIN, adminUser.getRole());
         assertEquals(1L, adminCount());
+    }
+
+    @Test
+    void caseVariantOfConfiguredAdminEmailCannotRegisterASecondAdmin() {
+        userService.registerUser(CONFIGURED_ADMIN_EMAIL, "password", "Owner", "UTC");
+
+        GeoPulseException error = assertThrows(GeoPulseException.class, () ->
+                userService.registerUser(CONFIGURED_ADMIN_EMAIL.toUpperCase(Locale.ROOT), "password", "Attacker", "UTC"));
+
+        assertEquals(USER_REGISTRATION_CONFLICT, error.code());
+        assertEquals(1L, adminCount());
+        assertEquals(1L, userRepository.count());
+    }
+
+    @Test
+    void caseVariantOfConfiguredAdminEmailCannotRegisterASecondAdminViaInvitation() {
+        UserEntity owner = userService.registerUser(CONFIGURED_ADMIN_EMAIL, "password", "Owner", "UTC");
+        String token = invitationService.createInvitation(owner.getId(), null, null).getToken();
+
+        GeoPulseException error = assertThrows(GeoPulseException.class, () ->
+                userService.registerUserViaInvitation(token, "Owner@Example.com", "password", "Attacker", "UTC"));
+
+        assertEquals(USER_REGISTRATION_CONFLICT, error.code());
+        assertEquals(1L, adminCount());
+    }
+
+    @Test
+    @Transactional
+    void configuredAdminEmailIsNotGrantedToANewUserWhenACaseVariantAccountExists() {
+        existingUser("OWNER@example.com", Role.USER);
+
+        assertEquals(Role.USER, adminBootstrapService.determineInitialRole(CONFIGURED_ADMIN_EMAIL));
     }
 
     @Test

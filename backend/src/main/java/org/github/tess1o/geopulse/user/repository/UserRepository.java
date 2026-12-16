@@ -25,24 +25,22 @@ public class UserRepository implements PanacheRepositoryBase<UserEntity, UUID> {
     }
 
     /**
-     * Find a single user by email
+     * Find a single user by email. Emails match without regard to letter case: they identify one account,
+     * which the unique index on LOWER(email) enforces.
+     * <p>
+     * A database whose users already differed only in case when that index came (V36.101.0) still holds such
+     * accounts; there the exact match wins, then the oldest account.
      */
     public Optional<UserEntity> findByEmail(String email) {
-        return find("email = ?1", email).firstResultOptional();
-    }
-
-    /**
-     * Find a single user by email (case-insensitive)
-     */
-    public Optional<UserEntity> findByEmailIgnoreCase(String email) {
         if (email == null || email.isBlank()) {
             return Optional.empty();
         }
-        return find("LOWER(email) = ?1", email.toLowerCase(Locale.ENGLISH)).firstResultOptional();
+        return find("LOWER(email) = ?1 ORDER BY CASE WHEN email = ?2 THEN 0 ELSE 1 END, createdAt, id",
+                email.toLowerCase(Locale.ROOT), email).firstResultOptional();
     }
 
     /**
-     * Check if a user with the given userId exists
+     * Check if a user with the given email exists, whatever its letter case.
      */
     public boolean existsByEmail(String email) {
         return findByEmail(email).isPresent();

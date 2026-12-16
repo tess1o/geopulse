@@ -39,7 +39,7 @@ public class AdminPasswordRecoveryService {
             boolean activate
     ) {
         String normalizedEmail = validateEmail(email);
-        UserEntity user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+        UserEntity user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + normalizedEmail));
 
         boolean promoted = false;

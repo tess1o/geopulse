@@ -87,6 +87,12 @@ public class AdminBootstrapService {
         Optional<String> configuredAdminEmail = configuredAdminEmail();
         if (configuredAdminEmail.isPresent()) {
             if (configuredAdminEmail.get().equalsIgnoreCase(email)) {
+                // The configured email names one account. Callers reject a taken email first; this keeps a
+                // second account with that email, in any letter case, from ever becoming an admin.
+                if (userRepository.existsByEmail(email)) {
+                    log.warn("Not promoting new user: an account with the configured admin email already exists");
+                    return Role.USER;
+                }
                 log.info("Promoting new user to ADMIN role (matches configured admin email)");
                 return Role.ADMIN;
             }
@@ -135,7 +141,7 @@ public class AdminBootstrapService {
     }
 
     private void promoteConfiguredAdminEmail(String email) {
-        userRepository.findByEmailIgnoreCase(email)
+        userRepository.findByEmail(email)
                 .filter(user -> user.getRole() != Role.ADMIN)
                 .ifPresent(user -> {
                     user.setRole(Role.ADMIN);

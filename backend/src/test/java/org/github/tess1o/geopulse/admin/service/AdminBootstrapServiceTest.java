@@ -119,7 +119,7 @@ class AdminBootstrapServiceTest {
                 .build();
 
         stubBootstrapLock();
-        when(userRepository.findByEmailIgnoreCase("owner@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(user));
 
         service.bootstrapExistingUsers();
 
