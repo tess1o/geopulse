@@ -4,6 +4,7 @@
       v-model="searchQuery"
       :suggestions="filteredResults"
       :placeholder="t('ui.globalSearch.bar.placeholder')"
+      :aria-label="t('ui.globalSearch.bar.placeholder')"
       :loading="isSearching"
       :min-length="2"
       :delay="250"
@@ -228,6 +229,8 @@ const handleSearch = async (event) => {
   ]).slice(0, 28)
 }
 
+const emit = defineEmits(['select'])
+
 const handleSelect = (event) => {
   const result = event.value
   if (!result) return
@@ -271,6 +274,7 @@ const handleSelect = (event) => {
   searchQuery.value = ''
   filteredResults.value = []
   store.clearSearchResults()
+  emit('select', result)
 }
 
 const getIconClass = (result) => {

@@ -5,13 +5,15 @@
  * and asserts exact copy, so these files are a snapshot rather than a chance to reword.
  */
 export default {
+    tabContainer: { navigation: "Section navigation" },
     mainApp: {
         shareLabel: 'Share',
         shareAria: 'Share timeline',
         reconstructTooltip: 'Add a manual stay or journey to an empty period of your timeline.',
         reconstructLabel: 'Add missing activity…',
         reconstructAria: 'Add missing timeline data',
-        timelineReportsTab: 'Timeline Reports'
+        timelineReportsTab: 'Timeline Reports',
+        searchAria: 'Search locations and pages'
     },
     dashboard: {
         page: {
@@ -220,7 +222,10 @@ export default {
             today: 'Today',
             yesterday: 'Yesterday',
             last7Days: 'Last 7 days',
-            last30Days: 'Last 30 days'
+            last30Days: 'Last 30 days',
+            thisWeek: 'This week',
+            thisMonth: 'This month',
+            previousCalendarMonth: 'Last month'
         },
         maxRangeError: 'Maximum range is {days} days',
         periodFallbackName: 'Period',

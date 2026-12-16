@@ -1,0 +1,30 @@
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  .base-map .maplibregl-ctrl-attrib,
+  .base-map .leaflet-control-attribution {
+    max-width: min(20rem, calc(100vw - 2rem));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .base-map .gp-mobile-map-attribution.maplibregl-compact-show {
+    width: min(20rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+  }
+
+  .base-map .gp-mobile-map-attribution .maplibregl-ctrl-attrib-inner {
+    white-space: normal;
+  }
+
+  .base-map .gp-mobile-map-attribution .maplibregl-ctrl-attrib-button {
+    background-repeat: no-repeat;
+    background-size: 24px 24px;
+    background-position: center;
+  }
+
+  /* Extend the tap target without changing MapLibre's painted 24px face. */
+  .base-map .gp-mobile-map-attribution .maplibregl-ctrl-attrib-button::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}

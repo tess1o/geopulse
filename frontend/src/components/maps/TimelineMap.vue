@@ -137,6 +137,7 @@
           :outline="false"
           :inspection-enabled="false"
           :focus-highlighted-trip="false"
+          :fit-highlighted-trip="false"
           :show-highlighted-trip-popup="false"
         />
 
@@ -493,6 +494,7 @@ import { getStayPlaceDetailsRoute } from '@/maps/shared/timelinePlaceRoute'
 import { resolveAverageTripSpeedKmh } from '@/maps/shared/tripSpeed'
 import { partitionWeatherSamplesByStay } from '@/maps/shared/stayWeather'
 import { collectTimelineDataBounds, getTimelineBoundsViewport } from '@/maps/shared/timelineViewport'
+import { getMapCameraPadding, toLeafletCameraPadding } from '@/maps/shared/mapCameraPadding'
 import { useTimelineMapHeatmap } from '@/composables/useTimelineMapHeatmap'
 import { useRawGpsPointsInspector } from '@/composables/useRawGpsPointsInspector'
 import { showDemoModeToast } from '@/utils/demoMode'
@@ -946,15 +948,18 @@ const applyTimelineDataViewport = (bounds, options = {}) => {
   }
 
   const viewportOptions = { ...getBuildings3dViewportOptions(), ...options }
+  const padding = getMapCameraPadding(map.value, TIMELINE_FIT_BOUNDS_PADDING)
 
-  if (viewport.isCollapsedBounds) {
+  if (viewport.isCollapsedBounds && padding.bottom === padding.top) {
     mapContainerRef.value?.setView?.(viewport.center, TIMELINE_SINGLE_LOCATION_ZOOM, viewportOptions)
     return
   }
 
   mapContainerRef.value?.fitBounds?.(viewport.points, {
-    padding: TIMELINE_FIT_BOUNDS_PADDING,
-    maxZoom: TIMELINE_FIT_BOUNDS_MAX_ZOOM,
+    ...(isVectorMapMode.value
+      ? { padding, retainPadding: false }
+      : toLeafletCameraPadding(padding)),
+    maxZoom: viewport.isCollapsedBounds ? TIMELINE_SINGLE_LOCATION_ZOOM : TIMELINE_FIT_BOUNDS_MAX_ZOOM,
     ...viewportOptions
   })
 }
@@ -1402,7 +1407,7 @@ const handleMapReady = (mapInstance) => {
   if (hasAnyData.value && dataBounds.value) {
     lastBoundsString = JSON.stringify(dataBounds.value)
     nextTick(() => {
-      applyTimelineDataViewport(dataBounds.value)
+      if (!activeTimelineHighlight.value) applyTimelineDataViewport(dataBounds.value)
     })
   }
 }
@@ -2127,6 +2132,15 @@ watch(dataBounds, (newBounds) => {
 // Watch for data bounds changes and update map view
 let lastBoundsString = ''
 let pendingFitTimeoutId = null
+const cancelPendingDataFit = () => {
+  if (pendingFitTimeoutId !== null) {
+    clearTimeout(pendingFitTimeoutId)
+    pendingFitTimeoutId = null
+  }
+}
+watch(activeTimelineHighlight, (selection) => {
+  if (selection) cancelPendingDataFit()
+}, { flush: 'sync' })
 watch(dataBounds, (newBounds) => {
   if (map.value && newBounds && hasAnyData.value) {
     const boundsString = JSON.stringify(newBounds)
@@ -2135,6 +2149,7 @@ watch(dataBounds, (newBounds) => {
       lastBoundsString = boundsString
       if (!shouldFitBounds) return
       nextTick(() => {
+        if (activeTimelineHighlight.value) return
         // Debounced: cancel any fit still pending from an earlier bounds
         // change so staggered data arrival (e.g. timeline data and path
         // data resolving as two separate async fetches) coalesces into a
@@ -2147,7 +2162,7 @@ watch(dataBounds, (newBounds) => {
 
         pendingFitTimeoutId = setTimeout(() => {
           pendingFitTimeoutId = null
-          if (map.value) {
+          if (map.value && !activeTimelineHighlight.value) {
             applyTimelineDataViewport(newBounds, {
               animate: false // Disable animation to prevent tile issues
             })
@@ -2176,6 +2191,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  cancelPendingDataFit()
   detachMapTilerBuildings3dListener()
   window.removeEventListener('resize', syncMobileTripSelectionViewport)
   window.visualViewport?.removeEventListener?.('resize', syncMobileTripSelectionViewport)
@@ -2492,7 +2508,8 @@ defineExpose({
   .map-view-container :deep(.leaflet-bottom),
   .map-view-container :deep(.maplibregl-ctrl-bottom-left),
   .map-view-container :deep(.maplibregl-ctrl-bottom-right) {
-    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + env(safe-area-inset-bottom));
+    /* Clear of the sheet's edge, and of the floating pill that sits a little above the bottom when collapsed. */
+    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + 0.75rem + env(safe-area-inset-bottom));
     z-index: 880;
     pointer-events: none;
   }
@@ -2516,19 +2533,23 @@ defineExpose({
 
   .map-view-container :deep(.maplibregl-ctrl-attrib) {
     margin-bottom: 0;
-    font-size: 9px;
-    white-space: nowrap;
   }
 
-  /* Keep the legend above the lifted scale bar (bottom-left control) instead of under the sheet. */
+  /* Keep the legend above the sheet. */
   .map-bottom-left-overlays {
-    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + 2.35rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + 3.1rem + env(safe-area-inset-bottom));
   }
 
   .trip-summary {
-    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + 3.25rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--timeline-mobile-sheet-height, 44px) + 4rem + env(safe-area-inset-bottom));
     width: calc(100% - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-width: 30rem;
+  }
+
+  .trip-summary-close,
+  .trip-summary-replay {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 .manual-route-legend {

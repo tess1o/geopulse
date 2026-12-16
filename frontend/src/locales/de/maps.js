@@ -3,6 +3,7 @@
  */
 export default {
     controls: {
+        toggleAttribution: 'Kartenquellen ein- oder ausblenden',
         hideFavorites: 'Favoriten ausblenden',
         showFavorites: 'Favoriten anzeigen',
         hideTimeline: 'Zeitleiste ausblenden',

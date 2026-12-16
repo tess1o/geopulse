@@ -14,6 +14,7 @@ export default {
     },
     items: {
         timeline: 'Zeitleiste',
+        'timeline-reports': 'Zeitleisten-Berichte',
         dashboard: 'Übersicht',
         'timeline-labels': 'Zeitleisten-Labels',
         trips: 'Reisepläne',

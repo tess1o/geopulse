@@ -7,11 +7,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import { FullScreen } from 'leaflet.fullscreen'
 import '@/styles/vendor/leaflet-plugins.css'
+import '@/maps/shared/styles/mobileMapChrome.css'
 import { useAuthStore } from '@/stores/auth'
 import { MAP_RENDER_MODES, markMapEngineMode } from '@/maps/contracts/mapContracts'
 import { fixLeafletMarkerAnimation, fixLeafletMarkerImages, fixLeafLetTooltip } from '@/utils/mapHelpers'
 import { resolveRasterTileSource } from '@/maps/runtime/mapSourceResolver'
 import { getScaleBarUnit, SCALE_BAR_MAX_WIDTH } from '@/maps/shared/mapEngineUtils'
+import { hasRoomForMobileScale } from '@/maps/shared/mapCameraPadding'
+import { observeMobileMapLayout } from '@/maps/shared/mobileMapChrome'
 
 const props = defineProps({
   mapId: {
@@ -76,6 +79,7 @@ const isReady = ref(false)
 const isInitializing = ref(false)
 const rasterTileLayer = ref(null)
 let scaleControl = null
+let mobileChromeCleanup = null
 
 const shouldExposeMapForE2E = () => {
   if (typeof window === 'undefined') {
@@ -201,7 +205,7 @@ const replaceScaleControl = () => {
   scaleControl?.remove()
   scaleControl = null
 
-  if (!props.showScale || !authStore.showMapScale) {
+  if (!props.showScale || !authStore.showMapScale || !hasRoomForMobileScale(map.value)) {
     return
   }
 
@@ -281,6 +285,7 @@ const initializeMap = async () => {
       }
 
       replaceScaleControl()
+      mobileChromeCleanup = observeMobileMapLayout(map.value, replaceScaleControl)
       replaceRasterTileLayer()
 
       map.value.on('click', (event) => {
@@ -387,7 +392,7 @@ const fitBounds = (bounds, options = {}) => {
   }
 
   try {
-    if (Array.isArray(normalizedBounds) && normalizedBounds.length === 1) {
+    if (Array.isArray(normalizedBounds) && normalizedBounds.length === 1 && !options.paddingTopLeft && !options.paddingBottomRight) {
       map.value.setView(normalizedBounds[0], map.value.getZoom())
       return
     }
@@ -493,6 +498,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  mobileChromeCleanup?.()
   isInitializing.value = false
   isReady.value = false
 

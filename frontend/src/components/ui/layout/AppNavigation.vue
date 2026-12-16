@@ -44,7 +44,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import Drawer from 'primevue/drawer'
@@ -69,6 +69,8 @@ const emit = defineEmits(['navigate'])
 
 // Composables
 const router = useRouter()
+const route = useRoute()
+const dateRangeRoutes = ['/app/timeline', '/app/timeline-reports', '/app/dashboard']
 const friendsStore = useFriendsStore()
 const { handleError } = useErrorHandler()
 
@@ -88,6 +90,14 @@ const toggleClasses = computed(() => ({
   'gp-nav-toggle--compact': props.variant === 'compact'
 }))
 
+const getDateRangeDestination = (path) => {
+  if (!dateRangeRoutes.includes(route.path)) return path
+  const query = {}
+  if (route.query.start) query.start = route.query.start
+  if (route.query.end) query.end = route.query.end
+  return Object.keys(query).length ? { path, query } : path
+}
+
 // Labels are resolved from the catalogs here rather than stored as display text. This computed reads
 // the reactive locale, so the whole navigation re-renders when the language changes. Each entry keeps
 // its stable `key`, which is also the catalog key (`nav.items.<key>`) and matches route meta.titleKey.
@@ -95,8 +105,9 @@ const navigationSections = computed(() => [
   {
     title: t('nav.sections.timeline'),
     items: [
-      { label: t('nav.items.timeline'), icon: 'pi pi-calendar', to: '/app/timeline', key: 'timeline' },
-      { label: t('nav.items.dashboard'), icon: 'pi pi-chart-bar', to: '/app/dashboard', key: 'dashboard' },
+      { label: t('nav.items.timeline'), icon: 'pi pi-calendar', to: getDateRangeDestination('/app/timeline'), key: 'timeline' },
+      { label: t('nav.items.timeline-reports'), icon: 'pi pi-table', to: getDateRangeDestination('/app/timeline-reports'), key: 'timeline-reports' },
+      { label: t('nav.items.dashboard'), icon: 'pi pi-chart-bar', to: getDateRangeDestination('/app/dashboard'), key: 'dashboard' },
       { label: t('nav.items.timeline-labels'), icon: 'pi pi-calendar-times', to: '/app/timeline-labels', key: 'timeline-labels' },
       { label: t('nav.items.trips'), icon: 'pi pi-briefcase', to: '/app/trips', key: 'trips' }
     ]

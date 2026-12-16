@@ -5,6 +5,23 @@
  * and asserts exact copy, so these files are a snapshot rather than a chance to reword.
  */
 export default {
+    summary: {
+        label: "Timeline summary",
+        distance: "Distance",
+        movingTime: "Moving time",
+        stays: "{count} stays",
+        places: "{count} places",
+    },
+    filters: {
+        label: "Filter timeline",
+        stays: "Stays",
+        trips: "Trips",
+        dataGaps: "Unknown Activity",
+        search: "Search places or movement",
+        placeholder: "Place or movement type",
+        clear: "Clear filters",
+        noMatches: "No items match the filters.",
+    },
     edit: {
         previewChanged: "The timeline changed. Review the refreshed preview before saving.",
         dismissTransitionHint: 'Removes this transition without changing either stay. You can undo this in Timeline changes.',
@@ -436,6 +453,7 @@ export default {
         minutes: '{value} min'
     },
     container: {
+        retry: "Retry",
         unknownActivityHidden: 'No recorded stays or trips in this period. Unknown Activity is hidden.',
         displaySettings: 'Timeline Display settings',
         noData: 'No timeline for the given date range.',
@@ -457,6 +475,12 @@ export default {
         showAll: 'Show all days on the map'
     },
     splitLayout: {
+        resize: 'Resize the timeline panel',
+        modes: {
+            map: 'Show map',
+            split: 'Show map and list',
+            list: 'Show list'
+        },
         defaultCollapsedLabel: 'Timeline',
         defaultExpandedLabel: 'Movement Timeline',
         dayNavigationAriaLabel: 'Timeline day navigation',
@@ -621,6 +645,16 @@ export default {
         }
     },
     page: {
+        retry: 'Retry',
+        mapLoadFailed: 'Couldn\'t load the map path.',
+        actions: {
+            menu: 'Timeline actions'
+        },
+        progressiveLoad: {
+            loaded: 'Showing {loaded} of {total}',
+            loadNext: 'Load next day | Load next {count} days',
+            loadAll: 'Load all'
+        },
         workspaceBanner: {
             lead: 'This date range matches your trip plan:',
             openPlanner: 'Open Planner'

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import apiService from '../utils/apiService'
 import dayjs from 'dayjs';
 import { normalizeApiError } from '@/utils/apiErrorDetail'
+import { mergeLocationPaths } from '@/utils/timelineLoadWindows'
 
 export const useLocationStore = defineStore('location', {
     state: () => ({
@@ -74,14 +75,15 @@ export const useLocationStore = defineStore('location', {
         },
 
         // API Actions
-        async fetchLocationPath(startTime, endTime) {
+        // `append` joins the range to the loaded path (a long range loaded a few days at a time).
+        async fetchLocationPath(startTime, endTime, { append = false } = {}) {
             try {
                 const path = await apiService.get('/gps/points/path', {
                     from: startTime,
                     to: endTime
                 })
 
-                this.setLocationPath(path)
+                this.setLocationPath(append ? mergeLocationPaths(this.locationPath, path) : path)
                 return path
             } catch (error) {
                 this.error = normalizeApiError(error, 'Failed to load location path')

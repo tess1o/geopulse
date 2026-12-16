@@ -1,11 +1,13 @@
 export default {
+    tabContainer: { navigation: "Bereichsnavigation" },
     "mainApp": {
         "shareLabel": "Teilen",
         "shareAria": "Zeitleiste teilen",
         "reconstructTooltip": "Ergänze einen manuellen Aufenthalt oder eine Strecke in einem leeren Zeitraum deiner Zeitleiste.",
         "reconstructLabel": "Fehlende Aktivität ergänzen…",
         "reconstructAria": "Fehlende Zeitleistendaten ergänzen",
-        "timelineReportsTab": "Zeitleisten-Berichte"
+        "timelineReportsTab": "Zeitleisten-Berichte",
+        "searchAria": "Orte und Seiten suchen"
     },
     "dashboard": {
         "page": {
@@ -214,7 +216,10 @@ export default {
             "today": "Heute",
             "yesterday": "Gestern",
             "last7Days": "Letzte 7 Tage",
-            "last30Days": "Letzte 30 Tage"
+            "last30Days": "Letzte 30 Tage",
+            "thisWeek": "Diese Woche",
+            "thisMonth": "Dieser Monat",
+            "previousCalendarMonth": "Letzter Monat"
         },
         "maxRangeError": "Der Zeitraum darf höchstens {days} Tage lang sein",
         "periodFallbackName": "Zeitraum",

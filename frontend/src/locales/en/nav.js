@@ -18,6 +18,7 @@ export default {
     },
     items: {
         timeline: 'Timeline',
+        'timeline-reports': 'Timeline Reports',
         dashboard: 'Dashboard',
         'timeline-labels': 'Timeline Labels',
         trips: 'Trip Plans',

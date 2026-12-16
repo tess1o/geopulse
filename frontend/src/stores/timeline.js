@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import apiService from '../utils/apiService'
 import { useTimezone } from '@/composables/useTimezone'
 import { normalizeApiError } from '@/utils/apiErrorDetail'
+import { mergeTimelineItems, mergeTimeWindows } from '@/utils/timelineLoadWindows'
 import { t } from '@/locales'
 import {
     applyStayFavoriteUpdateToTimelineItems,
@@ -136,8 +137,11 @@ export const useTimelineStore = defineStore('timeline', {
         },
 
         // API Actions
-        async fetchMovementTimeline(startTime, endTime) {
+        // `append` adds the range to the loaded items (a long range loaded a few days at a time);
+        // an item both windows return, such as an overnight stay, is kept once.
+        async fetchMovementTimeline(startTime, endTime, { append = false } = {}) {
             this.error = null
+            const previousWindow = append ? this.localDayWindow : null
             this.localDayWindow = null
             try {
                 // Location mode: local days can start and end up to a day away from the profile-timezone range.
@@ -181,6 +185,11 @@ export const useTimelineStore = defineStore('timeline', {
                         results, dateKeys[0], dateKeys[dateKeys.length - 1]
                     )
                     results = results.filter(item => timezone.isItemInLocalDates(item, dateKeys))
+                }
+
+                if (append) {
+                    results = mergeTimelineItems(this.timelineData, results)
+                    this.localDayWindow = mergeTimeWindows(previousWindow, this.localDayWindow)
                 }
 
                 this.setTimelineData(results)

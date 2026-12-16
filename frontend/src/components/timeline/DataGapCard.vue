@@ -1,6 +1,11 @@
 <template>
   <Card
     class="timeline-card timeline-card--data-gap"
+    :class="{ 'timeline-card--selected': isSelected }"
+    role="button"
+    tabindex="0"
+    :aria-pressed="isSelected"
+    @keydown="handleCardKeydown"
     v-bind="longPressBindings"
     @click="handleClick"
     @contextmenu="showContextMenu"
@@ -77,6 +82,7 @@
 </template>
 
 <script setup>
+import { useTimelineCardInteraction, isNestedCardControl } from './useTimelineCardInteraction'
 import TimelineExplanationTrigger from './TimelineExplanationTrigger.vue'
 import { ref, computed } from 'vue'
 import Button from 'primevue/button'
@@ -230,9 +236,12 @@ const contextMenuItems = computed(() => {
 })
 
 const handleClick = (event) => {
+  if (isNestedCardControl(event)) return
   if (shouldSuppressClick(event)) return
   emit('click', props.dataGapItem)
 }
+
+const { isSelected, handleCardKeydown } = useTimelineCardInteraction(computed(() => props.dataGapItem), handleClick)
 
 const handlePhotoShowOnMap = (photo) => {
   emit('photo-show-on-map', photo)

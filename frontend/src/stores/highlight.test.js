@@ -73,4 +73,21 @@ describe('highlight store day focus', () => {
     store.toggleFocusedDay('2026-10-14')
     expect(store.focusedDay).toBeNull()
   })
+
+  it('selects gaps exclusively and toggles them off', () => {
+    const store = useHighlightStore()
+    const gap = { type: 'dataGap', startTime: '2026-10-13T08:00:00Z', endTime: '2026-10-13T10:00:00Z' }
+    store.setHighlightedItem(trip(gap.startTime))
+    store.toggleHighlight(gap)
+    expect(store.isItemHighlighted(gap)).toBe(true)
+    expect(store.getCurrentHighlight).toEqual(gap)
+    expect(store.getHighlightType).toBe('dataGap')
+    expect(store.hasAnyHighlight).toBe(true)
+    expect(store.highlightedTrip).toBeNull()
+    store.toggleHighlight(gap)
+    expect(store.hasAnyHighlight).toBe(false)
+    store.setHighlightedItem(gap)
+    store.setHighlightedItem(stay(gap.startTime))
+    expect(store.isItemHighlighted(gap)).toBe(false)
+  })
 })

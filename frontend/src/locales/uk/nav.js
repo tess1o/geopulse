@@ -16,6 +16,7 @@ export default {
     },
     items: {
         timeline: 'Хронологія',
+        'timeline-reports': 'Звіти хронології',
         dashboard: 'Дашборд',
         'timeline-labels': 'Мітки хронології',
         trips: 'Плани поїздок',

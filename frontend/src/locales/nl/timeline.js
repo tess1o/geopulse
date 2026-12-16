@@ -5,6 +5,23 @@
  * and asserts exact copy, so these files are a snapshot rather than a chance to reword.
  */
 export default {
+    summary: {
+        label: "Tijdlijnoverzicht",
+        distance: "Afstand",
+        movingTime: "Tijd in beweging",
+        stays: "{count} verblijven",
+        places: "{count} plaatsen",
+    },
+    filters: {
+        label: "Tijdlijn filteren",
+        stays: "Verblijven",
+        trips: "Reizen",
+        dataGaps: "Onbekende activiteit",
+        search: "Zoek plaatsen of vervoer",
+        placeholder: "Plaats of vervoerswijze",
+        clear: "Filters wissen",
+        noMatches: "Geen items voldoen aan de filters.",
+    },
     edit: {
         previewChanged: "De tijdlijn is gewijzigd. Controleer het vernieuwde voorbeeld voordat je opslaat.",
         dismissTransitionHint: 'Verwijdert deze overgang zonder een van beide verblijfplaatsen te wijzigen. U kunt dit ongedaan maken in Tijdlijnwijzigingen.',
@@ -433,6 +450,7 @@ export default {
         minutes: '{value} min'
     },
     container: {
+        retry: "Opnieuw proberen",
         unknownActivityHidden: 'Geen opgenomen verblijfplaatsen of reizen in deze periode. Onbekende activiteit is verborgen.',
         displaySettings: 'Tijdlijnweergave-instellingen',
         noData: 'Geen tijdlijn voor het gegeven datumbereik.',
@@ -454,6 +472,12 @@ export default {
         showAll: 'Alle dagen op de kaart tonen'
     },
     splitLayout: {
+        resize: 'Breedte van het tijdlijnpaneel aanpassen',
+        modes: {
+            map: 'Kaart tonen',
+            split: 'Kaart en lijst tonen',
+            list: 'Lijst tonen'
+        },
         defaultCollapsedLabel: 'Tijdlijn',
         defaultExpandedLabel: 'Bewegingstijdlijn',
         dayNavigationAriaLabel: 'Tijdlijn dagnavigatie',
@@ -618,6 +642,16 @@ export default {
         }
     },
     page: {
+        retry: 'Opnieuw proberen',
+        mapLoadFailed: 'De route voor de kaart kon niet worden geladen.',
+        actions: {
+            menu: 'Tijdlijnacties'
+        },
+        progressiveLoad: {
+            loaded: '{loaded} van {total} getoond',
+            loadNext: 'Volgende dag laden | Volgende {count} dagen laden',
+            loadAll: 'Alles laden'
+        },
         workspaceBanner: {
             lead: 'Dit datumbereik komt overeen met uw reisplan:',
             openPlanner: 'Planner openen'

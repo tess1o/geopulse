@@ -16,7 +16,8 @@ vi.hoisted(() => {
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' })
 })
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const { route, push } = vi.hoisted(() => ({ route: { path: '/app/timeline', query: {} }, push: vi.fn() }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
 vi.mock('@/composables/useErrorHandler', () => ({ useErrorHandler: () => ({ handleError: vi.fn() }) }))
 
@@ -43,6 +44,9 @@ describe('AppNavigation', () => {
   let pinia
 
   beforeEach(async () => {
+    route.path = '/app/timeline'
+    route.query = {}
+    push.mockClear()
     pinia = createPinia()
     setActivePinia(pinia)
     useAuthStore().$patch({ user: { fullName: 'Test User', role: 'USER' } })
@@ -59,7 +63,7 @@ describe('AppNavigation', () => {
       'Timeline', 'Explore', 'Organize & Share', 'Data'
     ])
     expect(sections.map((section) => section.props('items').map((item) => item.label))).toEqual([
-      ['Timeline', 'Dashboard', 'Timeline Labels', 'Trip Plans'],
+      ['Timeline', 'Timeline Reports', 'Dashboard', 'Timeline Labels', 'Trip Plans'],
       ['Location Analytics', 'Journey Insights', 'Rewind', 'Coverage Explorer', 'AI Assistant'],
       ['Favorites', 'Geofences', 'Friends', 'Share Links'],
       ['Location Sources', 'GPS Data', 'Geocoding', 'Export / Import']
@@ -68,12 +72,35 @@ describe('AppNavigation', () => {
     const items = sections.flatMap((section) => section.props('items'))
     expect(items.some((item) => item.label === 'Home')).toBe(false)
     expect(items.map((item) => item.to)).toEqual([
-      '/app/timeline', '/app/dashboard', '/app/timeline-labels', '/app/trips',
+      '/app/timeline', '/app/timeline-reports', '/app/dashboard', '/app/timeline-labels', '/app/trips',
       '/app/location-analytics', '/app/journey-insights', '/app/rewind', '/app/coverage', '/app/ai/chat',
       '/app/favorites-management', '/app/geofences', '/app/friends', '/app/share-links',
       '/app/location-sources', '/app/gps-data', '/app/geocoding-management', '/app/data-export-import'
     ])
     expect(items.find((item) => item.label === 'Friends').badge).toBe(2)
+  })
+
+  it.each(['/app/timeline', '/app/timeline-reports', '/app/dashboard'])('carries the selected dates from %s to sibling pages', (path) => {
+    route.path = path
+    route.query = { start: '2026-12-01', end: '2026-12-10', unrelated: 'value' }
+    const wrapper = mount(AppNavigation, { global: { plugins: [pinia], stubs } })
+    const section = wrapper.findComponent({ name: 'NavigationSection' })
+    for (const destination of ['/app/timeline', '/app/timeline-reports', '/app/dashboard']) {
+      const item = section.props('items').find(item => (item.to.path || item.to) === destination)
+      expect(item.to).toEqual({ path: destination, query: { start: route.query.start, end: route.query.end } })
+      section.vm.$emit('item-click', item)
+      expect(push).toHaveBeenLastCalledWith({ path: destination, query: { start: route.query.start, end: route.query.end } })
+    }
+    section.vm.$emit('item-click', { to: '/app/trips' })
+    expect(push).toHaveBeenLastCalledWith('/app/trips')
+  })
+
+  it('does not copy unrelated page dates into the timeline', () => {
+    route.path = '/app/trips'
+    route.query = { start: '2026-12-01' }
+    const wrapper = mount(AppNavigation, { global: { plugins: [pinia], stubs } })
+    wrapper.findComponent({ name: 'NavigationSection' }).vm.$emit('item-click', { to: '/app/timeline' })
+    expect(push).toHaveBeenLastCalledWith('/app/timeline')
   })
 
   it('leaves account and settings destinations to the avatar menu', () => {
@@ -115,7 +142,7 @@ describe('AppNavigation', () => {
       'Хронологія', 'Дослідження', 'Організація та обмін', 'Дані'
     ])
     expect(sections[0].props('items').map((item) => item.label)).toEqual([
-      'Хронологія', 'Дашборд', 'Мітки хронології', 'Плани поїздок'
+      'Хронологія', 'Звіти хронології', 'Дашборд', 'Мітки хронології', 'Плани поїздок'
     ])
     expect(sections[3].props('items').map((item) => item.label)).toContain('Джерела локацій')
 

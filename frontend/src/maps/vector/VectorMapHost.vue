@@ -8,11 +8,15 @@ import * as maplibregl from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import '@/styles/vendor/maplibre.css'
 import '@/maps/shared/styles/maplibreMarkerFixes.css'
+import '@/maps/shared/styles/mobileMapChrome.css'
 import { useAuthStore } from '@/stores/auth'
 import { MAP_RENDER_MODES, markMapEngineMode } from '@/maps/contracts/mapContracts'
 import { resolveVectorStyleSource } from '@/maps/runtime/mapSourceResolver'
 import { normalizeLeafletBoundsToMapLibre, toLngLatTuple } from '@/maps/vector/utils/maplibreLayerUtils'
 import { getScaleBarUnit, SCALE_BAR_MAX_WIDTH } from '@/maps/shared/mapEngineUtils'
+import { hasRoomForMobileScale, isMobileMapViewport } from '@/maps/shared/mapCameraPadding'
+import { observeMobileMapLayout, setupMobileAttribution } from '@/maps/shared/mobileMapChrome'
+import { useI18n } from 'vue-i18n'
 
 // MapLibre 6 locates its worker relative to import.meta.url, which breaks once Vite bundles it into /assets.
 // Import the worker as an emitted asset and point MapLibre at it explicitly.
@@ -80,6 +84,7 @@ const props = defineProps({
 
 const emit = defineEmits(['map-ready', 'map-click', 'map-contextmenu', 'map-warning', 'engine-fatal'])
 const authStore = useAuthStore()
+const { t } = useI18n()
 
 const map = shallowRef(null)
 const isReady = ref(false)
@@ -90,13 +95,15 @@ const LONG_PRESS_MOVE_THRESHOLD_PX = 12
 let lastSyntheticContextMenuTs = 0
 let touchLongPressCleanup = null
 let scaleControl = null
+let mobileChromeCleanup = null
+let attributionCleanup = null
 
 const syncScaleControl = (mapInstance) => {
   if (!mapInstance) {
     return
   }
 
-  if (!props.showScale || !authStore.showMapScale) {
+  if (!props.showScale || !authStore.showMapScale || !hasRoomForMobileScale(mapInstance)) {
     if (scaleControl) {
       mapInstance.removeControl(scaleControl)
       scaleControl = null
@@ -428,7 +435,7 @@ const createMapInstance = () => {
     style: props.styleOverride || source.styleUrl,
     center: initialCenter,
     zoom: Number.isFinite(props.zoom) ? props.zoom : 13,
-    attributionControl: true,
+    attributionControl: isMobileMapViewport() ? { compact: true } : true,
     ...props.options
   }
 
@@ -468,6 +475,8 @@ const createMapInstance = () => {
 
   scaleControl = null
   syncScaleControl(vectorMap)
+  mobileChromeCleanup = observeMobileMapLayout(vectorMap, () => syncScaleControl(vectorMap))
+  attributionCleanup = setupMobileAttribution(vectorMap, t('maps.controls.toggleAttribution'))
 
   vectorMap.on('load', () => {
     if (!map.value) {
@@ -794,6 +803,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  mobileChromeCleanup?.()
+  attributionCleanup?.()
   isInitializing.value = false
   isReady.value = false
 

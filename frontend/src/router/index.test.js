@@ -4,6 +4,8 @@ import router, { routeRequiresSession } from './index'
 describe('routeRequiresSession', () => {
   it.each([
     '/app/timeline',
+    '/app/timeline-reports',
+    '/app/dashboard',
     '/app/trips/12',
     '/app/share-links',
     '/app/admin/users'
@@ -23,5 +25,11 @@ describe('routeRequiresSession', () => {
 
   it('is false before the first navigation resolves', () => {
     expect(routeRequiresSession(router.currentRoute.value)).toBe(false)
+  })
+
+  it.each(['timeline', 'timeline-reports', 'dashboard'])('keeps %s under the shared app shell', (page) => {
+    const resolved = router.resolve(`/app/${page}?start=2026-12-01&end=2026-12-10`)
+    expect(resolved.matched.map(record => record.path)).toEqual(['/app', `/app/${page}`])
+    expect(resolved.query).toEqual({ start: '2026-12-01', end: '2026-12-10' })
   })
 })

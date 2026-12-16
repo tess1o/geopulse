@@ -4,6 +4,23 @@
  * DRAFT: machine-drafted translations, pending native-speaker review.
  */
 export default {
+    summary: {
+        label: "Підсумок хронології",
+        distance: "Відстань",
+        movingTime: "Час у русі",
+        stays: "Перебувань: {count}",
+        places: "Місць: {count}",
+    },
+    filters: {
+        label: "Фільтрувати хронологію",
+        stays: "Перебування",
+        trips: "Поїздки",
+        dataGaps: "Невідома активність",
+        search: "Пошук місць або способу пересування",
+        placeholder: "Місце або спосіб пересування",
+        clear: "Скинути фільтри",
+        noMatches: "Жоден запис не відповідає фільтрам.",
+    },
     edit: {
         previewChanged: "Хронологія змінилася. Перегляньте оновлений попередній перегляд перед збереженням.",
         dismissTransitionHint: 'Видаляє цей перехід, не змінюючи жодної зупинки. Це можна скасувати в історії змін хронології.',
@@ -434,6 +451,7 @@ export default {
         minutes: '{value} хв'
     },
     container: {
+        retry: "Спробувати ще раз",
         unknownActivityHidden: 'За цей період немає записаних зупинок або поїздок. Невідому активність приховано.',
         displaySettings: 'Налаштування відображення хронології',
         noData: 'Немає хронології для вибраного діапазону дат.',
@@ -455,6 +473,12 @@ export default {
         showAll: 'Показати на карті всі дні'
     },
     splitLayout: {
+        resize: 'Змінити ширину панелі хронології',
+        modes: {
+            map: 'Показати карту',
+            split: 'Показати карту й список',
+            list: 'Показати список'
+        },
         defaultCollapsedLabel: 'Хронологія',
         defaultExpandedLabel: 'Хронологія пересувань',
         dayNavigationAriaLabel: 'Навігація по днях хронології',
@@ -619,6 +643,16 @@ export default {
         }
     },
     page: {
+        retry: 'Повторити',
+        mapLoadFailed: 'Не вдалося завантажити маршрут для карти.',
+        actions: {
+            menu: 'Дії з хронологією'
+        },
+        progressiveLoad: {
+            loaded: 'Показано {loaded} із {total}',
+            loadNext: 'Завантажити ще {count} день | Завантажити ще {count} дні | Завантажити ще {count} днів',
+            loadAll: 'Завантажити все'
+        },
         workspaceBanner: {
             lead: 'Цей діапазон дат збігається з вашим планом поїздки:',
             openPlanner: 'Відкрити планувальник'

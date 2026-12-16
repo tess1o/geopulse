@@ -4,13 +4,15 @@
  * DRAFT: machine-drafted translations, pending native-speaker review.
  */
 export default {
+    tabContainer: { navigation: "Навігація розділами" },
     mainApp: {
         shareLabel: 'Поділитися',
         shareAria: 'Поділитися хронологією',
         reconstructTooltip: 'Додайте перебування або подорож до порожнього проміжку хронології.',
         reconstructLabel: 'Додати відсутню активність…',
         reconstructAria: 'Додати відсутні дані хронології',
-        timelineReportsTab: 'Звіти хронології'
+        timelineReportsTab: 'Звіти хронології',
+        searchAria: 'Пошук місць і сторінок'
     },
     dashboard: {
         page: {
@@ -219,7 +221,10 @@ export default {
             today: 'Сьогодні',
             yesterday: 'Вчора',
             last7Days: 'Останні 7 днів',
-            last30Days: 'Останні 30 днів'
+            last30Days: 'Останні 30 днів',
+            thisWeek: 'Цей тиждень',
+            thisMonth: 'Цей місяць',
+            previousCalendarMonth: 'Минулий місяць'
         },
         maxRangeError: 'Максимальний діапазон становить {days} днів',
         periodFallbackName: 'Період',

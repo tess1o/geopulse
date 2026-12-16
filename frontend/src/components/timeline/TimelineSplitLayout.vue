@@ -6,11 +6,28 @@
       </div>
 
       <div
+        :id="sheetId"
         ref="sheetRef"
         class="timeline-split-side-pane"
         :class="sheetClasses"
         :style="sheetStyle"
+        @touchstart.passive="handleSwipeStart"
+        @touchend="handleSwipeEnd"
       >
+        <div
+          v-if="resizable && sheetState !== 'collapsed'"
+          class="timeline-split-resizer"
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          :aria-label="t('timeline.splitLayout.resize')"
+          :aria-valuenow="Math.round(currentSideWidth)"
+          :aria-valuemin="SIDE_WIDTH_MIN"
+          :aria-valuemax="Math.round(maxSideWidth())"
+          @pointerdown="handleResizeStart"
+          @keydown="handleResizeKeydown"
+        ></div>
+
         <div
           v-if="collapsible"
           class="timeline-sheet-handle"
@@ -23,6 +40,8 @@
             class="timeline-sheet-toggle-button"
             :aria-label="toggleLabel"
             :title="toggleLabel"
+            :aria-expanded="sheetState !== 'collapsed'"
+            :aria-controls="sheetId"
             @pointerdown.stop
             @click="cycleSheetState"
           >
@@ -54,10 +73,18 @@
               class="timeline-sheet-date-nav-button"
               :title="t('timeline.splitLayout.nextDay')"
               :aria-label="t('timeline.splitLayout.nextDay')"
+              :disabled="!canNavigateNext"
               @click="$emit('navigate-date', 1)"
             >
               <i class="pi pi-chevron-right"></i>
             </button>
+          </div>
+          <div
+            v-if="$slots['handle-actions'] && sheetState !== 'collapsed'"
+            class="timeline-sheet-actions"
+            @pointerdown.stop
+          >
+            <slot name="handle-actions" />
           </div>
         </div>
 
@@ -68,7 +95,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -107,10 +134,26 @@ const props = defineProps({
     type: String,
     default: 'half',
     validator: (value) => ['collapsed', 'half', 'expanded'].includes(value)
+  },
+  canNavigateNext: {
+    type: Boolean,
+    default: true
+  },
+  /** Desktop: drag the side pane's left edge to resize it; the width is remembered. */
+  resizable: {
+    type: Boolean,
+    default: false
+  },
+  /** Phones: a horizontal swipe on the sheet steps the date like the arrows. */
+  swipeNavigation: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['layout-resize', 'navigate-date'])
+
+const sheetId = `timeline-sheet-${useId()}`
 
 const MOBILE_TIMELINE_MEDIA = '(max-width: 768px), (max-height: 520px) and (pointer: coarse)'
 
@@ -122,6 +165,8 @@ const isDragging = ref(false)
 const didDrag = ref(false)
 const dragStartY = ref(0)
 const dragStartHeight = ref(0)
+// The list's scroll position, kept while the sheet is folded away so the map can be inspected.
+let savedListScrollTop = null
 
 const isMobileViewport = () => (
   typeof window !== 'undefined'
@@ -158,14 +203,36 @@ const syncSheetHeight = () => {
   sheetHeight.value = getSheetHeights()[sheetState.value]
 }
 
+const getListScroller = () => sheetRef.value?.querySelector('.timeline-content') || null
+
 const setSheetState = (state) => {
   if (!props.collapsible) {
     return
   }
 
+  const wasCollapsed = sheetState.value === 'collapsed'
+  if (state === 'collapsed' && !wasCollapsed) {
+    savedListScrollTop = getListScroller()?.scrollTop ?? null
+  }
+
   sheetState.value = state
   syncSheetHeight()
   emitLayoutResize()
+
+  if (wasCollapsed && state !== 'collapsed' && savedListScrollTop !== null) {
+    const scrollTop = savedListScrollTop
+    savedListScrollTop = null
+    nextTick(() => {
+      const scroller = getListScroller()
+      if (scroller) scroller.scrollTop = scrollTop
+    })
+  }
+}
+
+const getNextSheetState = () => {
+  if (sheetState.value === 'collapsed') return 'half'
+  if (isMobileViewport() && sheetState.value === 'half') return 'expanded'
+  return 'collapsed'
 }
 
 const collapseForMobileSelection = () => {
@@ -182,16 +249,7 @@ const cycleSheetState = () => {
     return
   }
 
-  const nextState = isMobileViewport()
-    ? sheetState.value === 'collapsed'
-      ? 'half'
-      : sheetState.value === 'half'
-        ? 'expanded'
-        : 'collapsed'
-    : sheetState.value === 'collapsed'
-      ? 'half'
-      : 'collapsed'
-  setSheetState(nextState)
+  setSheetState(getNextSheetState())
 }
 
 const handlePointerMove = (event) => {
@@ -296,11 +354,119 @@ const sheetLabel = computed(() => (
     : effectiveExpandedLabel.value
 ))
 
-const toggleLabel = computed(() => (
-  sheetState.value === 'collapsed'
-    ? t('timeline.splitLayout.show', { label: effectiveExpandedLabel.value.toLowerCase() })
-    : t('timeline.splitLayout.collapse', { label: effectiveExpandedLabel.value.toLowerCase() })
+// A tap names what it does next, since on phones it steps through three heights.
+const SHEET_STATE_ACTION_KEYS = {
+  collapsed: 'timeline.splitLayout.modes.map',
+  half: 'timeline.splitLayout.modes.split',
+  expanded: 'timeline.splitLayout.modes.list'
+}
+const toggleLabel = computed(() => {
+  // Read so the label follows the sheet; the next state itself depends on the viewport.
+  void sheetState.value
+  return t(SHEET_STATE_ACTION_KEYS[getNextSheetState()])
+})
+
+// Desktop side pane width
+const SIDE_WIDTH_MIN = 320
+const SIDE_WIDTH_STORAGE_KEY = 'gp.timeline.sideWidth'
+const readStoredSideWidth = () => {
+  try {
+    const value = Number(window.localStorage?.getItem(SIDE_WIDTH_STORAGE_KEY))
+    return Number.isFinite(value) && value >= SIDE_WIDTH_MIN ? value : null
+  } catch {
+    return null
+  }
+}
+const sideWidth = ref(props.resizable ? readStoredSideWidth() : null)
+const maxSideWidth = () => {
+  const layoutWidth = layoutRef.value?.getBoundingClientRect().width || window.innerWidth || 1280
+  return Math.max(SIDE_WIDTH_MIN, Math.min(760, layoutWidth * 0.6))
+}
+const clampSideWidth = (width) => Math.min(maxSideWidth(), Math.max(SIDE_WIDTH_MIN, width))
+const currentSideWidth = computed(() => (
+  sideWidth.value ?? sheetRef.value?.getBoundingClientRect().width ?? SIDE_WIDTH_MIN
 ))
+
+const setSideWidth = (width, { persist = false } = {}) => {
+  sideWidth.value = clampSideWidth(width)
+  if (persist) {
+    try {
+      window.localStorage?.setItem(SIDE_WIDTH_STORAGE_KEY, String(Math.round(sideWidth.value)))
+    } catch {
+      // Remembering the width is a convenience; private windows may refuse storage.
+    }
+  }
+  emitLayoutResize()
+}
+
+const handleResizeMove = (event) => {
+  const layoutRight = layoutRef.value?.getBoundingClientRect().right ?? window.innerWidth
+  setSideWidth(layoutRight - event.clientX)
+}
+
+const stopResizing = () => {
+  window.removeEventListener('pointermove', handleResizeMove)
+  window.removeEventListener('pointerup', stopResizing)
+  window.removeEventListener('pointercancel', stopResizing)
+  if (sideWidth.value !== null) {
+    setSideWidth(sideWidth.value, { persist: true })
+  }
+}
+
+const handleResizeStart = (event) => {
+  if (isMobileViewport() || (event.pointerType === 'mouse' && event.button !== 0)) return
+  event.preventDefault()
+  window.addEventListener('pointermove', handleResizeMove)
+  window.addEventListener('pointerup', stopResizing)
+  window.addEventListener('pointercancel', stopResizing)
+}
+
+const RESIZE_KEY_STEP = 24
+const handleResizeKeydown = (event) => {
+  const width = currentSideWidth.value
+  const next = {
+    ArrowLeft: width + RESIZE_KEY_STEP,
+    ArrowRight: width - RESIZE_KEY_STEP,
+    Home: maxSideWidth(),
+    End: SIDE_WIDTH_MIN
+  }[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  setSideWidth(next, { persist: true })
+}
+
+// Phone swipe between days
+const SWIPE_MIN_DISTANCE = 70
+const SWIPE_MAX_DURATION_MS = 600
+const SWIPE_IGNORED_TARGETS = 'input, textarea, select, button, [data-no-swipe], .p-galleria, .p-carousel'
+let swipeStart = null
+
+const handleSwipeStart = (event) => {
+  swipeStart = null
+  if (!props.swipeNavigation || !props.showDateNavigation || !isMobileViewport() || event.touches.length !== 1) return
+  if (event.target instanceof Element && event.target.closest(SWIPE_IGNORED_TARGETS)) return
+  const touch = event.touches[0]
+  swipeStart = { x: touch.clientX, y: touch.clientY, time: Date.now() }
+}
+
+const handleSwipeEnd = (event) => {
+  const start = swipeStart
+  swipeStart = null
+  if (!start || event.changedTouches.length === 0) return
+
+  const touch = event.changedTouches[0]
+  const deltaX = touch.clientX - start.x
+  const deltaY = touch.clientY - start.y
+  const isSwipe = Math.abs(deltaX) >= SWIPE_MIN_DISTANCE
+    && Math.abs(deltaX) > Math.abs(deltaY) * 2
+    && Date.now() - start.time <= SWIPE_MAX_DURATION_MS
+  if (!isSwipe) return
+
+  // Swiping left brings the next day in from the right, like turning a page.
+  const direction = deltaX < 0 ? 1 : -1
+  if (direction > 0 && !props.canNavigateNext) return
+  emit('navigate-date', direction)
+}
 
 const toggleIcon = computed(() => (
   sheetState.value === 'collapsed'
@@ -314,22 +480,25 @@ const sheetStyle = computed(() => (
     : {}
 ))
 
-const layoutStyle = computed(() => (
-  sheetHeight.value
-    ? { '--timeline-mobile-sheet-height': `${sheetHeight.value}px` }
-    : { '--timeline-mobile-sheet-height': '0px' }
-))
+const layoutStyle = computed(() => ({
+  '--timeline-mobile-sheet-height': sheetHeight.value ? `${sheetHeight.value}px` : '0px',
+  ...(sideWidth.value ? { '--timeline-split-side-width': `${sideWidth.value}px` } : {})
+}))
 
 onMounted(() => {
   syncSheetHeight()
   window.addEventListener('resize', handleViewportResize)
+  // The on-screen keyboard and browser bars resize the visual viewport without a window resize.
+  window.visualViewport?.addEventListener('resize', handleViewportResize)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleViewportResize)
+  window.visualViewport?.removeEventListener('resize', handleViewportResize)
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
   window.removeEventListener('pointercancel', handlePointerUp)
+  stopResizing()
 })
 
 defineExpose({
@@ -364,17 +533,15 @@ defineExpose({
 
 .timeline-split-map-pane {
   display: flex;
-  margin-top: 0.5rem;
-  margin-left: 0.5rem;
-  margin-right: 1rem;
+  margin: 0.5rem 1rem 0.5rem 0.5rem;
   height: auto;
-  max-height: 82vh;
   min-height: 0;
   min-width: 0;
   flex-direction: column;
 }
 
 .timeline-split-side-pane {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -382,6 +549,39 @@ defineExpose({
   min-height: 0;
   min-width: 320px;
   border-radius: var(--gp-radius-medium);
+}
+
+/* Desktop: the pane's left edge is a handle that resizes it. */
+.timeline-split-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.timeline-split-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.timeline-split-resizer:hover::after,
+.timeline-split-resizer:focus-visible::after {
+  background: var(--gp-primary);
+}
+
+.timeline-split-resizer:focus-visible {
+  outline: none;
 }
 
 .timeline-sheet-handle {
@@ -499,10 +699,39 @@ defineExpose({
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.timeline-sheet-date-nav-button:hover {
+.timeline-sheet-date-nav-button:hover:not(:disabled) {
   background: var(--gp-primary);
   border-color: var(--gp-primary);
   color: #fff;
+}
+
+.timeline-sheet-date-nav-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Desktop: the pane's actions sit at the end of the date row. */
+.timeline-sheet-handle:has(.timeline-sheet-actions) .timeline-sheet-date-nav {
+  flex: 1 1 auto;
+}
+
+.timeline-sheet-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--gp-spacing-xs);
+  cursor: default;
+}
+
+/* The arrows keep their small face; the hit area around them is a finger wide. */
+.timeline-sheet-date-nav-button {
+  position: relative;
+}
+
+.timeline-sheet-date-nav-button::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
 }
 
 .timeline-sheet-date-nav-button i {
@@ -628,6 +857,9 @@ defineExpose({
     box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.18);
     transition: height 0.22s ease;
     will-change: height, transform;
+    /* The page reaches the screen edge, so the open sheet keeps its list clear of the home indicator. */
+    box-sizing: border-box;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .timeline-main--sheet-collapsed .timeline-split-map-pane {
@@ -660,6 +892,7 @@ defineExpose({
   .timeline-main--sheet-collapsed .timeline-sheet--compact {
     left: 50%;
     right: auto;
+    padding-bottom: 0;
     bottom: calc(0.55rem + env(safe-area-inset-bottom));
     width: min(16rem, calc(100% - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
     height: var(--timeline-sheet-height, 44px);
@@ -778,32 +1011,20 @@ defineExpose({
     width: 36px;
   }
 
+  .timeline-split-resizer {
+    display: none;
+  }
+
+  /* Phones: the actions menu sits at the end of the title row, out of the date row's way. */
+  .timeline-sheet-actions {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.35rem;
+  }
+
   .timeline-split-side-pane :deep(.timeline-content) {
     padding: 0 var(--gp-spacing-sm) var(--gp-spacing-md);
   }
 }
 
-@media (min-width: 768px) and (max-width: 1024px) {
-  .timeline-split-map-pane {
-    max-height: 76vh;
-  }
-}
-
-@media (min-width: 1024px) and (max-width: 1280px) {
-  .timeline-split-map-pane {
-    max-height: 80vh;
-  }
-}
-
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .timeline-split-map-pane {
-    max-height: 82vh;
-  }
-}
-
-@media (min-width: 1600px) {
-  .timeline-split-map-pane {
-    max-height: 86vh;
-  }
-}
 </style>

@@ -1,11 +1,13 @@
 export default {
+    tabContainer: { navigation: "分区导航" },
     mainApp: {
         shareLabel: "分享",
         shareAria: "分享时间线",
         reconstructTooltip: "在时间线的空白时段手动添加停留或行程。",
         reconstructLabel: "补充缺失活动…",
         reconstructAria: "补充缺失的时间线数据",
-        timelineReportsTab: "时间线报告"
+        timelineReportsTab: "时间线报告",
+        searchAria: "搜索地点和页面"
     },
     dashboard: {
         page: {
@@ -214,7 +216,10 @@ export default {
             today: "今天",
             yesterday: "昨天",
             last7Days: "最近 7 天",
-            last30Days: "最近 30 天"
+            last30Days: "最近 30 天",
+            thisWeek: "本周",
+            thisMonth: "本月",
+            previousCalendarMonth: "上个月"
         },
         maxRangeError: "日期范围最多为 {days} 天",
         periodFallbackName: "时段",

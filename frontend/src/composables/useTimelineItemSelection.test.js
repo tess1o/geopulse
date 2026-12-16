@@ -53,4 +53,16 @@ describe('useTimelineItemSelection', () => {
     expect(collapseForMobileSelection).toHaveBeenCalledTimes(1)
     expect(highlightStore.setHighlightedItem).toHaveBeenCalledWith(trip)
   })
+
+  it.each(['handleTimelineMarkerClick', 'handleHighlightedPathClick'])('reveals newly selected map items through %s', (handler) => {
+    const item = { type: 'stay', timestamp: '2026-07-29T13:00:00Z' }
+    const revealTimelineItem = vi.fn()
+    const selection = useTimelineItemSelection({ revealTimelineItem })
+    selection[handler]({ timelineItem: item })
+    expect(revealTimelineItem).toHaveBeenCalledExactlyOnceWith(item)
+    selection[handler](item)
+    expect(revealTimelineItem).toHaveBeenCalledTimes(1)
+    selection.handleTimelineItemClick(item)
+    expect(revealTimelineItem).toHaveBeenCalledTimes(1)
+  })
 })
