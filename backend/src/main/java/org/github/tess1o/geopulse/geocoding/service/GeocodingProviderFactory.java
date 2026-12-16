@@ -111,10 +111,15 @@ public class GeocodingProviderFactory {
     }
 
     /**
-     * Call a specific provider by name.
+     * Call a specific provider by name. Errors raised before the request is sent, such as a failed custom provider
+     * lookup, become failures of the returned Uni so the fallback provider still gets its turn.
      */
     private Uni<FormattableGeocodingResult> callProvider(String providerName, Point requestCoordinates) {
-        Uni<FormattableGeocodingResult> request = switch (providerName.toLowerCase(Locale.ROOT)) {
+        return trackHealth(Uni.createFrom().deferred(() -> requestProvider(providerName, requestCoordinates)), providerName);
+    }
+
+    private Uni<FormattableGeocodingResult> requestProvider(String providerName, Point requestCoordinates) {
+        return switch (providerName.toLowerCase(Locale.ROOT)) {
             case "nominatim" -> {
                 if (!nominatimService.isEnabled()) {
                     yield Uni.createFrom().failure(new GeocodingException("Nominatim provider is disabled"));
@@ -153,7 +158,6 @@ public class GeocodingProviderFactory {
             }
             default -> callCustomProvider(providerName, requestCoordinates);
         };
-        return trackHealth(request, providerName);
     }
 
     public Uni<List<GeocodingCandidate>> reconciliationCandidates(String providerName, Point requestCoordinates) {
