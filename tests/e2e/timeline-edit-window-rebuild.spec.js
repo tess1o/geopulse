@@ -27,7 +27,8 @@ async function showDay(page, context, day) {
   context.url = `/app/timeline?start=${day}&end=${day}`;
   await page.goto(context.url);
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('.timeline-history-button')).toBeVisible();
+  // The history button only shows once the user has edits, so wait for the day's stays instead.
+  await expect(page.locator('.timeline-card--stay, .timeline-card--overnight-stay').first()).toBeVisible();
 }
 
 /** The edit stays, its far rows were never rebuilt, and undo, redo and a full regeneration all agree. */

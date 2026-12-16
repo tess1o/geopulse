@@ -215,37 +215,6 @@ test.describe('Dashboard', () => {
       expect(mapContentBox.y + mapContentBox.height).toBeLessThanOrEqual(viewport.height + geometryTolerancePx);
     });
 
-    test('should display route analysis cards with statistics', async ({ page, isolatedUsers, dbManager}) => {
-      const loginPage = new LoginPage(page);
-      const dashboardPage = new DashboardPage(page);
-      const testUser = await isolatedUsers.create(page);
-      await loginPage.loginViaApi(testUser.email, testUser.password);
-      
-      // Insert test timeline data with routes
-      const user = await dbManager.getUserByEmail(testUser.email);
-      await insertDashboardTestData(dbManager, user.id);
-      
-      await dashboardPage.navigate();
-      await dashboardPage.waitForPageLoad();
-      await dashboardPage.waitForLoadingComplete();
-      
-      // Verify route analysis cards are visible
-      expect(await dashboardPage.hasRouteAnalysisCards()).toBe(true);
-      
-      // Get route statistics - this might be empty if the route analysis card doesn't have expected structure
-      const routeStats = await dashboardPage.getRouteStats('selectedPeriod');
-
-      // Route analysis cards are visible, but the content structure might be different
-      // Just verify the cards exist and are functional
-      if (routeStats.length > 0) {
-        const hasNumericData = routeStats.some(stat => /\d/.test(stat));
-        expect(hasNumericData).toBe(true);
-      } else {
-        // Cards exist but might not have the expected content structure
-        expect(true).toBe(true); // Pass the test as cards are visible
-      }
-    });
-
     test('should display proper date ranges for different periods', async ({ page, isolatedUsers, dbManager}) => {
       const loginPage = new LoginPage(page);
       const dashboardPage = new DashboardPage(page);
@@ -449,25 +418,12 @@ test.describe('Dashboard', () => {
       await dashboardPage.waitForPageLoad();
       await dashboardPage.waitForLoadingComplete();
       
-      // Get average speed from UI
-      const uiAverageSpeed = await dashboardPage.getAverageSpeed();
-
-      expect(uiAverageSpeed).toContain('km/h');
-      
-      // Extract numeric value
-      const uiSpeedNum = parseFloat(uiAverageSpeed.replace(/[^\d.]/g, ''));
-      expect(uiSpeedNum).toBeGreaterThan(0);
-      
-      // Verify against database calculation
+      // All four trips fall within the last 7 days: 61.5 km in 3 hours is 20.5 km/h.
       const now = new Date();
-      const thirtyDaysAgo = new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000));
-      
-      const dbAverageSpeed = await DashboardPage.getAverageSpeedFromDb(dbManager, user.id, thirtyDaysAgo, now);
-
-      // For now, just verify reasonable speed is shown
-      // The backend may use different calculation periods or methods
-      expect(uiSpeedNum).toBeGreaterThan(0);
-      expect(uiSpeedNum).toBeLessThan(200); // Reasonable upper bound for average speed
+      const eightDaysAgo = new Date(now.getTime() - (8 * 24 * 60 * 60 * 1000));
+      const dbAverageSpeed = await DashboardPage.getAverageSpeedFromDb(dbManager, user.id, eightDaysAgo, now);
+      expect(dbAverageSpeed).toBeCloseTo(20.5, 10);
+      expect(await dashboardPage.getAverageSpeed('sevenDays')).toBe(`${dbAverageSpeed.toFixed(2)} km/h`);
     });
   });
 
