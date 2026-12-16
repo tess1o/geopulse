@@ -8,7 +8,7 @@
 
 
 <meta name="algolia-site-verification" content="5FF05FBB6AA9D36D"><link rel="stylesheet" href="/assets/css/styles.6c46fa1d.css">
-<script src="/assets/js/runtime~main.242f3eab.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.e36e6070.js" defer="defer"></script>
 <script src="/assets/js/main.cbcb5982.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -26,7 +26,8 @@
 <li class=""><strong>Enable Immich Integration</strong> — turn the feature on or off.</li>
 <li class=""><strong>Immich Server URL</strong> — the full URL of your Immich instance (must be accessible from your GeoPulse server).</li>
 <li class=""><strong>API Key</strong> — the API key you generated in Immich for authentication. The API key should have at least these 3
-permissions: <strong>asset.read</strong>, <strong>asset.download</strong>, <strong>asset.view</strong></li>
+permissions: <strong>asset.read</strong>, <strong>asset.download</strong>, <strong>asset.view</strong>. To add stays from your photos (see below), it also
+needs <strong>user.read</strong>, and <strong>album.read</strong> to pick albums.</li>
 </ul>
 <p>Once you provide the <strong>Immich URL</strong> and <strong>API Key</strong>, GeoPulse will automatically test the connection and display the
 status.</p>
@@ -44,10 +45,39 @@ status.</p>
 <li class="">Optionally download the <strong>original photo</strong> from your Immich server.</li>
 </ul>
 <hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="-adding-stays-from-your-photos">📷 Adding stays from your photos<a href="#-adding-stays-from-your-photos" class="hash-link" aria-label="Direct link to 📷 Adding stays from your photos" title="Direct link to 📷 Adding stays from your photos" translate="no">​</a></h2>
+<p>For periods you did not track, your photos can fill the timeline: GeoPulse adds a stay where your photos were taken.
+Go to <strong>Menu → Import/Export Data → Import</strong> and choose <strong>Immich photos</strong>.</p>
+<ol>
+<li class="">Optionally pick <strong>albums</strong> (for example the album of a past trip) and a <strong>date range</strong>. Without them, all your photos
+are used.</li>
+<li class="">Click <strong>Preview</strong>. GeoPulse reads your photos from Immich and shows the stays it would add, how many days they fill,
+and which photos it left out and why. Nothing is saved yet.</li>
+<li class="">Click <strong>Import stays</strong> to add them. The import runs like any other import, and the timeline is regenerated.</li>
+</ol>
+<p>How photos become stays:</p>
+<ul>
+<li class="">Photos taken within about 150 meters of each other, with no more than 2 hours between them, form one stay that lasts
+from the first photo to the last.</li>
+<li class="">A single photo becomes a short stay (15 minutes, or your minimum stay duration if that is longer), so the place still
+counts as visited.</li>
+<li class="">The time between two photo stays stays a <strong>data gap</strong>. Photos show where you were, not how you got there, so GeoPulse
+does not draw a trip between them. If you enable <strong>Gap Trip Inference</strong> in your timeline preferences, long
+jumps (for example between cities) can still appear as inferred trips.</li>
+<li class="">Photos only fill <strong>days without other GPS data</strong>. Days you tracked with a GPS source are left untouched.</li>
+<li class="">Only your own photos are used: videos, archived, hidden and trashed photos, photos without a location, and photos
+partners share with you are left out.</li>
+</ul>
+<p>The added points have the source <strong>Immich</strong>, so you can find them on the <strong>GPS Data</strong> page. Importing the same period
+again replaces the stays an earlier Immich import added there. To undo all Immich imports, use <strong>Remove Immich stays</strong>
+at the bottom of the Immich import panel; your tracked GPS data is not touched.</p>
+<p>A photo&#x27;s time and location are only as good as its metadata: photos received from others can carry someone else&#x27;s
+location, and photos without time zone information may be off by some hours. Picking albums helps keep such photos out.</p>
+<hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="-notes">💾 Notes<a href="#-notes" class="hash-link" aria-label="Direct link to 💾 Notes" title="Direct link to 💾 Notes" translate="no">​</a></h2>
 <ul>
 <li class="">GeoPulse only requests image metadata and thumbnails within the selected timeline range to optimize performance.</li>
 <li class="">Original photos remain hosted on your Immich server — GeoPulse does not store or copy them.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/user-guide/personalization/custom-map-tiles"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Custom Map Tiles</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/user-guide/personalization/measurement-units"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Measurement Units</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#-configuration" class="table-of-contents__link toc-highlight">🔧 Configuration</a></li><li><a href="#️-using-immich-on-the-timeline" class="table-of-contents__link toc-highlight">🗺️ Using Immich on the Timeline</a></li><li><a href="#-notes" class="table-of-contents__link toc-highlight">💾 Notes</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/user-guide/personalization/custom-map-tiles"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Custom Map Tiles</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/user-guide/personalization/measurement-units"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Measurement Units</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#-configuration" class="table-of-contents__link toc-highlight">🔧 Configuration</a></li><li><a href="#️-using-immich-on-the-timeline" class="table-of-contents__link toc-highlight">🗺️ Using Immich on the Timeline</a></li><li><a href="#-adding-stays-from-your-photos" class="table-of-contents__link toc-highlight">📷 Adding stays from your photos</a></li><li><a href="#-notes" class="table-of-contents__link toc-highlight">💾 Notes</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
