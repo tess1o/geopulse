@@ -26,15 +26,20 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
+    private static final String IMMICH_SOURCE = GpsSourceType.IMMICH.name();
+
     /**
      * Find GPS points for a specific user within a time period.
      * Results are ordered by timestamp to ensure the path is in chronological order.
@@ -127,6 +132,44 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
                 """, Integer.class).setParameter("userId", userId).setParameter("start", start).setParameter("end", end)
                 .setParameter("source", sourceType).setParameter("latitude", latitude).setParameter("longitude", longitude)
                 .setParameter("tolerance", tolerance).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    /**
+     * Returns the start of each given interval that holds at least one point of the user from a source other than
+     * {@code excludedSource}. Intervals are passed as parallel start/end lists, ends exclusive; one round trip.
+     */
+    public Set<Instant> findIntervalsWithPointsFromOtherSources(UUID userId, List<Instant> starts, List<Instant> ends,
+                                                                GpsSourceType excludedSource) {
+        if (starts.isEmpty()) {
+            return Set.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object> rows = getEntityManager().createNativeQuery("""
+                        SELECT interval_bounds.interval_start
+                        FROM unnest(CAST(:starts AS timestamptz[]), CAST(:ends AS timestamptz[]))
+                             AS interval_bounds(interval_start, interval_end)
+                        WHERE EXISTS (
+                            SELECT 1 FROM gps_points gp
+                            WHERE gp.user_id = :userId
+                              AND gp.timestamp >= interval_bounds.interval_start
+                              AND gp.timestamp < interval_bounds.interval_end
+                              AND gp.source_type IS DISTINCT FROM :excludedSource
+                        )
+                        """)
+                .setParameter("starts", toPostgresArray(starts))
+                .setParameter("ends", toPostgresArray(ends))
+                .setParameter("userId", userId)
+                .setParameter("excludedSource", excludedSource.name())
+                .getResultList();
+        Set<Instant> result = new HashSet<>();
+        for (Object row : rows) {
+            result.add(TimestampUtils.getInstantSafe(row));
+        }
+        return result;
+    }
+
+    private static String toPostgresArray(List<Instant> instants) {
+        return instants.stream().map(Instant::toString).collect(Collectors.joining(",", "{", "}"));
     }
 
     public List<MapMatchingPointDTO> findMapMatchingPoints(
@@ -477,7 +520,7 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
         boolean withCursor = cursorTimestamp != null && cursorId != null;
         String sql = "SELECT gp.timestamp, ST_Y(gp.coordinates), ST_X(gp.coordinates), " +
                 "COALESCE(gp.velocity, 0.0) / 3.6, COALESCE(gp.accuracy, 0.0), " +
-                (withEnvironment ? "env.on_water" : "NULL::boolean") + ", gp.altitude, gp.id " +
+                (withEnvironment ? "env.on_water" : "NULL::boolean") + ", gp.altitude, gp.id, gp.source_type " +
                 "FROM gps_points gp " +
                 (withEnvironment
                         ? "LEFT JOIN gps_point_environment env ON env.gps_point_id = gp.id AND env.environment_dataset_version = ? "
@@ -524,6 +567,7 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
                             point.setAltitude(altitude);
                         }
                         point.setId(rows.getLong(8));
+                        point.setPhotoObservation(IMMICH_SOURCE.equals(rows.getString(9)));
                         points.add(point);
                     }
                     return points;

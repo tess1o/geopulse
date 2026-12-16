@@ -502,7 +502,8 @@ export default {
             googleTimeline: { label: 'Google Timeline', description: 'Імпорт з файлів Google Timeline/Takeout JSON' },
             gpx: { label: 'GPX', description: 'Імпорт з файлів треків/маршрутів GPX або ZIP-архівів з кількома файлами GPX' },
             geojson: { label: 'GeoJSON', description: 'Імпорт з файлу GeoJSON (об\'єкти Point або LineString)' },
-            csv: { label: 'CSV', description: 'Імпорт з файлу CSV' }
+            csv: { label: 'CSV', description: 'Імпорт з файлу CSV' },
+            immich: { label: 'Фото з Immich', description: 'Додати зупинки там, де зроблено ваші фото в Immich' }
         },
         formatInfoMessages: {
             owntracks: 'Імпорт OwnTracks додасть дані про GPS-місцезнаходження до вашої хронології GeoPulse.',
@@ -547,5 +548,49 @@ export default {
         importFailedUnknown: 'Імпорт не вдався з невідомої причини.',
         jobRunningHint: 'Ви можете залишити цю сторінку, поки триває імпорт. Ви отримаєте сповіщення, коли він завершиться.',
         viewTimeline: 'Переглянути хронологію'
+    },
+    immichImport: {
+        intro: 'Додає зупинки там, де зроблено ваші фото в Immich, у дні без інших GPS-даних. Фото, зроблені поруч і невдовзі одне після одного, стають однією зупинкою, а окреме фото — короткою зупинкою. Час між зупинками залишається прогалиною: фото показують, де ви були, а не як ви туди дісталися.',
+        notConfigured: 'Підключіть Immich у профілі, щоб додавати зупинки з ваших фото.',
+        openImmichSettings: 'Відкрити налаштування Immich',
+        photosTitle: 'Які фото використати',
+        albumsLabel: 'Альбоми',
+        albumsPlaceholder: 'Усі мої фото',
+        albumsHint: 'Залиште порожнім, щоб використати всі ваші фото. Використовуються лише ваші власні фото, а не ті, якими поділилися партнери.',
+        albumsLoadFailed: 'Не вдалося завантажити альбоми Immich',
+        limitToRange: 'Лише фото, зроблені в межах діапазону дат',
+        preview: 'Попередній перегляд',
+        previewHint: 'Нічого не зберігається, доки ви не імпортуєте. Читання великої бібліотеки може тривати хвилину.',
+        previewFailedSummary: 'Не вдалося виконати попередній перегляд',
+        previewTitle: 'Попередній перегляд',
+        photosFound: 'Знайдено фото',
+        photosUsed: 'Використано фото',
+        staysToAdd: 'Зупинок буде додано',
+        daysFilled: 'Заповнено днів',
+        period: 'З {first} по {last}',
+        skippedTitle: 'Пропущені фото',
+        skipped: {
+            dayHasTracking: 'У дні, що вже мають GPS-дані',
+            noLocation: 'Без місцезнаходження',
+            noTime: 'Без часу зйомки',
+            notOwned: 'Поширені іншими користувачами Immich',
+            archivedOrHidden: 'В архіві, приховані або в кошику',
+            notAnImage: 'Відео'
+        },
+        nothingToImport: 'Жодне з цих фото не можна додати: вони не мають місцезнаходження або зроблені в дні, що вже мають GPS-дані.',
+        plannedStaysTitle: 'Зупинки, які буде додано',
+        photoCount: 'Фото: {count}',
+        moreStays: '…і ще {count}',
+        importButton: 'Імпортувати зупинки ({count})',
+        replaceNote: 'Повторний імпорт періоду замінює зупинки, які додав туди попередній імпорт з Immich.',
+        removeTitle: 'Видалити зупинки з фото',
+        removeDescription: 'Видаляє всі точки, додані імпортами з Immich, і перебудовує хронологію. Ваші записані GPS-дані залишаються без змін.',
+        removeButton: 'Видалити зупинки з Immich',
+        removeConfirmHeader: 'Видалити зупинки з Immich?',
+        removeConfirmMessage: 'Усі зупинки, додані з фото Immich, буде видалено, а хронологію перебудовано.',
+        removedSummary: 'Зупинки з Immich видалено',
+        removedDetail: 'Видалено точок: {count}. Хронологія перебудовується.',
+        nothingToRemove: 'Немає зупинок з Immich для видалення.',
+        removeFailedSummary: 'Не вдалося видалити'
     }
 }

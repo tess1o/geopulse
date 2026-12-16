@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.streaming.engine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.shared.gps.PhotoObservationPoints;
 import org.github.tess1o.geopulse.streaming.engine.datagap.model.DataGapContext;
 import org.github.tess1o.geopulse.streaming.engine.datagap.rules.DataGapRule;
 import org.github.tess1o.geopulse.streaming.engine.datagap.rules.DataGapRuleRegistry;
@@ -49,7 +50,8 @@ public class DataGapDetectionEngine {
         }
 
         Duration timeDelta = Duration.between(lastPoint.getTimestamp(), currentPoint.getTimestamp());
-        if (!dataGapService.shouldCreateDataGap(config, lastPoint.getTimestamp(), currentPoint.getTimestamp())) {
+        if (!dataGapService.shouldCreateDataGap(config, lastPoint.getTimestamp(), currentPoint.getTimestamp())
+                && !isBetweenPhotoStays(lastPoint, currentPoint, timeDelta)) {
             return gapEvents;
         }
 
@@ -66,5 +68,14 @@ public class DataGapDetectionEngine {
         log.warn("No data gap rule handled context for {} -> {}",
                 lastPoint.getTimestamp(), currentPoint.getTimestamp());
         return gapEvents;
+    }
+
+    /**
+     * Photos show where the user was, not how they got from one place to the next: the time between two photo stays
+     * is a gap however short it is, instead of a trip drawn between them.
+     */
+    private static boolean isBetweenPhotoStays(GPSPoint lastPoint, GPSPoint currentPoint, Duration timeDelta) {
+        return lastPoint.isPhotoObservation() && currentPoint.isPhotoObservation()
+                && timeDelta.compareTo(PhotoObservationPoints.SPACING) > 0;
     }
 }

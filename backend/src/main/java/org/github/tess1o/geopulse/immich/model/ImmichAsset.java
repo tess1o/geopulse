@@ -21,4 +21,12 @@ public class ImmichAsset {
     
     @JsonProperty("exifInfo")
     private ImmichExifInfo exifInfo;
+
+    private String ownerId;
+    @JsonProperty("isArchived")
+    private Boolean isArchived;
+    @JsonProperty("isTrashed")
+    private Boolean isTrashed;
+    // "timeline", "archive", "hidden" or "locked" on Immich versions that replaced isArchived with it
+    private String visibility;
 }

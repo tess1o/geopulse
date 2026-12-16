@@ -754,6 +754,28 @@ public class GpsPointResource {
         }
     }
 
+    @DELETE
+    @Path("/sources/{sourceType}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"USER", "ADMIN"})
+    @Operation(summary = "Delete the GPS points of one source",
+            description = "Deletes every GPS point of the signed-in user that came from the given source, for "
+                    + "example `IMMICH` to remove what Immich photo imports added. Like other deletions, schedules "
+                    + "timeline regeneration from the earliest deleted point and a coverage rebuild in the background.")
+    public GpsPointDeleteResponse deleteGpsPointsBySource(
+            @Parameter(description = "Source type, for example IMMICH.")
+            @PathParam("sourceType") String sourceType) {
+        UUID userId = currentUserService.getCurrentUserId();
+        GpsSourceType source;
+        try {
+            source = GpsSourceType.valueOf(sourceType.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new GeoPulseException(INVALID_GPS_SOURCE, "Unknown GPS source type: " + sourceType, e);
+        }
+        log.info("Received request to delete {} GPS points for user {}", source, userId);
+        return buildDeleteResponse(userId, gpsPointService.deleteGpsPointsBySource(userId, source));
+    }
+
     private GpsPointDeleteResponse buildDeleteResponse(UUID userId, GpsPointDeleteResult deleteResult) {
         if (deleteResult.deletedCount() == 0) {
             return new GpsPointDeleteResponse(0, null, false, false);

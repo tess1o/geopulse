@@ -231,7 +231,7 @@ const showAdvancedFilters = ref(false)
 
 // Source type options for multi-select
 // Brand/format names (OwnTracks, GPSLogger, Overland, Traccar, Google Timeline, GPX, Dawarich,
-// Home Assistant, Colota, GeoJSON, CSV) are never translated - see locales/en/locationSources.js.
+// Home Assistant, Colota, GeoJSON, CSV, Immich) are never translated - see locales/en/locationSources.js.
 // "Manual Reconstruction" is a real label, so the whole array is a computed to stay reactive to it.
 const sourceTypeOptions = computed(() => [
   { label: 'OwnTracks', value: 'OWNTRACKS' },
@@ -245,6 +245,7 @@ const sourceTypeOptions = computed(() => [
   { label: 'Colota', value: 'COLOTA' },
   { label: 'GeoJSON', value: 'GEOJSON' },
   { label: 'CSV', value: 'CSV' },
+  { label: 'Immich', value: 'IMMICH' },
   { label: t('technicalData.page.filters.sourceOptions.manualReconstruction'), value: 'MANUAL' }
 ])
 </script>
