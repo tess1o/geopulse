@@ -203,7 +203,9 @@ public class DebugImportService {
         DebugImportReport report = buildReport(userId, request, data, gps, waterDatasetVersion,
                 favoriteLocations, favoriteAreas, referenceMaps.geocodingIds.size(), timezone, timezoneApplied,
                 configApplied);
-        job.setGpsDataImported(gps.imported() > 0);
+        if (gps.imported() > 0) {
+            job.setGpsDataChanged(true);
+        }
 
         log.info("Debug import completed successfully for user {}: timeline {}", userId,
                 report.comparison().available() ? (report.comparison().matches() ? "matches" : "differs") : "not compared");

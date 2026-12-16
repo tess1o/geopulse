@@ -123,6 +123,9 @@ public abstract class BaseGpsImportStrategy implements ImportStrategy {
                         new ImportDataClearingService.DateRange(firstTimestamp, job.getDataLastTimestamp()));
                 if (deletionRange != null) {
                     int deletedCount = dataClearingService.clearGpsDataInRange(user.getId(), deletionRange);
+                    if (deletedCount > 0) {
+                        job.setGpsDataChanged(true);
+                    }
                     log.info("Cleared {} existing GPS points before streaming import", deletedCount);
                 }
             }
@@ -132,7 +135,7 @@ public abstract class BaseGpsImportStrategy implements ImportStrategy {
             job.updateProgress(20, progressMessage);
             StreamingImportResult result = streamingFunction.execute(job, user, clearMode);
             if (result.imported > 0) {
-                job.setGpsDataImported(true);
+                job.setGpsDataChanged(true);
             }
 
             // Use timestamp from validation, or fall back to streaming result

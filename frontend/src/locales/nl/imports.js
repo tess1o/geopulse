@@ -14,7 +14,6 @@ export default {
         importing: 'Gegevens importeren... ({progress}%)',
         clearing_existing_data: 'Bestaande gegevens wissen...',
         timeline_generation: 'Tijdlijn genereren...',
-        coverage_recalculation: 'Dekking opnieuw berekenen...',
         completed: 'Import voltooid',
         failed: 'Import mislukt'
     }

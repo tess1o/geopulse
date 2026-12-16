@@ -63,7 +63,7 @@ public class GeoPulseGpsImporter {
         BatchProcessor.BatchResult result = batchProcessor.processInBatches(
                 gpsEntities, batchSize, clearMode, job, baseProgress, baseProgress + 30);
         if (result.imported > 0) {
-            job.setGpsDataImported(true);
+            job.setGpsDataChanged(true);
         }
 
         log.info("Successfully imported {} GPS points using BatchProcessor (skipped {} duplicates)",
@@ -167,6 +167,9 @@ public class GeoPulseGpsImporter {
 
                 if (deletionRange != null) {
                     int deletedCount = dataClearingService.clearGpsDataInRange(job.getUserId(), deletionRange);
+                    if (deletedCount > 0) {
+                        job.setGpsDataChanged(true);
+                    }
                     log.info("Cleared {} existing GPS points before GeoPulse import", deletedCount);
                 }
             }

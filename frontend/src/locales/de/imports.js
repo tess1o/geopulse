@@ -7,7 +7,6 @@ export default {
         importing: 'Daten werden importiert … ({progress} %)',
         clearing_existing_data: 'Vorhandene Daten werden gelöscht …',
         timeline_generation: 'Zeitleiste wird erstellt …',
-        coverage_recalculation: 'Abdeckung wird neu berechnet …',
         completed: 'Import abgeschlossen',
         failed: 'Import fehlgeschlagen'
     }

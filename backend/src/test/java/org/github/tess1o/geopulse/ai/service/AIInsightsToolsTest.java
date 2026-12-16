@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.ai.service;
 
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
 import org.github.tess1o.geopulse.coverage.CoverageDefaults;
+import org.github.tess1o.geopulse.coverage.service.CoverageRebuildingException;
 import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.github.tess1o.geopulse.digest.model.TimeDigest;
 import org.github.tess1o.geopulse.digest.service.DigestService;
@@ -110,5 +111,17 @@ class AIInsightsToolsTest {
         tools.getCoverageSummary(null);
 
         verify(coverageService).getCoverageSummary(USER_ID, CoverageDefaults.DEFAULT_GRID_METERS);
+    }
+
+    @Test
+    void getCoverageSummary_whileRebuilding_tellsTheAssistantToWait() {
+        user.setCoverageEnabled(true);
+        when(coverageService.isGridSupported(CoverageDefaults.DEFAULT_GRID_METERS)).thenReturn(true);
+        when(coverageService.getCoverageSummary(USER_ID, CoverageDefaults.DEFAULT_GRID_METERS))
+                .thenThrow(new CoverageRebuildingException(USER_ID));
+
+        AIToolException error = assertThrows(AIToolException.class, () -> tools.getCoverageSummary(null));
+
+        assertEquals("COVERAGE_REBUILDING", error.getCode());
     }
 }

@@ -5,7 +5,6 @@ import java.util.List;
 
 public record GpsPointUpdateResult(
         List<GpsPointDTO> points,
-        Instant earliestAffectedTimestamp,
-        boolean coordinatesChanged
+        Instant earliestAffectedTimestamp
 ) {
 }

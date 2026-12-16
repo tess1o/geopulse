@@ -9,7 +9,6 @@ export default {
         importing: 'Імпортування даних... ({progress}%)',
         clearing_existing_data: 'Очищення наявних даних...',
         timeline_generation: 'Генерація хронології...',
-        coverage_recalculation: 'Перерахунок покриття...',
         completed: 'Імпорт завершено',
         failed: 'Помилка імпорту'
     }

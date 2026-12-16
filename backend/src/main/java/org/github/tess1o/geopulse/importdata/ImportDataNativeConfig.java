@@ -10,6 +10,7 @@ import org.github.tess1o.geopulse.importdata.model.*;
         ImportJobResponse.class,
         ImportJobsResponse.class,
         ImportPhase.class,
+        ImportCoverageUpdate.class,
         ImportOptions.class,
         DebugImportRequest.class,
         DebugImportJobResponse.class,

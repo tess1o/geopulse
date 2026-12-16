@@ -31,6 +31,7 @@ public class UserDeletionSteps {
     private static final List<String> FINAL_ROWS = List.of(
             "DELETE FROM geofence_rule_state WHERE subject_user_id = :userId",
             "DELETE FROM favorite_locations WHERE user_id = :userId",
+            "DELETE FROM coverage_dirty_months WHERE user_id = :userId",
             "DELETE FROM coverage_state WHERE user_id = :userId",
             "DELETE FROM user_api_tokens WHERE user_id = :userId",
             "DELETE FROM gps_source_config WHERE user_id = :userId",
@@ -127,8 +128,8 @@ public class UserDeletionSteps {
     }
 
     /**
-     * Takes the user away from timeline processing. A timeline job holds the user's row while it runs; rather than
-     * wait for it here, the deletion is tried again shortly.
+     * Takes the user away from timeline and coverage processing. A timeline job holds the user's row while it runs;
+     * rather than wait for it here, the deletion is tried again shortly.
      */
     private void prepare(UserDeletionEntity deletion) {
         UUID userId = deletion.getUserId();
@@ -149,7 +150,13 @@ public class UserDeletionSteps {
             return;
         }
         entityManager.createNativeQuery(
-                        "UPDATE users SET is_active = false, timeline_status = 'DELETING' WHERE id = ?1")
+                        "UPDATE users SET is_active = false, timeline_status = 'DELETING', coverage_enabled = false "
+                                + "WHERE id = ?1")
+                .setParameter(1, userId)
+                .executeUpdate();
+        // A coverage run in progress fails its next fenced write and stops; deleting the GPS points marks no months.
+        entityManager.createNativeQuery(
+                        "UPDATE coverage_state SET tracking = false, processing_token = NULL WHERE user_id = ?1")
                 .setParameter(1, userId)
                 .executeUpdate();
         deletion.setStatus(UserDeletionStatus.RUNNING);

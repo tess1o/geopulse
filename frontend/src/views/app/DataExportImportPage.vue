@@ -441,6 +441,23 @@ watch(() => route.query.tab, (tab) => {
   color: var(--p-primary-500);
 }
 
+:deep(.coverage-update-note) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--gp-surface-muted);
+  border-radius: var(--gp-radius-medium);
+  color: var(--gp-text-secondary);
+  font-size: 0.9rem;
+}
+
+:deep(.coverage-update-note i),
+:deep(.coverage-update-link) {
+  color: var(--p-primary-500);
+}
+
 :deep(.job-error-box) {
   padding: 1rem;
   border: 1px solid var(--p-red-300);

@@ -47,11 +47,11 @@ public class ImportJob {
     // but data import is done. This prevents re-processing the same job.
     private boolean dataProcessingCompleted = false;
 
-    // True when import actually inserted GPS data and coverage rebuild should be considered.
-    private boolean gpsDataImported = false;
+    // True when the import inserted or deleted GPS points, so coverage must be brought up to date.
+    private boolean gpsDataChanged = false;
 
-    // Tracks that a coverage rebuild has been triggered for this import.
-    private boolean coverageRecalculationStarted = false;
+    // Whether coverage is updating in the background after this import; null when it imported no GPS data.
+    private ImportCoverageUpdate coverageUpdate;
 
     // True when clear mode replaced the user's favorites, so the timeline must be regenerated in full.
     private boolean favoritesReplaced = false;

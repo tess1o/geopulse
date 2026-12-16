@@ -148,6 +148,14 @@
             </div>
           </div>
 
+          <div v-if="coverageUpdateMessage" class="coverage-update-note">
+            <i class="pi pi-map" aria-hidden="true"></i>
+            <span>{{ coverageUpdateMessage }}</span>
+            <router-link to="/app/coverage" class="coverage-update-link">
+              {{ t('data.importTab.openCoverage') }}
+            </router-link>
+          </div>
+
           <div v-if="currentImportJob.status === 'failed'" class="job-error-box">
             <div class="job-error-header">
               <i class="pi pi-times-circle"></i>
@@ -918,20 +926,23 @@ const openTimelineJobDetails = (timelineJobId) => {
 // Extract timeline job ID as computed to avoid watch triggering on every poll update
 const currentTimelineJobId = computed(() => currentImportJob.value?.timelineJobId)
 const currentImportStatus = computed(() => currentImportJob.value?.status)
-const isCoverageRecalculationPhase = computed(() =>
-  currentImportJob.value?.phase === 'coverage_recalculation'
-)
 const showTimelineSubProgress = computed(() =>
-  Boolean(timelineJobProgress.value && timelineJobProgress.value.status !== 'COMPLETED' && !isCoverageRecalculationPhase.value)
+  Boolean(timelineJobProgress.value && timelineJobProgress.value.status !== 'COMPLETED')
 )
-const isTimelineCompleteForImport = computed(() =>
-  isCoverageRecalculationPhase.value || timelineJobProgress.value?.status === 'COMPLETED'
-)
-const timelineDisplayStep = computed(() => {
-  if (isCoverageRecalculationPhase.value) {
-    return t('data.importTab.timelineGenerationCompleted')
+const isTimelineCompleteForImport = computed(() => timelineJobProgress.value?.status === 'COMPLETED')
+const timelineDisplayStep = computed(() => formatMessageDescriptor(timelineJobProgress.value?.currentStep) || '')
+// Coverage is updated in the background after an import changed GPS points, also when a later step failed; the
+// import does not wait for it.
+const coverageUpdateMessage = computed(() => {
+  const status = currentImportJob.value?.status
+  const update = status === 'completed' || status === 'failed' ? currentImportJob.value?.coverageUpdate : null
+  if (update === 'updating') {
+    return status === 'failed'
+      ? t('data.importTab.coverageUpdatingAfterFailure')
+      : t('data.importTab.coverageUpdating')
   }
-  return formatMessageDescriptor(timelineJobProgress.value?.currentStep) || ''
+  if (update === 'off') return t('data.importTab.coverageOff')
+  return ''
 })
 
 // Watch for timeline job ID changes to start/stop polling

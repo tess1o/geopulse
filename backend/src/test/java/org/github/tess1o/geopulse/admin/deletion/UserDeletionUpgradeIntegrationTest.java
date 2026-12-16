@@ -110,6 +110,51 @@ class UserDeletionUpgradeIntegrationTest {
         assertThat(patched().migrate().migrationsExecuted).isZero();
     }
 
+    @Test
+    void coverageTilesReplaceTheCellsAndEnabledUsersAreRebuilt() throws Exception {
+        released("36.100.0").migrate();
+        seedCoverage(false);
+        UUID disabled = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        try (var connection = connect(); var sql = connection.createStatement()) {
+            sql.execute("UPDATE users SET coverage_enabled = true WHERE id = '" + USER + "'");
+            sql.execute("UPDATE coverage_state SET last_processed = now(), processing = true, "
+                    + "processing_started_at = now() WHERE user_id = '" + USER + "'");
+            sql.execute("INSERT INTO users (id, email, emailverified, password_hash, role, is_active) VALUES ('"
+                    + disabled + "', 'coverage-off@example.test', true, 'hash', 'USER', true)");
+            sql.execute("INSERT INTO coverage_state (user_id, last_processed_point_id) VALUES ('" + disabled + "', 7)");
+            sql.execute("INSERT INTO user_deletions (user_id, user_email, status, phase) VALUES ('" + disabled
+                    + "', 'coverage-off@example.test', 'RUNNING', 'COVERAGE_CELLS')");
+        }
+
+        latest().migrate();
+
+        try (var connection = connect(); var sql = connection.createStatement()) {
+            try (var rows = sql.executeQuery("SELECT to_regclass('coverage_cells') IS NULL")) {
+                rows.next();
+                assertThat(rows.getBoolean(1)).as("the per-cell table is dropped").isTrue();
+            }
+            try (var rows = sql.executeQuery("""
+                    SELECT user_id, last_processed IS NULL AND last_processed_point_id IS NULL, processing,
+                           full_build_requested, tracking
+                    FROM coverage_state ORDER BY user_id
+                    """)) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getObject(1, UUID.class)).isEqualTo(USER);
+                assertThat(rows.getBoolean(2)).as("cursor reset").isTrue();
+                assertThat(rows.getBoolean(3)).as("processing cleared").isFalse();
+                assertThat(rows.getBoolean(4)).as("enabled users are rebuilt").isTrue();
+                assertThat(rows.getBoolean(5)).isFalse();
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getObject(1, UUID.class)).isEqualTo(disabled);
+                assertThat(rows.getBoolean(4)).as("disabled users are built when they turn coverage on").isFalse();
+            }
+            try (var rows = sql.executeQuery("SELECT phase FROM user_deletions")) {
+                rows.next();
+                assertThat(rows.getString(1)).isEqualTo("COVERAGE_TILE_MONTHS");
+            }
+        }
+    }
+
     private void seedCoverage(boolean includeOrphan) throws Exception {
         try (var connection = connect(); var sql = connection.createStatement()) {
             sql.execute("INSERT INTO users (id, email, emailverified, password_hash, role, is_active) VALUES ('"
@@ -147,7 +192,13 @@ class UserDeletionUpgradeIntegrationTest {
                 .locations("filesystem:" + releasedMigrations).outOfOrder(true).target(target).load();
     }
 
+    /** The 2.5.1 release that shipped the cleanup; later migrations replace the tables it checks. */
     private Flyway patched() {
+        return Flyway.configure().dataSource(url, username, password)
+                .locations("classpath:db/migration").outOfOrder(true).target("36.100.0").load();
+    }
+
+    private Flyway latest() {
         return Flyway.configure().dataSource(url, username, password)
                 .locations("classpath:db/migration").outOfOrder(true).load();
     }

@@ -15,6 +15,10 @@ import org.github.tess1o.geopulse.auth.session.model.IssuedApiSession;
 import org.github.tess1o.geopulse.auth.session.model.SessionAuthMethod;
 import org.github.tess1o.geopulse.auth.session.model.SessionContext;
 import org.github.tess1o.geopulse.auth.session.service.UserSessionService;
+import org.github.tess1o.geopulse.coverage.CoverageTestSupport;
+import org.github.tess1o.geopulse.coverage.repository.CoverageRepository;
+import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
+import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.gps.model.GpsPointEntity;
 import org.github.tess1o.geopulse.importdata.model.ImportOptions;
@@ -96,6 +100,55 @@ class UserDeletionIntegrationTest {
     @Inject
     UserTransaction userTransaction;
 
+    @Inject
+    CoverageTestSupport coverage;
+
+    @Inject
+    CoverageRepository coverageRepository;
+
+    @Inject
+    CoverageService coverageService;
+
+    @Test
+    void deletingAUserWhileTheirCoverageIsBeingBuiltRollsTheRunBackAndRemovesEverything() throws Exception {
+        TestActor requester = admin("coverage-deletion-requester");
+        TestActor user = testUserFactory.createUser("coverage-deleted");
+        coverage.addWalks(user.userId());
+        coverageService.setUserCoverageEnabled(user.userId(), true);
+        worker.drain();
+        ExecutorService runs = Executors.newSingleThreadExecutor();
+        CoverageProcessingService processing = new CoverageProcessingService(coverageRepository, coverageService, runs);
+
+        try (CoverageTestSupport.Pause pause = coverage.pauseInserts("coverage_tile_months", user.userId(),
+                "NEW.month = DATE '2026-01-01'")) {
+            assertThat(processing.startProcessingAsync(user.userId())).isTrue();
+            pause.awaitReached();
+
+            deletionService.requestDeletion(user.userId(), requester.userId());
+            worker.step();
+            assertThat(string("SELECT (processing_token IS NULL)::text FROM coverage_state WHERE user_id = ?",
+                    user.userId())).as("the run is fenced off").isEqualTo("true");
+
+            pause.release();
+            runs.shutdown();
+            assertThat(runs.awaitTermination(1, TimeUnit.MINUTES)).as("the run ended").isTrue();
+        }
+        assertThat(count("SELECT count(*) FROM coverage_tile_months WHERE user_id = ?", user.userId()))
+                .as("the month the run was saving is rolled back").isZero();
+        assertThat(count("SELECT count(*) FROM coverage_dirty_months WHERE user_id = ?", user.userId()))
+                .as("the planned months stay marked until the deletion removes them").isEqualTo(3);
+
+        worker.drain();
+
+        assertThat(deletionService.find(user.userId()).orElseThrow().getStatus())
+                .isEqualTo(UserDeletionStatus.COMPLETED);
+        for (String table : List.of("coverage_tile_months", "coverage_tiles", "coverage_dirty_months",
+                "coverage_state", "gps_points", "users")) {
+            assertThat(count("SELECT count(*) FROM " + table + " WHERE " + (table.equals("users") ? "id" : "user_id")
+                    + " = ?", user.userId())).as(table).isZero();
+        }
+    }
+
     @Test
     void deletesEveryUserScopedRowInBatchesAndKeepsTheAuditTrail() throws Exception {
         TestActor requester = admin("deletion-requester");
@@ -125,6 +178,11 @@ class UserDeletionIntegrationTest {
         worker.step();
         assertThat(string("SELECT timeline_status FROM users WHERE id = ?", user.userId())).isEqualTo("DELETING");
         assertThat(string("SELECT is_active::text FROM users WHERE id = ?", user.userId())).isEqualTo("false");
+        assertThat(string("SELECT coverage_enabled::text FROM users WHERE id = ?", user.userId())).isEqualTo("false");
+        assertThat(string("SELECT tracking::text || ' ' || (processing_token IS NULL)::text FROM coverage_state "
+                + "WHERE user_id = ?", user.userId()))
+                .as("a running coverage run is fenced off and deleting points marks no months")
+                .isEqualTo("false true");
 
         worker.drain();
 
@@ -134,7 +192,8 @@ class UserDeletionIntegrationTest {
         assertThat(count("SELECT count(*) FROM users WHERE id = ?", user.userId())).isZero();
         for (String table : List.of("gps_points", "timeline_stays", "timeline_trips", "timeline_data_gaps",
                 "timeline_trip_path_matches", "timeline_notes", "timeline_labels", "trips", "weather_samples",
-                "weather_sample_targets", "coverage_cells", "coverage_state", "reverse_geocoding_location",
+                "weather_sample_targets", "coverage_tile_months", "coverage_tiles", "coverage_dirty_months",
+                "coverage_state", "reverse_geocoding_location",
                 "favorite_locations", "user_badges")) {
             assertThat(count("SELECT count(*) FROM " + table + " WHERE user_id = ?", user.userId()))
                     .as(table).isZero();
@@ -483,10 +542,14 @@ class UserDeletionIntegrationTest {
                                                         longitude_bucket, target_at, source)
                     VALUES (?, 'test', 50.4, 30.5, 50.4, 30.5, now() - (? * interval '1 hour'), 'test')
                     """, userId, i);
-            execute("INSERT INTO coverage_cells (user_id, grid_m, cell_x, cell_y, first_seen, last_seen) "
-                    + "VALUES (?, 100, ?, 1, now(), now())", userId, i);
+            execute("INSERT INTO coverage_tile_months (user_id, month, grid_m, tile_x, tile_y, cell_idx, cell_count) "
+                    + "VALUES (?, '2026-01-01', 20, ?, 1, '{1}', '{1}')", userId, i);
+            execute("INSERT INTO coverage_tiles (user_id, grid_m, tile_x, tile_y, cell_idx, cell_count) "
+                    + "VALUES (?, 20, ?, 1, '{1}', '{1}')", userId, i);
         }
-        execute("INSERT INTO coverage_state (user_id) VALUES (?)", userId);
+        execute("INSERT INTO coverage_state (user_id, tracking, last_processed, last_processed_point_id) "
+                + "VALUES (?, true, now(), 9223372036854775807)", userId);
+        execute("INSERT INTO coverage_dirty_months (user_id, month, version) VALUES (?, '2026-01-01', 1)", userId);
 
         UUID tokenId = UUID.randomUUID();
         execute("""

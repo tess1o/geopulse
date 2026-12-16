@@ -28,8 +28,8 @@
                 inputId="coverage-toggle"
                 v-model="userCoverageEnabled"
                 :disabled="!canToggleCoverage"
-                v-tooltip.bottom="demoReadOnly ? t('analytics.coverageExplorer.toggleTooltipDemoDisabled') : t('analytics.coverageExplorer.toggleTooltip')"
-                @change="handleCoverageToggle"
+                v-tooltip.bottom="coverageToggleTooltip"
+                @change="onCoverageSwitchChange"
                 :aria-label="t('analytics.coverageExplorer.toggleAriaLabel')"
               />
               <span class="toggle-text">{{ coverageToggleLabel }}</span>
@@ -65,6 +65,28 @@
         {{ coverageActionError }}
       </Message>
 
+      <Message v-if="showFailure || showPaused" :severity="showFailure ? 'error' : 'info'" :closable="false"
+               class="coverage-resume-message">
+        <div class="coverage-resume">
+          <div>
+            <strong>{{ showFailure ? failureTitle : pausedTitle }}</strong>
+            <p>{{ showFailure ? failureHint : t('analytics.coverageExplorer.pausedHint') }}</p>
+          </div>
+          <Button
+            :label="showFailure ? t('analytics.coverageExplorer.retryNow') : t('analytics.coverageExplorer.continueNow')"
+            icon="pi pi-refresh"
+            size="small"
+            :severity="showFailure ? 'danger' : 'secondary'"
+            outlined
+            class="coverage-resume-button"
+            :disabled="!canResumeCoverage"
+            :loading="settingsUpdating && !statusLoading"
+            v-tooltip.bottom="demoReadOnly ? t('analytics.coverageExplorer.toggleTooltipDemoDisabled') : ''"
+            @click="resumeCoverage"
+          />
+        </div>
+      </Message>
+
       <div class="coverage-page">
         <div class="coverage-map-card">
         <div class="map-header">
@@ -72,8 +94,12 @@
           <div class="map-meta">
             <span v-if="statusLoading">{{ t('analytics.coverageExplorer.checkingStatus') }}</span>
             <span v-else-if="statusErrorMessage">{{ statusErrorMessage }}</span>
+            <span v-else-if="statusStale">{{ t('analytics.coverageExplorer.statusStale') }}</span>
+            <span v-else-if="stopping">{{ t('analytics.coverageExplorer.stopping') }}</span>
             <span v-else-if="!userEnabled">{{ t('analytics.coverageExplorer.coverageNotEnabled') }}</span>
-            <span v-else-if="processing">{{ t('analytics.coverageExplorer.calculating') }}</span>
+            <span v-else-if="processing">{{ processingMetaText }}</span>
+            <span v-else-if="showFailure">{{ t('analytics.coverageExplorer.failedMeta') }}</span>
+            <span v-else-if="pausedMetaText">{{ pausedMetaText }}</span>
             <span v-else-if="cellsErrorMessage">{{ cellsErrorMessage }}</span>
             <span v-else-if="showCoverageUpdatingMeta">{{ t('analytics.coverageExplorer.updatingMeta') }}</span>
             <span v-else-if="showNoCoverageDataYet">{{ t('analytics.coverageExplorer.noCoverageDataYet') }}</span>
@@ -111,12 +137,41 @@
             </div>
           </div>
 
+          <div v-else-if="!statusReady && statusError" class="map-overlay map-empty coverage-status-error">
+            <div class="map-overlay-content">
+              <i class="pi pi-exclamation-triangle empty-icon"></i>
+              <div>
+                <strong>{{ t('analytics.coverageExplorer.statusLoadFailed') }}</strong>
+                <p>{{ t('analytics.coverageExplorer.statusLoadFailedHint') }}</p>
+              </div>
+              <Button
+                :label="t('analytics.coverageExplorer.retryNow')"
+                icon="pi pi-refresh"
+                class="coverage-status-retry"
+                @click="loadStatus()"
+              />
+            </div>
+          </div>
+
+          <div v-else-if="stopping" class="map-overlay coverage-stopping">
+            <div class="map-overlay-content">
+              <ProgressSpinner style="width: 40px; height: 40px" strokeWidth="4"/>
+              <div>
+                <strong>{{ t('analytics.coverageExplorer.stoppingCoverage') }}</strong>
+                <p>{{ t('analytics.coverageExplorer.stoppingCoverageHint') }}</p>
+              </div>
+            </div>
+          </div>
+
           <div v-else-if="!userEnabled" class="map-overlay map-empty">
             <div class="map-overlay-content">
               <i class="pi pi-power-off empty-icon"></i>
               <div>
                 <strong>{{ t('analytics.coverageExplorer.coverageIsOff') }}</strong>
-                <p>{{ t('analytics.coverageExplorer.enableCoverageHint') }}</p>
+                <p>{{ coverageOffHint }}</p>
+                <p v-if="!hasCoverageHistory && !coverageProgress" class="coverage-cost-hint">
+                  {{ t('analytics.coverageExplorer.enableCoverageCostHint') }}
+                </p>
               </div>
               <Button
                 :label="t('analytics.coverageExplorer.enableCoverage')"
@@ -129,10 +184,29 @@
             </div>
           </div>
 
-          <div v-else-if="processing" class="map-overlay">
+          <div v-else-if="processing" class="map-overlay coverage-calculating">
             <div class="map-overlay-content">
               <ProgressSpinner style="width: 40px; height: 40px" strokeWidth="4"/>
-              <span>{{ t('analytics.coverageExplorer.calculatingCoverage') }}</span>
+              <div>
+                <strong>{{ calculatingTitle }}</strong>
+                <p v-if="calculatingPhaseHint">{{ calculatingPhaseHint }}</p>
+              </div>
+              <span v-if="monthsRemainingText" class="coverage-progress-counts">{{ monthsRemainingText }}</span>
+              <span v-if="runningForText" class="coverage-progress-detail">
+                {{ t(waiting ? 'analytics.coverageExplorer.waitingFor' : 'analytics.coverageExplorer.runningFor',
+                     { duration: runningForText }) }}
+              </span>
+              <p v-if="!waiting">{{ rebuilding ? t('analytics.coverageExplorer.rebuildingHint') : t('analytics.coverageExplorer.calculatingCoverageHint') }}</p>
+              <Button
+                :label="t('analytics.coverageExplorer.stopCalculation')"
+                icon="pi pi-stop-circle"
+                severity="secondary"
+                outlined
+                class="coverage-stop-button"
+                :disabled="!canToggleCoverage"
+                v-tooltip.bottom="demoReadOnly ? t('analytics.coverageExplorer.toggleTooltipDemoDisabled') : t('analytics.coverageExplorer.stopCalculationTooltip')"
+                @click="confirmStopCalculation"
+              />
             </div>
           </div>
 
@@ -192,6 +266,7 @@ import {useLocationStore} from '@/stores/location'
 import {showDemoModeToast} from '@/utils/demoMode'
 import {formatApiErrorDetail} from '@/utils/apiErrorDetail'
 import {isVectorMapInstance} from '@/maps/contracts/mapContracts'
+import {intlLocale} from '@/locales'
 
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
@@ -229,6 +304,7 @@ const {
   status,
   statusLoading,
   statusError,
+  statusStale,
   settingsUpdating
 } = storeToRefs(coverageStore)
 const coverageCells = computed(() => storeCells.value || [])
@@ -236,6 +312,101 @@ const coverageLoading = computed(() => loadingCells.value)
 const coverageStatus = computed(() => status.value)
 const userEnabled = computed(() => coverageStatus.value?.userEnabled ?? false)
 const processing = computed(() => coverageStatus.value?.processing ?? false)
+// Coverage was turned off while calculating; the run stops once the month or batch in progress is saved.
+const stopping = computed(() => !userEnabled.value && processing.value)
+// The lifetime map is being rebuilt as a whole; the previous map stays and the area total is unavailable.
+const rebuilding = computed(() => coverageStatus.value?.rebuilding ?? false)
+// What is left to do, kept while processing is stopped so the next run continues from the same months.
+const coverageProgress = computed(() => coverageStatus.value?.progress ?? null)
+const monthsRemaining = computed(() => coverageProgress.value?.monthsRemaining ?? 0)
+const monthsRemainingText = computed(() => monthsRemaining.value > 0
+  ? t('analytics.coverageExplorer.monthsRemaining', {count: monthsRemaining.value.toLocaleString(intlLocale())},
+    monthsRemaining.value)
+  : '')
+// Months are UTC calendar months, sent as their first day.
+const formatMonth = (month) => month
+  ? new Intl.DateTimeFormat(intlLocale(), {month: 'long', year: 'numeric', timeZone: 'UTC'})
+    .format(new Date(`${month}T00:00:00Z`))
+  : ''
+const progressMonthText = computed(() => formatMonth(coverageProgress.value?.month))
+// The run holds the flag but waits until runs for other accounts free a slot.
+const waiting = computed(() => processing.value && coverageProgress.value?.phase === 'WAITING')
+const phaseLabel = computed(() => {
+  const phase = coverageProgress.value?.phase
+  if (phase === 'WAITING') return t('analytics.coverageExplorer.waitingToStart')
+  if (phase === 'PLANNING') return t('analytics.coverageExplorer.planningCoverage')
+  if (phase === 'REBUILDING') {
+    return progressMonthText.value
+      ? t('analytics.coverageExplorer.buildingMonth', {month: progressMonthText.value})
+      : t('analytics.coverageExplorer.buildingMonths')
+  }
+  if (phase === 'UPDATING_MAP') return t('analytics.coverageExplorer.updatingMap')
+  if (phase === 'APPENDING') return t('analytics.coverageExplorer.addingPoints')
+  return t('analytics.coverageExplorer.calculatingCoverage')
+})
+const processingMetaText = computed(() =>
+  [phaseLabel.value, monthsRemainingText.value].filter(Boolean).join(' · ')
+)
+// The last run ended with an error. What it saved is kept and what is left stays to do; the scheduler tries again
+// later, or the user does now.
+const lastFailure = computed(() => coverageStatus.value?.lastFailure ?? null)
+const showFailure = computed(() => userEnabled.value && !processing.value && lastFailure.value !== null)
+const failureTitle = computed(() => {
+  const failure = lastFailure.value
+  if (failure?.phase === 'REBUILDING' && failure.month) {
+    return t('analytics.coverageExplorer.failedBuildingMonth', {month: formatMonth(failure.month)})
+  }
+  if (failure?.phase === 'APPENDING') return t('analytics.coverageExplorer.failedAddingPoints')
+  if (failure?.phase === 'UPDATING_MAP') return t('analytics.coverageExplorer.failedUpdatingMap')
+  return t('analytics.coverageExplorer.failedGeneric')
+})
+const failureHint = computed(() => {
+  const failedAt = lastFailure.value?.failedAt
+  const time = failedAt
+    ? new Intl.DateTimeFormat(intlLocale(), {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(failedAt))
+    : ''
+  const left = monthsRemaining.value > 0
+    ? t('analytics.coverageExplorer.failedMonthsLeft', {count: monthsRemaining.value.toLocaleString(intlLocale())},
+      monthsRemaining.value)
+    : ''
+  return [t('analytics.coverageExplorer.failedHint', {time}), left].filter(Boolean).join(' ')
+})
+// Work left while nothing runs, e.g. after a restart; the scheduler continues it.
+const showPaused = computed(() =>
+  userEnabled.value && !processing.value && coverageProgress.value !== null && !showFailure.value
+)
+const pausedTitle = computed(() => monthsRemaining.value > 0
+  ? t('analytics.coverageExplorer.pausedMonths', {count: monthsRemaining.value.toLocaleString(intlLocale())},
+    monthsRemaining.value)
+  : t('analytics.coverageExplorer.pausedPending'))
+const pausedMetaText = computed(() => showPaused.value ? pausedTitle.value : '')
+// Recomputed on every status poll, which replaces the status object.
+const runningForText = computed(() => {
+  const startedAt = coverageStatus.value?.processingStartedAt
+  if (!startedAt) return ''
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 60000))
+  const hours = Math.floor(minutes / 60)
+  return hours > 0
+    ? t('analytics.coverageExplorer.durationHoursMinutes', {hours, minutes: minutes % 60})
+    : t('analytics.coverageExplorer.durationMinutes', {minutes})
+})
+const calculatingTitle = computed(() => phaseLabel.value)
+const calculatingPhaseHint = computed(() => {
+  const phase = coverageProgress.value?.phase
+  if (phase === 'WAITING') return t('analytics.coverageExplorer.waitingToStartHint')
+  if (phase === 'PLANNING') return t('analytics.coverageExplorer.planningCoverageHint')
+  if (phase === 'UPDATING_MAP') return t('analytics.coverageExplorer.updatingMapHint')
+  return ''
+})
+const coverageOffHint = computed(() => {
+  if (monthsRemaining.value > 0) {
+    return t('analytics.coverageExplorer.stoppedMonthsHint',
+      {count: monthsRemaining.value.toLocaleString(intlLocale())}, monthsRemaining.value)
+  }
+  return hasCoverageHistory.value
+    ? t('analytics.coverageExplorer.enableCoverageResumeHint')
+    : t('analytics.coverageExplorer.enableCoverageHint')
+})
 const hasCoverageHistory = computed(() => coverageStatus.value?.hasCells ?? false)
 const statusReady = computed(() => status.value !== null)
 const coverageAllowed = computed(() => userEnabled.value)
@@ -254,10 +425,22 @@ const coverageToggleLabel = computed(() => {
   if (statusLoading.value) return t('analytics.coverageExplorer.toggleLoading')
   if (settingsUpdating.value) return t('analytics.coverageExplorer.toggleUpdating')
   if (demoReadOnly.value) return userEnabled.value ? t('analytics.coverageExplorer.toggleEnabledReadOnly') : t('analytics.coverageExplorer.toggleDisabledReadOnly')
+  if (stopping.value) return t('analytics.coverageExplorer.stopping')
+  if (processing.value) return t('analytics.coverageExplorer.toggleCalculating')
   return userEnabled.value ? t('analytics.coverageExplorer.toggleEnabled') : t('analytics.coverageExplorer.toggleDisabled')
 })
+const coverageToggleTooltip = computed(() => {
+  if (demoReadOnly.value) return t('analytics.coverageExplorer.toggleTooltipDemoDisabled')
+  if (stopping.value) return t('analytics.coverageExplorer.toggleTooltipStopping')
+  if (processing.value) return t('analytics.coverageExplorer.stopCalculationTooltip')
+  return t('analytics.coverageExplorer.toggleTooltip')
+})
 const canToggleCoverage = computed(() =>
-  statusReady.value && !settingsUpdating.value && !processing.value && !demoReadOnly.value
+  statusReady.value && !settingsUpdating.value && !stopping.value && !demoReadOnly.value
+)
+// Turning coverage on again starts a run for whatever is left.
+const canResumeCoverage = computed(() =>
+  statusReady.value && userEnabled.value && !processing.value && !settingsUpdating.value && !demoReadOnly.value
 )
 const canRecalculateCoverage = computed(() =>
   statusReady.value
@@ -324,6 +507,7 @@ const formatNumber = (value, digits = 1) => {
 
 const formattedArea = computed(() => {
   if (!coverageAllowed.value) return t('analytics.coverageExplorer.areaUnavailable')
+  if (rebuilding.value) return t('analytics.coverageExplorer.areaRebuilding')
   if (!summary.value) return t('analytics.coverageExplorer.areaZero')
   return t('analytics.coverageExplorer.areaValue', { value: formatNumber(summary.value.areaSquareKm) })
 })
@@ -408,17 +592,27 @@ let statusPollTimer = null
 
 const loadStatus = async (options = {}) => {
   const data = await coverageStore.fetchCoverageStatus(options)
-  if (data?.userEnabled) {
+  // Without a status, keep asking, so a backend that was briefly unreachable does not leave the page unusable.
+  if (!data || data.userEnabled || data.processing) {
     startStatusPolling()
   }
   return data
+}
+
+// Fast while a run is in progress, so its progress moves; sooner than idle while work is left, so a run that starts
+// after a pause, a retry or a restart shows up; slow otherwise, to notice new GPS points.
+const statusPollInterval = () => {
+  if (processing.value) return 5000
+  if (!statusReady.value) return 10000
+  if (coverageProgress.value) return 15000
+  return 60000
 }
 
 const startStatusPolling = () => {
   stopStatusPolling()
   statusPollTimer = setInterval(async () => {
     await coverageStore.fetchCoverageStatus({silent: true})
-  }, processing.value ? 5000 : 60000)
+  }, statusPollInterval())
 }
 
 const stopStatusPolling = () => {
@@ -448,7 +642,11 @@ const handleCoverageToggle = async () => {
     }
 
     if (!desired) {
-      stopStatusPolling()
+      if (updated.processing) {
+        startStatusPolling()
+      } else {
+        stopStatusPolling()
+      }
       coverageStore.cancelCoverageCellsRequests()
       coverageStore.clearCells()
       coverageStore.invalidateSummary(summaryGrid)
@@ -478,6 +676,69 @@ const handleCoverageToggle = async () => {
     })
     console.error('Failed to update coverage settings:', error)
   }
+}
+
+const resumeCoverage = async () => {
+  if (demoReadOnly.value) {
+    showDemoCoverageReadOnlyToast()
+    return
+  }
+  if (!canResumeCoverage.value) return
+  userCoverageEnabled.value = true
+  await handleCoverageToggle()
+}
+
+const onCoverageSwitchChange = () => {
+  if (!userCoverageEnabled.value && processing.value && !demoReadOnly.value) {
+    // The switch moves only once the user confirms stopping the calculation.
+    userCoverageEnabled.value = true
+    confirmStopCalculation()
+    return
+  }
+  handleCoverageToggle()
+}
+
+const showCoverageStoppedToast = () => {
+  toast.add({
+    severity: 'info',
+    summary: t('analytics.coverageExplorer.stoppedSummary'),
+    detail: t('analytics.coverageExplorer.stoppedDetail'),
+    life: 8000
+  })
+}
+
+const stopCalculation = async () => {
+  if (!canToggleCoverage.value || !userEnabled.value) return
+  userCoverageEnabled.value = false
+  await handleCoverageToggle()
+  if (!userEnabled.value && !processing.value) {
+    showCoverageStoppedToast()
+  }
+}
+
+const confirmStopCalculation = () => {
+  if (demoReadOnly.value) {
+    showDemoCoverageReadOnlyToast()
+    return
+  }
+
+  if (!canToggleCoverage.value) return
+
+  confirm.require({
+    message: t('analytics.coverageExplorer.stopConfirmMessage'),
+    header: t('analytics.coverageExplorer.stopConfirmHeader'),
+    icon: 'pi pi-exclamation-triangle',
+    rejectProps: {
+      label: t('analytics.coverageExplorer.stopConfirmReject'),
+      severity: 'secondary',
+      outlined: true
+    },
+    acceptProps: {
+      label: t('analytics.coverageExplorer.stopConfirmAccept'),
+      severity: 'danger'
+    },
+    accept: stopCalculation
+  })
 }
 
 const enableCoverageFromOverlay = async () => {
@@ -551,7 +812,8 @@ const confirmCoverageRecalculation = () => {
 }
 
 const loadSummary = async () => {
-  if (!coverageAllowed.value) {
+  // The summary is unavailable while the lifetime map is rebuilt; the area shows that instead.
+  if (!coverageAllowed.value || rebuilding.value) {
     summary.value = null
     summaryLoading.value = false
     return
@@ -594,17 +856,32 @@ watch(status, (value) => {
   userCoverageEnabled.value = value.userEnabled
 })
 
-watch(() => status.value?.lastProcessed, (value, previous) => {
-  if (previous === undefined || value === previous || !coverageAllowed.value) return
+const refreshCoverage = () => {
+  if (!coverageAllowed.value) return
   coverageStore.invalidateSummary(summaryGrid)
   loadSummary()
   lastRequestKey = ''
   scheduleFetch()
+}
+
+// The revision changes whenever the map or the area total does; a rebuild of past months may not move the cursor.
+watch(() => status.value?.revision, (value, previous) => {
+  if (previous === undefined || value === previous) return
+  refreshCoverage()
+})
+
+// Fetches are suppressed while processing, and the area while rebuilding; catch up when either ends.
+watch(() => [processing.value, rebuilding.value], ([isProcessing, isRebuilding], [wasProcessing, wasRebuilding]) => {
+  if ((wasProcessing && !isProcessing) || (wasRebuilding && !isRebuilding)) {
+    refreshCoverage()
+  }
 })
 
 watch(coverageAllowed, (allowed) => {
   if (!allowed) {
-    stopStatusPolling()
+    if (!processing.value) {
+      stopStatusPolling()
+    }
     coverageStore.cancelCoverageCellsRequests()
     coverageStore.clearCells()
     coverageStore.invalidateSummary(summaryGrid)
@@ -619,9 +896,17 @@ watch(coverageAllowed, (allowed) => {
   scheduleFetch()
 })
 
-watch(processing, () => {
-  if (coverageAllowed.value) {
+watch([processing, () => coverageProgress.value !== null, statusReady], () => {
+  if (coverageAllowed.value || processing.value) {
     startStatusPolling()
+  } else {
+    stopStatusPolling()
+  }
+})
+
+watch(stopping, (isStopping, wasStopping) => {
+  if (wasStopping && !isStopping && !userEnabled.value) {
+    showCoverageStoppedToast()
   }
 })
 
@@ -710,8 +995,25 @@ onBeforeUnmount(() => {
 }
 
 .demo-read-only-message,
-.coverage-action-error {
+.coverage-action-error,
+.coverage-resume-message {
   margin-bottom: var(--gp-spacing-md);
+}
+
+.coverage-resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gp-spacing-md);
+  width: 100%;
+}
+
+.coverage-resume p {
+  margin: 0.25rem 0 0;
+}
+
+.coverage-resume-button {
+  flex-shrink: 0;
 }
 
 .coverage-toolbar {
@@ -866,7 +1168,9 @@ onBeforeUnmount(() => {
   pointer-events: auto;
 }
 
-.map-overlay.map-empty {
+.map-overlay.map-empty,
+.map-overlay.coverage-calculating,
+.map-overlay.coverage-stopping {
   text-align: center;
   padding: 2rem;
 }
@@ -885,7 +1189,19 @@ onBeforeUnmount(() => {
   color: var(--gp-text-primary);
 }
 
-.overlay-enable-button {
+.coverage-progress-counts {
+  font-variant-numeric: tabular-nums;
+}
+
+.coverage-progress-detail,
+.map-overlay p.coverage-cost-hint {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--gp-text-secondary);
+}
+
+.overlay-enable-button,
+.coverage-stop-button {
   margin-top: 0.5rem;
   min-width: 190px;
 }
@@ -940,6 +1256,11 @@ onBeforeUnmount(() => {
 @media (max-width: 600px) {
   .coverage-page {
     gap: 1rem;
+  }
+
+  .coverage-resume {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .map-header {

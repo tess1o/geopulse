@@ -24,8 +24,9 @@ public enum UserDeletionPhase {
     GEOFENCE_EVENTS_AS_SUBJECT(Stage.LOCATION_DATA, "geofence_events", "subject_user_id = :userId", "id"),
     WEATHER_SAMPLES(Stage.LOCATION_DATA, "weather_samples", "user_id = :userId", "id"),
     WEATHER_SAMPLE_TARGETS(Stage.LOCATION_DATA, "weather_sample_targets", "user_id = :userId", "id"),
-    /** The key is (user_id, grid_m, cell_x, cell_y), so rows are picked by ctid. */
-    COVERAGE_CELLS(Stage.LOCATION_DATA, "coverage_cells", "user_id = :userId", "ctid"),
+    /** Keys are composite, so rows are picked by ctid. */
+    COVERAGE_TILE_MONTHS(Stage.LOCATION_DATA, "coverage_tile_months", "user_id = :userId", "ctid"),
+    COVERAGE_TILES(Stage.LOCATION_DATA, "coverage_tiles", "user_id = :userId", "ctid"),
     /** After stays and edits, which point at these rows. */
     REVERSE_GEOCODING(Stage.LOCATION_DATA, "reverse_geocoding_location", "user_id = :userId", "id"),
     /** The environment rows of each point cascade. */

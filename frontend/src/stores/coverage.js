@@ -16,6 +16,8 @@ export const useCoverageStore = defineStore('coverage', {
     status: null,
     statusLoading: false,
     statusError: null,
+    // A background refresh failed; the status shown is the last one received.
+    statusStale: false,
     settingsUpdating: false
   }),
 
@@ -55,12 +57,14 @@ export const useCoverageStore = defineStore('coverage', {
         const data = await apiService.get('/coverage/status')
         this.status = data
         this.statusError = null
+        this.statusStale = false
         return data
       } catch (error) {
         console.error('Error fetching coverage status:', error)
-        if (!silent) {
+        if (!silent || !this.status) {
           this.statusError = normalizeApiError(error, 'Failed to fetch coverage status')
         }
+        this.statusStale = silent && !!this.status
         return silent ? this.status : null
       } finally {
         if (!silent) {
@@ -76,6 +80,7 @@ export const useCoverageStore = defineStore('coverage', {
         const data = await apiService.put('/coverage/settings', { enabled })
         if (data) {
           this.status = data
+          this.statusStale = false
         }
         return data
       } catch (error) {
@@ -94,6 +99,7 @@ export const useCoverageStore = defineStore('coverage', {
         const data = await apiService.post('/coverage/recalculations', {})
         if (data) {
           this.status = data
+          this.statusStale = false
         }
         return data
       } catch (error) {

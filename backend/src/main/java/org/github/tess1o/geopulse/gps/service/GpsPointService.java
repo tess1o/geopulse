@@ -706,7 +706,7 @@ public class GpsPointService {
      * @param pointId The ID of the GPS point to update
      * @param dto     The update data
      * @param userId  The ID of the user (for security check)
-     * @return Updated point, earliest affected timestamp, and whether coordinates moved
+     * @return Updated point and earliest affected timestamp
      */
     @Transactional
     public GpsPointUpdateResult updateGpsPoint(Long pointId, EditGpsPointDto dto, UUID userId) {
@@ -721,7 +721,7 @@ public class GpsPointService {
      *
      * @param edits  The corrections, one per point
      * @param userId The ID of the user (for security check)
-     * @return Updated points, earliest affected timestamp, and whether any coordinates moved
+     * @return Updated points and earliest affected timestamp
      */
     @Transactional
     public GpsPointUpdateResult updateGpsPoints(List<GpsPointEditItem> edits, UUID userId) {
@@ -744,19 +744,12 @@ public class GpsPointService {
             }
         }
 
-        boolean coordinatesChanged = false;
         Instant earliestTimestamp = null;
         List<GpsPointEntity> updatedPoints = new ArrayList<>(edits.size());
         for (GpsPointEditItem edit : edits) {
             GpsPointEntity gpsPoint = pointsById.get(edit.getId());
             double lat = edit.getCoordinates().getLat();
             double lng = edit.getCoordinates().getLng();
-            if (gpsPoint.getCoordinates() == null
-                    || gpsPoint.getCoordinates().getY() != lat
-                    || gpsPoint.getCoordinates().getX() != lng) {
-                coordinatesChanged = true;
-            }
-
             gpsPoint.setCoordinates(GeoUtils.createPoint(lng, lat));
             gpsPoint.setVelocity(edit.getVelocity());
             gpsPoint.setAccuracy(edit.getAccuracy());
@@ -772,7 +765,7 @@ public class GpsPointService {
         rebuildRequestRepository.request(userId, earliestTimestamp);
 
         List<GpsPointDTO> dtos = updatedPoints.stream().map(gpsPointMapper::toGpsPointDTO).toList();
-        return new GpsPointUpdateResult(dtos, earliestTimestamp, coordinatesChanged);
+        return new GpsPointUpdateResult(dtos, earliestTimestamp);
     }
 
     /**

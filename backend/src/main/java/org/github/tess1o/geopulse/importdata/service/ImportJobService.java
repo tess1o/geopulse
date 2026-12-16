@@ -8,10 +8,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.github.tess1o.geopulse.admin.service.BackupMaintenanceService;
-import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
-import org.github.tess1o.geopulse.coverage.service.CoverageService;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.github.tess1o.geopulse.importdata.model.ImportCoverageUpdate;
 import org.github.tess1o.geopulse.importdata.model.ImportJob;
 import org.github.tess1o.geopulse.importdata.model.ImportOptions;
 import org.github.tess1o.geopulse.importdata.model.ImportPhase;
@@ -42,9 +41,6 @@ public class ImportJobService {
 
     @Inject
     TimelineJobProgressService timelineJobProgressService;
-
-    @Inject
-    CoverageService coverageService;
 
     @Inject
     CoverageProcessingService coverageProcessingService;
@@ -211,17 +207,15 @@ public class ImportJobService {
                     log.info("Import job {} data processing completed, waiting for timeline job {} to complete",
                             job.getJobId(), job.getTimelineJobId());
                 } else {
-                    // No timeline job. If GPS data was imported and coverage is enabled,
-                    // keep the job in PROCESSING until coverage rebuild completes.
-                    if (waitForCoverageRecalculation(job)) {
-                        log.info("Import job {} waiting for coverage recalculation to finish", job.getJobId());
-                    } else {
-                        completeImportJob(job, true);
-                    }
+                    startCoverageUpdate(job);
+                    completeImportJob(job, true);
                 }
 
             } catch (Exception e) {
                 log.error("Failed to process import job {}: {}", job.getJobId(), e.getMessage(), e);
+
+                // Points cleared or saved before the failure stay changed.
+                startCoverageUpdate(job);
 
                 // Mark as processed even on failure to prevent infinite retries
                 job.setDataProcessingCompleted(true);
@@ -259,13 +253,8 @@ public class ImportJobService {
 
                     org.github.tess1o.geopulse.streaming.model.TimelineJobProgress timelineJob = timelineJobOpt.get();
 
-                    boolean coverageWillRun = shouldRunCoverageRecalculation(importJob);
-                    int timelineProgressRange = coverageWillRun ? 20 : 25;
-
-                    // Map timeline progress (0-100%) to import progress:
-                    // - 75-95% when coverage recalculation still needs to run
-                    // - 75-100% otherwise
-                    int importProgress = 75 + (timelineJob.getProgressPercentage() * timelineProgressRange / 100);
+                    // Map timeline progress (0-100%) to import progress (75-100%).
+                    int importProgress = 75 + (timelineJob.getProgressPercentage() * 25 / 100);
                     importJob.setProgress(Math.min(100, Math.max(importJob.getProgress(), importProgress)));
 
                     // Update progress message based on timeline step. ImportJob.progressMessage is
@@ -280,7 +269,8 @@ public class ImportJobService {
                     // Check if timeline job failed
                     if (timelineJob.getStatus() == org.github.tess1o.geopulse.streaming.model.TimelineJobProgress.JobStatus.FAILED) {
                         // GPS data was imported successfully, but timeline generation failed
-                        // Mark import as failed but include helpful message
+                        // Mark import as failed but include helpful message; coverage still follows the saved points.
+                        startCoverageUpdate(importJob);
                         String errorMessage = "Import data was saved, but timeline generation failed: " +
                                 (timelineJob.getErrorMessage() != null ? timelineJob.getErrorMessage() : "Unknown error");
 
@@ -303,9 +293,7 @@ public class ImportJobService {
                     // Timeline completed; continue below to coverage handling.
                 }
 
-                if (waitForCoverageRecalculation(importJob)) {
-                    continue;
-                }
+                startCoverageUpdate(importJob);
 
                 // Timeline imports already recalculate badges in TimelineImportHelper.finishTimelineJob().
                 // A favorites-only import waits on an async regeneration that does not recalculate them.
@@ -341,65 +329,22 @@ public class ImportJobService {
         }
     }
 
-    private boolean shouldRunCoverageRecalculation(ImportJob job) {
-        if (!job.isGpsDataImported()) {
-            return false;
-        }
-        if (job.isCoverageRecalculationStarted()) {
-            return true;
-        }
-        CoverageStatus coverageStatus = coverageService.getCoverageStatus(job.getUserId());
-        return coverageStatus.userEnabled();
-    }
-
     /**
-     * Starts coverage full-recalculation once and keeps import job in PROCESSING
-     * until coverage background processing is finished.
+     * Starts a coverage update when the import added or deleted GPS points, also when a later step failed. The import
+     * does not wait for it: the triggers on gps_points marked the months it changed before the cursor, the points
+     * after the cursor are appended, and the Coverage page shows the progress.
      */
-    private boolean waitForCoverageRecalculation(ImportJob job) {
-        if (!job.isGpsDataImported() && !job.isCoverageRecalculationStarted()) {
-            return false;
+    private void startCoverageUpdate(ImportJob job) {
+        if (!job.isGpsDataChanged() || job.getCoverageUpdate() != null) {
+            return;
         }
-
-        CoverageStatus coverageStatus = coverageService.getCoverageStatus(job.getUserId());
-
-        if (!job.isCoverageRecalculationStarted()) {
-            if (!coverageStatus.userEnabled()) {
-                return false;
-            }
-
-            job.setPhase(ImportPhase.COVERAGE_RECALCULATION);
-
-            if (coverageStatus.processing()) {
-                job.setProgress(Math.max(job.getProgress(), 95));
-                job.setProgressMessage("Waiting for ongoing coverage update...");
-                return true;
-            }
-
-            boolean started = coverageProcessingService.startFullRecalculationAsync(job.getUserId());
-            if (!started) {
-                CoverageStatus refreshedStatus = coverageService.getCoverageStatus(job.getUserId());
-                if (refreshedStatus.processing()) {
-                    job.setProgress(Math.max(job.getProgress(), 95));
-                    job.setProgressMessage("Waiting for ongoing coverage update...");
-                    return true;
-                }
-                log.warn("Failed to start coverage recalculation for import job {}", job.getJobId());
-                return false;
-            }
-
-            job.setCoverageRecalculationStarted(true);
-            coverageStatus = coverageService.getCoverageStatus(job.getUserId());
-            log.info("Started coverage recalculation for import job {}", job.getJobId());
+        try {
+            job.setCoverageUpdate(coverageProcessingService.requestUpdateAsync(job.getUserId())
+                    ? ImportCoverageUpdate.UPDATING
+                    : ImportCoverageUpdate.OFF);
+        } catch (Exception e) {
+            log.warn("Failed to start the coverage update for import job {}: {}", job.getJobId(), e.getMessage(), e);
         }
-
-        if (coverageStatus.processing()) {
-            job.setProgress(Math.max(job.getProgress(), 95));
-            job.setProgressMessage("Recalculating coverage...");
-            return true;
-        }
-
-        return false;
     }
 
     private void cleanupExpiredJobs() {
