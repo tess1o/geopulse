@@ -55,15 +55,21 @@ public class CustomGeocodingProviderService {
                 .toList();
     }
 
+    // The lookups below are transactional because geocoding calls them while GeocodingService has suspended the
+    // caller's transaction, often on a timeline worker thread without a request context (#715).
+
+    @Transactional
     public List<CustomGeocodingProviderEntity> listEnabledEntities() {
         return repository.listEnabled();
     }
 
+    @Transactional
     public Optional<CustomGeocodingProviderEntity> findEnabledByName(String name) {
         return repository.findByName(name)
                 .filter(CustomGeocodingProviderEntity::isEnabled);
     }
 
+    @Transactional
     public Optional<CustomGeocodingProviderEntity> findByName(String name) {
         return repository.findByName(name);
     }
