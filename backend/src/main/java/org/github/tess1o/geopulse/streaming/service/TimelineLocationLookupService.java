@@ -49,9 +49,11 @@ public class TimelineLocationLookupService {
         validateCoordinates(latitude, longitude);
         Point targetPoint = GeoUtils.createPoint(longitude, latitude);
 
+        // Every version of a replaced favorite: past visits here may carry the old one.
         List<FavoritesEntity> favoriteEntities = favoritesRepository.findAllByPoint(
                 userId,
                 targetPoint,
+                null,
                 MATCH_RADIUS_METERS,
                 AREA_BOUNDARY_TOLERANCE_METERS
         );
@@ -169,6 +171,9 @@ public class TimelineLocationLookupService {
                 .longitude(favorite.getGeometry() == null ? null : favorite.getGeometry().getInteriorPoint().getX())
                 .relation(area ? "inside area" : "nearby point")
                 .distanceMeters(distance)
+                .validFrom(favorite.getValidFrom())
+                .validUntil(favorite.getValidUntil())
+                .historyId(favorite.getHistoryId())
                 .build();
     }
 

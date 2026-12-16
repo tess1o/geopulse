@@ -305,7 +305,12 @@ public class ToolRegistry {
                 List.of("name"),
                 args -> aiPlacesTools.getCountryDetails(getOptionalText(args, "name")));
         registerTool("listFavoritePlaces",
-                "Lists the user's favorite places (points) and areas, such as Home or Work, with their ids, coordinates, city and country.",
+                "Lists the user's favorite places (points) and areas, such as Home or Work, with their ids, coordinates, city and country. "
+                        + "A place that changed over time has several versions sharing a historyId, "
+                        + "each with the period it applies to (validFrom inclusive, validUntil "
+                        + "exclusive, absent when unbounded) and its status now (ACTIVE, PAST or "
+                        + "SCHEDULED); visits are named after the version that applied when they "
+                        + "started.",
                 properties(), List.of(),
                 args -> aiPlacesTools.listFavoritePlaces());
     }

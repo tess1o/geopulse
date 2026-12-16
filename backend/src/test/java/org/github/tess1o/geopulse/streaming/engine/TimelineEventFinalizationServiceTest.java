@@ -93,12 +93,11 @@ class TimelineEventFinalizationServiceTest {
 
         List<TimelineEvent> events = List.of(stay);
         UUID userId = UUID.randomUUID();
-        Map<String, LocationResolutionResult> results = Map.of(
-                "-73.9851,40.7588",
+        List<LocationResolutionResult> results = List.of(
                 LocationResolutionResult.fromFavorite("Home", 123L, 40.7580, -73.9855)
         );
 
-        when(locationPointResolver.resolveChunk(any(), anyList())).thenReturn(results);
+        when(locationPointResolver.resolveChunk(any(), anyList(), anyList())).thenReturn(results);
 
         service.populateStayLocations(events, userId);
 
@@ -120,23 +119,24 @@ class TimelineEventFinalizationServiceTest {
                         .build())
                 .toList();
         UUID userId = UUID.randomUUID();
-        when(locationPointResolver.resolveChunk(any(), anyList())).thenAnswer(invocation -> {
+        when(locationPointResolver.resolveChunk(any(), anyList(), anyList())).thenAnswer(invocation -> {
             List<Point> points = invocation.getArgument(1);
-            Map<String, LocationResolutionResult> results = new java.util.HashMap<>();
-            for (Point point : points) {
-                results.put(LocationPointResolver.coordinateKey(point),
-                        LocationResolutionResult.fromGeocoding("Place " + point.getY(), (long) point.getY()));
-            }
-            return results;
+            return points.stream()
+                    .map(point -> LocationResolutionResult.fromGeocoding("Place " + point.getY(), (long) point.getY()))
+                    .toList();
         });
 
         service.populateStayLocations(new java.util.ArrayList<>(stays), userId, null);
 
         ArgumentCaptor<List<Point>> chunks = ArgumentCaptor.forClass(List.class);
         verify(locationPointResolver).startBatch(userId, null, 5);
-        verify(locationPointResolver, times(3)).resolveChunk(any(), chunks.capture());
+        ArgumentCaptor<List<Instant>> startTimes = ArgumentCaptor.forClass(List.class);
+        verify(locationPointResolver, times(3)).resolveChunk(any(), chunks.capture(), startTimes.capture());
         verify(locationPointResolver).finishBatch(any());
         assertEquals(List.of(2, 2, 1), chunks.getAllValues().stream().map(List::size).toList());
+        // Each stay is matched against the favorites valid when it starts
+        assertEquals(stays.stream().map(Stay::getStartTime).toList(),
+                startTimes.getAllValues().stream().flatMap(List::stream).toList());
         for (int i = 0; i < stays.size(); i++) {
             assertEquals("Place " + (50.0 + i), stays.get(i).getLocationName());
             assertEquals(50L + i, stays.get(i).getGeocodingId());

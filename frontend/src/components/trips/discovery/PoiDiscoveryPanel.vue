@@ -130,6 +130,7 @@ import {
 } from '@/composables/useTripPlanLocationSearch'
 
 const props = defineProps({
+  visitAt: { type: String, default: null },
   planItems: { type: Array, default: () => [] },
   /** Hidden when hosted in a container that already provides the heading. */
   showHeader: { type: Boolean, default: true }
@@ -158,6 +159,7 @@ const {
   error: searchError,
   search: runAreaSearch
 } = useTripPlanLocationSearch({
+  getAt: () => props.visitAt,
   fallbackLabel: t('trips.discovery.areaFallback'),
   limit: 8
 })

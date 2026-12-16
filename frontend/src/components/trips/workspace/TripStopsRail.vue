@@ -49,7 +49,7 @@
 
     <!-- ── Add state ─────────────────────────────────────────────────────── -->
     <div v-if="mode === 'add'" class="trip-rail-body">
-      <TripAddStopPanel @add-stop="handleAdded" />
+      <TripAddStopPanel :visit-at="visitAt" @add-stop="handleAdded" />
     </div>
 
     <!-- ── Timeline lens ─────────────────────────────────────────────────── -->
@@ -218,6 +218,7 @@ const TOUCH_DRAG_DELAY_MS = 220
 
 const props = defineProps({
   /** Stops in plan order (see utils/tripPlanOrder). */
+  visitAt: { type: String, default: null },
   stops: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   canEdit: { type: Boolean, default: false },

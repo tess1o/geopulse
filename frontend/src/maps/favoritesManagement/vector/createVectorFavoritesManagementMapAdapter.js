@@ -163,7 +163,7 @@ export const createVectorFavoritesManagementMapAdapter = (callbacks = {}) => {
       return
     }
 
-    const element = createVectorMarkerElement(variant)
+    const element = createVectorMarkerElement(variant, item?.status)
     element.style.zIndex = String(zIndex)
     element.style.cursor = 'pointer'
 
@@ -200,7 +200,7 @@ export const createVectorFavoritesManagementMapAdapter = (callbacks = {}) => {
       return
     }
 
-    const element = createVectorMarkerElement(variant)
+    const element = createVectorMarkerElement(variant, item?.status)
     element.style.zIndex = String(zIndex)
     element.style.cursor = 'pointer'
 
@@ -273,6 +273,7 @@ export const createVectorFavoritesManagementMapAdapter = (callbacks = {}) => {
         },
         properties: {
           itemType: 'favorite',
+          status: favorite.status || 'ACTIVE',
           payload: JSON.stringify(favorite)
         }
       })
@@ -307,7 +308,8 @@ export const createVectorFavoritesManagementMapAdapter = (callbacks = {}) => {
       source: layerIds.savedAreasSourceId,
       paint: {
         'fill-color': '#ef4444',
-        'fill-opacity': 0.2
+        // Areas that applied in the past or apply later stay visible, fainter
+        'fill-opacity': ['match', ['get', 'status'], 'PAST', 0.06, 'SCHEDULED', 0.1, 0.2]
       }
     })
 
@@ -317,7 +319,8 @@ export const createVectorFavoritesManagementMapAdapter = (callbacks = {}) => {
       source: layerIds.savedAreasSourceId,
       paint: {
         'line-color': '#ef4444',
-        'line-width': 2
+        'line-width': 2,
+        'line-opacity': ['match', ['get', 'status'], 'PAST', 0.35, 'SCHEDULED', 0.6, 1]
       }
     })
 

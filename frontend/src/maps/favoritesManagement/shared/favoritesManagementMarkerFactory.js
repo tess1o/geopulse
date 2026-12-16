@@ -51,9 +51,19 @@ export const getVectorMarkerAnchor = (variant) => {
   return 'bottom'
 }
 
-export const createVectorMarkerElement = (variant) => {
+/**
+ * The class that styles a favorite by where its period is: muted when it applied in the past, outlined when it
+ * applies later. Its popup says so in words.
+ */
+export const favoriteStatusClass = (status) => {
+  if (status === 'PAST') return 'favorite-status-past'
+  if (status === 'SCHEDULED') return 'favorite-status-scheduled'
+  return ''
+}
+
+export const createVectorMarkerElement = (variant, status = null) => {
   const root = document.createElement('div')
-  root.className = `${FAVORITES_MARKER_CLASSES[variant]} favorites-management-marker`
+  root.className = `${FAVORITES_MARKER_CLASSES[variant]} favorites-management-marker ${favoriteStatusClass(status)}`.trim()
   root.innerHTML = createMarkerHtml(variant)
   return root
 }

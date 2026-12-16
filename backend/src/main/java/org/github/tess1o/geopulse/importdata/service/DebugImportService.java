@@ -19,6 +19,7 @@ import org.github.tess1o.geopulse.favorites.model.AddPointToFavoritesDto;
 import org.github.tess1o.geopulse.favorites.model.AreaGeometry;
 import org.github.tess1o.geopulse.favorites.model.FavoritesEntity;
 import org.github.tess1o.geopulse.favorites.repository.FavoritesRepository;
+import org.github.tess1o.geopulse.favorites.service.FavoriteHistoryService;
 import org.github.tess1o.geopulse.gps.integrations.owntracks.model.OwnTracksLocationMessage;
 import org.github.tess1o.geopulse.gps.mapper.GpsPointMapper;
 import org.github.tess1o.geopulse.gps.model.GpsPointEntity;
@@ -73,6 +74,9 @@ public class DebugImportService {
 
     @Inject
     FavoriteLocationMapper favoriteLocationMapper;
+
+    @Inject
+    FavoriteHistoryService favoriteHistoryService;
 
     @Inject
     UserService userService;
@@ -161,8 +165,10 @@ public class DebugImportService {
         ImportReferenceMaps referenceMaps = new ImportReferenceMaps();
 
         // 3. Import favorite locations and areas
-        int favoriteLocations = importFavoriteLocations(userId, data.favoriteLocations, referenceMaps);
-        int favoriteAreas = importFavoriteAreas(userId, data.favoriteAreas, referenceMaps);
+        var favoriteHistories = favoriteHistoryService.startImport(userId);
+        int favoriteLocations = importFavoriteLocations(userId, data.favoriteLocations, favoriteHistories, referenceMaps);
+        int favoriteAreas = importFavoriteAreas(userId, data.favoriteAreas, favoriteHistories, referenceMaps);
+        favoriteHistories.finish();
 
         // 4. Import the geocoding rows stays were resolved to, as rows of this user: they win over the shared cache,
         // so regenerated stays get the same place identity, and therefore merge, as on the exporting server
@@ -449,7 +455,8 @@ public class DebugImportService {
         }
     }
 
-    private int importFavoriteLocations(UUID userId, JsonNode locations, ImportReferenceMaps referenceMaps) {
+    private int importFavoriteLocations(UUID userId, JsonNode locations, FavoriteHistoryService.FavoriteImport histories,
+                                        ImportReferenceMaps referenceMaps) {
         if (locations == null || locations.isEmpty()) {
             log.info("No favorite locations to import");
             return 0;
@@ -465,7 +472,7 @@ public class DebugImportService {
 
                 FavoritesEntity entity = favoriteLocationMapper.toEntity(
                         new AddPointToFavoritesDto(name, latitude, longitude), userId);
-                persistFavorite(entity, location, referenceMaps);
+                persistFavorite(entity, location, histories, referenceMaps);
 
             } catch (Exception e) {
                 log.error("Failed to import favorite location: {}", location, e);
@@ -477,7 +484,8 @@ public class DebugImportService {
         return locations.size();
     }
 
-    private int importFavoriteAreas(UUID userId, JsonNode areas, ImportReferenceMaps referenceMaps) {
+    private int importFavoriteAreas(UUID userId, JsonNode areas, FavoriteHistoryService.FavoriteImport histories,
+                                    ImportReferenceMaps referenceMaps) {
         if (areas == null || areas.isEmpty()) {
             log.info("No favorite areas to import");
             return 0;
@@ -498,7 +506,8 @@ public class DebugImportService {
                     areaToFavoritesDto.setSouthWestLat(area.get("southWestLat").asDouble());
                     areaToFavoritesDto.setSouthWestLon(area.get("southWestLon").asDouble());
                 }
-                persistFavorite(favoriteLocationMapper.toEntity(areaToFavoritesDto, userId), area, referenceMaps);
+                persistFavorite(favoriteLocationMapper.toEntity(areaToFavoritesDto, userId), area, histories,
+                        referenceMaps);
 
             } catch (Exception e) {
                 log.error("Failed to import favorite area: {}", area, e);
@@ -514,8 +523,20 @@ public class DebugImportService {
      * Stores the favorite as exported. It is not reverse geocoded: the coordinates are shifted, so a provider would
      * only return an unrelated place.
      */
-    private void persistFavorite(FavoritesEntity entity, JsonNode exported, ImportReferenceMaps referenceMaps) {
+    private void persistFavorite(FavoritesEntity entity, JsonNode exported,
+                                 FavoriteHistoryService.FavoriteImport histories, ImportReferenceMaps referenceMaps) {
+        if (exported.hasNonNull("validFrom")) {
+            entity.setValidFrom(Instant.parse(exported.get("validFrom").asText()));
+        }
+        if (exported.hasNonNull("validUntil")) {
+            entity.setValidUntil(Instant.parse(exported.get("validUntil").asText()));
+        }
+        UUID exportedHistory = exported.hasNonNull("historyId")
+                ? UUID.fromString(exported.get("historyId").asText()) : null;
+        histories.place(entity, exportedHistory);
         favoritesRepository.persist(entity);
+        favoritesRepository.flush();
+        histories.record(entity, exportedHistory);
         if (exported.hasNonNull("id")) {
             favoritesRepository.flush();
             referenceMaps.favoriteIds.put(exported.get("id").asLong(), entity.getId());

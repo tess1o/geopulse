@@ -38,8 +38,6 @@ import java.util.UUID;
 @Slf4j
 public class PlaceDetailsService {
     private static final int VISIT_PATTERNS_MINIMUM_VISITS = 10;
-    @Inject StreamingPersistenceManager materializer;
-
     @Inject
     TimelineStayRepository timelineStayRepository;
 
@@ -51,6 +49,9 @@ public class PlaceDetailsService {
 
     @Inject
     FavoriteLocationService favoriteLocationService;
+
+    @Inject
+    org.github.tess1o.geopulse.favorites.service.FavoriteHistoryService favoriteHistoryService;
 
     /**
      * Get comprehensive details for a place including statistics.
@@ -195,28 +196,30 @@ public class PlaceDetailsService {
      * @param newName  new name for the place
      * @return true if updated successfully
      */
-    @Transactional
     public boolean updatePlaceName(String type, Long id, UUID userId, String newName) {
+        return updatePlaceName(type, id, userId, newName, null);
+    }
+
+    /**
+     * Renames one version of a favorite through the favorites service, so its city, country, location and period are
+     * kept and its history's revision guards the change.
+     *
+     * @param expectedRevision revision of the favorite's history the new name is based on; not checked when null
+     * @return false for a place that cannot be renamed here
+     */
+    @Transactional
+    public boolean updatePlaceName(String type, Long id, UUID userId, String newName, Long expectedRevision) {
         if (!"favorite".equalsIgnoreCase(type)) {
             log.warn("Cannot update name for type: {}", type);
             return false;
         }
-
-        Optional<FavoritesEntity> favoriteOpt = favoritesRepository.findByIdAndUserId(id, userId);
-        if (favoriteOpt.isEmpty()) {
+        // Another user's favorite is not renamable here either, which says nothing about whether it exists
+        if (favoritesRepository.findByIdAndUserId(id, userId).isEmpty()) {
             log.warn("Favorite not found: id={}, userId={}", id, userId);
             return false;
         }
-
-        FavoritesEntity favorite = favoriteOpt.get();
-        favorite.setName(newName);
-        favoritesRepository.persist(favorite);
-
-        // Update all timeline stays that reference this favorite to maintain data consistency
-        int updatedStays = materializer.updateFavoritePlaceName(userId, id, newName);
-
-        log.info("Updated favorite name: id={}, userId={}, newName={}, updatedStays={}",
-                id, userId, newName, updatedStays);
+        favoriteLocationService.renameFavorite(userId, id, newName, expectedRevision);
+        log.info("Updated favorite name: id={}, userId={}, newName={}", id, userId, newName);
         return true;
     }
 
@@ -267,6 +270,7 @@ public class PlaceDetailsService {
                 .country(favorite.getCountry())
                 .geometry(geometry)
                 .statistics(statistics)
+                .history(favoriteHistoryService.history(userId, favorite.getHistoryId()))
                 .build());
     }
 

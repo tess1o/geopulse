@@ -141,7 +141,7 @@ export default {
         updating: 'Wird aktualisiert …',
         updateButton: '{count} Einträge aktualisieren',
         toasts: {
-            queuedDetail: '{count} Änderungen vorgemerkt. Klicke auf „Alle speichern“, um sie zu übernehmen.',
+            queuedDetail: "{count} Änderungen vorgemerkt. Verwenden Sie Alle anwenden.",
             completeSummary: 'Gemeinsame Änderung abgeschlossen',
             partialDetail: '{success} von {total} Einträgen aktualisiert ({failed} fehlgeschlagen)',
             successDetail: '{count} {itemType} aktualisiert',

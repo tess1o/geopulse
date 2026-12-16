@@ -80,7 +80,7 @@
           <h3>{{ t('miscDialogs.locationLookup.savedPlacesHeading') }}</h3>
           <div v-for="favorite in result.favoriteMatches" :key="favorite.id" class="lookup-favorite-row">
             <span><i class="pi pi-star"></i> {{ favorite.name || t('miscDialogs.locationLookup.unnamedFavorite') }}</span>
-            <span>{{ favorite.relation }}</span>
+            <span>{{ favorite.relation }}<template v-if="favorite.validFrom || favorite.validUntil"> · {{ periodText(favorite) }}</template></span>
           </div>
         </section>
 
@@ -134,6 +134,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
+import { useFavoriteHistoryFormat } from '@/composables/useFavoriteHistoryFormat'
 import { useTimezone } from '@/composables/useTimezone'
 import { formatDistance, formatDuration } from '@/utils/calculationsHelpers'
 import { getStayPlaceDetailsRoute } from '@/maps/shared/timelinePlaceRoute'
@@ -151,6 +152,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'retry'])
 const router = useRouter()
 const timezone = useTimezone()
+const { periodText } = useFavoriteHistoryFormat()
 
 const internalVisible = computed({
   get: () => props.visible,

@@ -50,6 +50,9 @@
         </template>
         <template #metadata>
           <Tag :value="placeTypeLabel" :severity="placeType === 'favorite' ? 'success' : 'info'" />
+          <Tag v-if="currentVersion && (currentVersion.validFrom || currentVersion.validUntil)"
+               :value="statusText(currentVersion, placeDetails.history.versions) || periodText(currentVersion)"
+               :severity="statusSeverity(currentVersion.status)"/>
           <span v-if="displayCoordinates" class="place-coordinates">
             <i class="pi pi-map-marker" aria-hidden="true" />
             {{ displayCoordinates }}
@@ -115,6 +118,15 @@
         </div>
       </BaseCard>
 
+      <!-- The versions of this place over time -->
+      <FavoriteHistoryCard
+        v-if="placeType === 'favorite' && placeDetails.history"
+        :history="placeDetails.history"
+        :current-id="Number(placeId)"
+        :can-edit="placeDetails.canEdit"
+        @manage="showHistoryDialog = true"
+      />
+
       <!-- Statistics - Only show if NOT a related favorite case -->
       <PlaceStatsCard
         v-if="placeDetails.statistics && !placeDetails.relatedFavorite"
@@ -178,7 +190,18 @@
       :header="t('place.detailsPage.editFavoriteDialogHeader')"
       :favorite-location="selectedFavorite"
       @edit-favorite="(data) => handleFavoriteSave(data, { onSuccess: () => loadPlaceData() })"
+      @open-history="openHistoryFromEditor"
       @close="closeFavoriteEditor"
+    />
+
+    <FavoriteHistoryDialog
+      v-if="placeType === 'favorite' && placeDetails?.history"
+      :visible="showHistoryDialog"
+      :history-id="placeDetails.history.id"
+      :focus-version-id="Number(placeId)"
+      @edit="handleHistoryEdit"
+      @changed="loadPlaceData"
+      @close="showHistoryDialog = false"
     />
 
     <GeocodingEditDialog
@@ -189,48 +212,14 @@
       @close="showGeocodingEditDialog = false"
     />
 
-    <!-- Create Favorite Dialog -->
-    <Dialog
-      v-model:visible="showCreateFavoriteDialog"
-      modal
+    <!-- Create Favorite Dialog: a name, and when the favorite applies -->
+    <AddFavoriteDialog
+      :visible="showCreateFavoriteDialog"
       :header="t('place.detailsPage.createFavoriteDialog.header')"
-      :style="{ width: '450px' }"
-    >
-      <div class="create-favorite-content">
-        <p class="dialog-message">
-          {{ t('place.detailsPage.createFavoriteDialog.message') }}
-        </p>
-        <div class="form-field">
-          <label for="favorite-name">{{ t('place.detailsPage.createFavoriteDialog.nameLabel') }}</label>
-          <InputText
-            id="favorite-name"
-            v-model="newFavoriteName"
-            :placeholder="t('place.detailsPage.createFavoriteDialog.namePlaceholder')"
-            autofocus
-            @keyup.enter="submitCreateFavorite"
-            style="width: 100%"
-          />
-        </div>
-        <small class="coordinates-info">
-          {{ t('place.detailsPage.createFavoriteDialog.coordinatesInfo', { lat: placeDetails?.geometry?.latitude?.toFixed(6), lon: placeDetails?.geometry?.longitude?.toFixed(6) }) }}
-        </small>
-      </div>
-      <template #footer>
-        <Button
-          :label="t('common.cancel')"
-          severity="secondary"
-          @click="showCreateFavoriteDialog = false"
-          outlined
-        />
-        <Button
-          :label="t('place.detailsPage.createFavorite')"
-          icon="pi pi-heart"
-          severity="success"
-          @click="submitCreateFavorite"
-          :disabled="!newFavoriteName.trim()"
-        />
-      </template>
-    </Dialog>
+      :initial-name="placeDetails?.locationName || ''"
+      @add-to-favorites="submitCreateFavorite"
+      @close="showCreateFavoriteDialog = false"
+    />
 
     <!-- Timeline Regeneration Modal -->
     <TimelineRegenerationModal
@@ -275,6 +264,11 @@ import LocationDetailsHeader from '@/components/location-analytics/LocationDetai
 
 // Dialogs
 import EditFavoriteDialog from '@/components/dialogs/EditFavoriteDialog.vue'
+import AddFavoriteDialog from '@/components/dialogs/AddFavoriteDialog.vue'
+import FavoriteHistoryCard from '@/components/favorites/FavoriteHistoryCard.vue'
+import FavoriteHistoryDialog from '@/components/favorites/FavoriteHistoryDialog.vue'
+import { useFavoriteHistoryFormat } from '@/composables/useFavoriteHistoryFormat'
+import { statusSeverity } from '@/utils/favoriteHistory'
 import GeocodingEditDialog from '@/components/dialogs/GeocodingEditDialog.vue'
 import TimelineRegenerationModal from '@/components/dialogs/TimelineRegenerationModal.vue'
 
@@ -292,8 +286,6 @@ import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import { haversineDistanceMetersFromCoordinates } from '@/utils/geoDistance'
 
 // PrimeVue
-import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -321,7 +313,12 @@ const visitsLoading = ref(false)
 const currentSortBy = ref('timestamp')
 const currentSortDirection = ref('desc')
 const showCreateFavoriteDialog = ref(false)
-const newFavoriteName = ref('')
+const showHistoryDialog = ref(false)
+const { periodText, statusText } = useFavoriteHistoryFormat()
+
+/** This favorite as a version of its place's history. */
+const currentVersion = computed(() =>
+  placeDetails.value?.history?.versions?.find(version => version.id === Number(placeId.value)) || null)
 const placeMapRef = ref(null)
 const placePhotosSectionRef = ref(null)
 const {
@@ -613,39 +610,46 @@ const navigateToRelatedFavorite = () => {
   }
 }
 
+/** From the history, the editor opens on the chosen version: this page's favorite or another one. */
+const handleHistoryEdit = (version) => {
+  showHistoryDialog.value = false
+  openFavoriteEditor(version)
+}
+
+const openHistoryFromEditor = () => {
+  closeFavoriteEditor()
+  showHistoryDialog.value = true
+}
+
 const handleCreateFavorite = () => {
   // Pre-fill the name with the geocoding location name
-  newFavoriteName.value = placeDetails.value?.locationName || ''
   showCreateFavoriteDialog.value = true
 }
 
-const submitCreateFavorite = () => {
-  if (!newFavoriteName.value.trim()) {
+const submitCreateFavorite = (favoriteName, period = {}) => {
+  if (!favoriteName?.trim()) {
     return
   }
 
   const geometry = placeDetails.value?.geometry
-  if (!geometry || !geometry.latitude || !geometry.longitude) {
+  if (!geometry || geometry.latitude == null || geometry.longitude == null) {
     toast.add({ severity: 'error', summary: t('common.error'), detail: t('place.detailsPage.invalidCoordinatesDetail'), life: 5000 })
     return
   }
 
   // Capture values immediately to avoid closure issues
-  const favoriteName = newFavoriteName.value.trim()
+  const name = favoriteName.trim()
   const lat = geometry.latitude
   const lon = geometry.longitude
 
-  const action = () => favoritesStore.addPointToFavorites(favoriteName, lat, lon)
-
-  // Close dialog and clean up immediately
-  showCreateFavoriteDialog.value = false
-  newFavoriteName.value = ''
+  const action = () => favoritesStore.addPointToFavorites(name, lat, lon, period)
 
   withTimelineRegeneration(action, {
     modalType: 'favorite',
     successMessage: t('place.detailsPage.favoriteCreatedSuccess'),
     errorMessage: t('place.detailsPage.favoriteCreateFailed'),
     onSuccess: () => {
+      showCreateFavoriteDialog.value = false
       // Optionally, reload place details to show the updated related favorite
       loadPlaceData()
     }
@@ -775,12 +779,19 @@ const handleOpenEditDialog = () => {
     const geometryType = placeDetails.value?.geometry?.type.toUpperCase() || 'POINT'
 
     // Prepare data for EditFavoriteDialog via composable
+    const version = currentVersion.value
     const favoriteData = {
       id: placeId.value,
       name: placeDetails.value?.locationName || '',
       city: placeDetails.value?.city || '',
       country: placeDetails.value?.country || '',
-      type: geometryType
+      type: geometryType,
+      historyId: placeDetails.value?.history?.id || null,
+      historyRevision: placeDetails.value?.history?.revision ?? null,
+      validFrom: version?.validFrom || null,
+      validUntil: version?.validUntil || null,
+      latitude: placeDetails.value?.geometry?.latitude ?? null,
+      longitude: placeDetails.value?.geometry?.longitude ?? null
     }
 
     // Include bounds only if AREA favorite (northEast/southWest are only populated for AREA type)
@@ -1033,38 +1044,6 @@ watch(
 .view-favorite-button {
   align-self: flex-start;
   margin-top: var(--gp-spacing-sm);
-}
-
-/* Create Favorite Dialog */
-.create-favorite-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gp-spacing-lg);
-  padding: var(--gp-spacing-md) 0;
-}
-
-.dialog-message {
-  margin: 0;
-  color: var(--gp-text-secondary);
-  line-height: 1.5;
-}
-
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gp-spacing-sm);
-}
-
-.form-field label {
-  font-weight: 600;
-  color: var(--gp-text-primary);
-  font-size: 0.9rem;
-}
-
-.coordinates-info {
-  color: var(--gp-text-muted);
-  font-family: var(--gp-font-mono);
-  font-size: 0.85rem;
 }
 
 /* Responsive Design */

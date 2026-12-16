@@ -36,6 +36,13 @@ public class PlaceDetailsDTO {
     // Related favorite (for geocoding points with no visits due to favorite priority)
     private FavoriteRelationDTO relatedFavorite;
 
+    /**
+     * For a favorite: its history, the versions of the place over time including this one. The statistics are this
+     * version's only.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private org.github.tess1o.geopulse.favorites.model.FavoriteHistoryDto history;
+
     /** Local timezone of the place. Only set when the client requests location timezones. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private LocationTimezoneDTO locationTimezone;

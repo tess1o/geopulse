@@ -101,9 +101,9 @@ class OverlappingFavoritesIntegrationTest {
         for (double[] place : List.of(centre, nearEdge, doorway)) {
             Point point = GeoUtils.createPoint(place[1], place[0]);
             assertThat(name(favorites.findByPoint(userId, point)))
-                    .isEqualTo(name(favorites.findByPointsBatch(userId, List.of(point)).values().iterator().next()));
+                    .isEqualTo(name(favorites.findByPointsBatch(userId, List.of(point), List.of(Instant.now())).getFirst()));
             assertThat(name(favorites.findByPoint(other, point)))
-                    .isEqualTo(name(favorites.findByPointsBatch(other, List.of(point)).values().iterator().next()));
+                    .isEqualTo(name(favorites.findByPointsBatch(other, List.of(point), List.of(Instant.now())).getFirst()));
         }
         assertThat(name(favorites.findByPoint(userId, GeoUtils.createPoint(centre[1], centre[0])))).isEqualTo("Office");
     }

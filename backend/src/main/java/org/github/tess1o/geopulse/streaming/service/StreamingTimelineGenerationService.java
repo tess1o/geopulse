@@ -414,6 +414,7 @@ public class StreamingTimelineGenerationService {
                 log.info("Timeline persistence skipped for user {} because post-processing returned no events", userId);
             }
 
+            persistenceManager.refreshPendingFavoriteNames(userId);
             timelineEditService.clearMissingEffects(userId);
 
             // Step 9: Finalizing (95%)
@@ -831,6 +832,7 @@ public class StreamingTimelineGenerationService {
             }
             timelineEditService.recordEffects(userId, editResult, restart.from());
             timelineNoteService.reattachAnchoredNotes(userId);
+            persistenceManager.refreshPendingFavoriteNames(userId);
             timelineEditService.clearMissingEffects(userId);
             if (autoApplyVisitMatchingOnRegeneration) {
                 try {

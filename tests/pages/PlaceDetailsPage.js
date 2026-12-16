@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { TestHelpers } from '../utils/test-helpers.js';
 
 export class PlaceDetailsPage {
   constructor(page) {
@@ -76,10 +77,10 @@ export class PlaceDetailsPage {
 
       // Dialog inputs
       dialogInput: '.p-dialog input',
-      favoriteNameInput: '#favorite-name',
+      favoriteNameInput: '.p-dialog input[aria-label="Location name"]',
       dialogSaveButton: '.p-dialog button:has-text("Save"), .p-dialog button:has-text("Update")',
       dialogCancelButton: '.p-dialog button:has-text("Cancel")',
-      createFavoriteSubmitButton: '.p-dialog button:has-text("Create Favorite")',
+      createFavoriteSubmitButton: '.p-dialog:has(.p-dialog-title:text("Create Favorite Location")) button:text-is("Save")',
 
       // Timeline Regeneration
       jobProgressBar: '.job-progress',
@@ -370,7 +371,7 @@ export class PlaceDetailsPage {
   }
 
   async cancelEditDialog() {
-    await this.page.locator(this.selectors.dialogCancelButton).click();
+    await TestHelpers.closeDraftDialog(this.page, this.page.getByRole('dialog').filter({ has: this.page.locator('#name, #displayName') }));
   }
 
   async editWorkflow(newName, newCity = null, newCountry = null) {
@@ -416,7 +417,7 @@ export class PlaceDetailsPage {
   }
 
   async cancelCreateFavorite() {
-    await this.page.locator(this.selectors.dialogCancelButton).click();
+    await TestHelpers.closeDraftDialog(this.page, this.page.locator(this.selectors.createFavoriteDialog));
   }
 
   async createFavoriteWorkflow(name) {

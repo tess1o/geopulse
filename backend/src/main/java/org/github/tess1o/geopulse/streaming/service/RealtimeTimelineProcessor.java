@@ -60,6 +60,9 @@ public class RealtimeTimelineProcessor {
     TimelineUserLock userLock;
 
     @Inject
+    StreamingPersistenceManager persistenceManager;
+
+    @Inject
     TimelineRebuildRequestRepository rebuildRequestRepository;
 
     @Inject
@@ -93,6 +96,7 @@ public class RealtimeTimelineProcessor {
             return Outcome.SKIPPED_BUSY;
         }
 
+        persistenceManager.refreshPendingFavoriteNames(userId);
         Instant now = Instant.now();
         Optional<TimelineRebuildRequest> pending = rebuildRequestRepository.find(userId);
         if (pending.isEmpty()) {

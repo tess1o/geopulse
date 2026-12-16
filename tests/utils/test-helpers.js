@@ -3,6 +3,17 @@ import { TestConfig } from '../config/test-config.js';
 
 export class TestHelpers {
 
+  static async closeDraftDialog(page, dialog, { discard = true } = {}) {
+    await dialog.getByRole('button', { name: /^(Cancel|Cancel this edit)$/ }).click();
+    const confirmation = page.getByRole('alertdialog').filter({ hasText: 'Discard the unsaved changes in this form?' });
+    await expect.poll(async () => await dialog.isHidden() || await confirmation.isVisible()).toBe(true);
+    if (await confirmation.isVisible()) {
+      await confirmation.getByRole('button', { name: discard ? 'Yes' : 'No', exact: true }).click();
+    }
+    if (discard) await expect(dialog).toBeHidden();
+    else await expect(dialog).toBeVisible();
+  }
+
   /**
    * Close a PrimeVue AutoComplete suggestion list after typing into it, so the list cannot cover the next
    * control the test clicks. The list opens after the component's search delay, so wait for it first; if no

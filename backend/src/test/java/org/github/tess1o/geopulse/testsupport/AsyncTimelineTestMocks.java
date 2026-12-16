@@ -19,6 +19,8 @@ public final class AsyncTimelineTestMocks {
         AsyncTimelineGenerationService service = mock(AsyncTimelineGenerationService.class);
         when(service.regenerateTimelineAsync(any(UUID.class))).thenAnswer(ignored -> UUID.randomUUID());
         when(service.requestFullRegeneration(any(UUID.class))).thenAnswer(ignored -> UUID.randomUUID());
+        when(service.requestRegeneration(any(UUID.class), any(Instant.class)))
+                .thenAnswer(ignored -> new AsyncTimelineGenerationService.RegenerationRequest(UUID.randomUUID(), false));
         when(service.scheduleTimelineRegenerationFromTimestamp(any(UUID.class), any(Instant.class)))
                 .thenAnswer(ignored -> new AsyncTimelineGenerationService.TimelineSchedulingResult(
                         UUID.randomUUID(), true, false));

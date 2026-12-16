@@ -148,6 +148,8 @@ export default {
             accuracy: "精度"
         },
         favorite: {
+            applies: "适用时段",
+            status: "状态",
             pendingName: "待保存的收藏地点",
             name: "收藏地点",
             pendingArea: "待保存的区域",

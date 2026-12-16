@@ -1,6 +1,9 @@
+import { zonedParts } from '@/utils/zonedDateTime'
 import { ref } from 'vue'
 import { useTripsStore } from '@/stores/trips'
 import { t } from '@/locales'
+import { periodLabel } from '@/utils/favoriteHistory'
+import { useTimezone } from '@/composables/useTimezone'
 
 const SAVED_FAVORITE_SOURCE_TYPES = new Set(['favorite-point', 'favorite-area'])
 const LOCAL_SOURCE_TYPES = new Set([...SAVED_FAVORITE_SOURCE_TYPES, 'geocoding'])
@@ -90,6 +93,11 @@ export const normalizeTripPlanSearchResult = (result, options = {}) => {
 
 export const useTripPlanLocationSearch = (options = {}) => {
   const tripsStore = useTripsStore()
+  const { formatDateDisplay, formatDateTimeDisplay, getTimezone } = useTimezone()
+  // A day picked as a date reads as that day; a precise time shows its time
+  const formatBound = instant => (zonedParts(instant, getTimezone()).midnight
+    ? formatDateDisplay(instant) : formatDateTimeDisplay(instant))
+  const periodText = version => (version.validFrom || version.validUntil ? periodLabel(version, t, formatBound) : null)
   const query = ref('')
   const suggestions = ref([])
   const isLoading = ref(false)
@@ -128,7 +136,8 @@ export const useTripPlanLocationSearch = (options = {}) => {
       const response = await tripsStore.searchPlanLocations(searchQuery, {
         lat: bias?.lat,
         lon: bias?.lon,
-        limit: options.limit || 12
+        limit: options.limit || 12,
+        at: options.getAt?.()
       })
 
       if (currentRequestToken !== requestToken.value) {
@@ -141,7 +150,14 @@ export const useTripPlanLocationSearch = (options = {}) => {
 
       suggestions.value = results
         .filter((result) => !(options.excludeSavedFavorites && isTripPlanSavedFavoriteSource(result?.sourceType)))
-        .map((result) => normalizeTripPlanSearchResult(result, options))
+        .map((result) => {
+          const normalized = normalizeTripPlanSearchResult(result, options)
+          if (isTripPlanSavedFavoriteSource(result.sourceType)) {
+            normalized.metaLine = [normalized.metaLine, periodText(result),
+              result.favoriteStatus && result.favoriteStatus !== 'ACTIVE' ? t('favoriteHistory.picker.outsidePeriod') : null].filter(Boolean).join(' · ')
+          }
+          return normalized
+        })
 
       externalStatus.value = response?.externalStatus || 'OK'
 

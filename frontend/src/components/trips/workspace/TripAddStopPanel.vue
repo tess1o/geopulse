@@ -29,7 +29,7 @@
 
     <!-- Discover places nearby, with photos -->
     <div v-else class="trip-add-explore">
-      <PoiDiscoveryPanel :plan-items="planItems" :show-header="false" @add-to-plan="handlePoiSelect" />
+      <PoiDiscoveryPanel :visit-at="visitAt" :plan-items="planItems" :show-header="false" @add-to-plan="handlePoiSelect" />
     </div>
   </div>
 </template>
@@ -48,6 +48,7 @@ import {
 const { t } = useI18n()
 
 const props = defineProps({
+  visitAt: { type: String, default: null },
   planItems: { type: Array, default: () => [] }
 })
 
@@ -66,7 +67,7 @@ const {
   isLoading: isSearching,
   error: searchError,
   search: runSearch
-} = useTripPlanLocationSearch({ fallbackLabel: t('trips.addStopPanel.stopFallback'), limit: 10 })
+} = useTripPlanLocationSearch({ getAt: () => props.visitAt, fallbackLabel: t('trips.addStopPanel.stopFallback'), limit: 10 })
 
 const handleSearch = (event) => runSearch(event)
 

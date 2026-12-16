@@ -46,7 +46,7 @@ class LocationPointResolverProgressTest {
         GeocodingConfigurationService configurationService = mock(GeocodingConfigurationService.class);
         TimelineJobProgressService progressService = mock(TimelineJobProgressService.class);
 
-        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList())).thenReturn(Map.of());
+        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList(), anyList())).thenAnswer(invocation -> java.util.Collections.nCopies(((List<?>) invocation.getArgument(1)).size(), null));
         when(batchService.getCachedPlacesBatch(eq(userId), anyList()))
                 .thenReturn(new CacheGeocodingBatchService.CachedPlaces(Map.of(), List.of()));
         when(cacheGeocodingService.getCachedGeocodingResultId(eq(userId), any(Point.class)))
@@ -102,7 +102,7 @@ class LocationPointResolverProgressTest {
         GeocodingConfigurationService configurationService = mock(GeocodingConfigurationService.class);
         TimelineJobProgressService progressService = mock(TimelineJobProgressService.class);
 
-        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList())).thenReturn(Map.of());
+        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList(), anyList())).thenAnswer(invocation -> java.util.Collections.nCopies(((List<?>) invocation.getArgument(1)).size(), null));
         when(batchService.getCachedPlacesBatch(eq(userId), anyList()))
                 .thenReturn(new CacheGeocodingBatchService.CachedPlaces(Map.of(), List.of()));
         when(cacheGeocodingService.getCachedGeocodingResultId(eq(userId), any(Point.class))).thenReturn(Optional.empty());
@@ -122,12 +122,13 @@ class LocationPointResolverProgressTest {
         Point first = GeoUtils.createPoint(30.5234, 50.4501);
         Point second = GeoUtils.createPoint(30.6234, 50.5501);
         LocationPointResolver.LocationBatch batch = resolver.startBatch(userId, jobId, 2);
-        Map<String, LocationResolutionResult> firstChunk = resolver.resolveChunk(batch, List.of(first));
-        Map<String, LocationResolutionResult> secondChunk = resolver.resolveChunk(batch, List.of(second));
+        java.time.Instant now = java.time.Instant.now();
+        List<LocationResolutionResult> firstChunk = resolver.resolveChunk(batch, List.of(first), List.of(now));
+        List<LocationResolutionResult> secondChunk = resolver.resolveChunk(batch, List.of(second), List.of(now));
         resolver.finishBatch(batch);
 
-        assertThat(firstChunk.get(LocationPointResolver.coordinateKey(first)).getLocationName()).isEqualTo("Place 50.4501");
-        assertThat(secondChunk.get(LocationPointResolver.coordinateKey(second)).getLocationName()).isEqualTo("Place 50.5501");
+        assertThat(firstChunk.getFirst().getLocationName()).isEqualTo("Place 50.4501");
+        assertThat(secondChunk.getFirst().getLocationName()).isEqualTo("Place 50.5501");
         // The second chunk's request waits for the provider delay after the first chunk's
         assertThat(requestTimes).hasSize(2);
         assertThat((requestTimes.get(1) - requestTimes.get(0)) / 1_000_000).isGreaterThanOrEqualTo(300);

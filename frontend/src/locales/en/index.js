@@ -1,3 +1,4 @@
+import favoriteHistory from './favoriteHistory.js'
 import missingActivity from './missingActivity.js'
 import nav from './nav.js'
 import common from './common.js'
@@ -49,6 +50,7 @@ import exports_ from './exports.js'
  * tests are pinned to. Every other locale is loaded on demand.
  */
 export default {
+    favoriteHistory,
     missingActivity,
     nav,
     common,

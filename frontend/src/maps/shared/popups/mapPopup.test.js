@@ -5,6 +5,8 @@ import { mountMapPopup } from './mountMapPopup'
 import { buildLocationAnalyticsPlacePopupModel, buildSharedLocationPopupModel } from './locationPopupModels'
 import { buildWeatherPopupModel } from './weatherPopupModel'
 import { buildFavoriteManagementPopupModel } from './favoritePopupModel'
+import { periodLabel } from '@/utils/favoriteHistory'
+import { t } from '@/locales'
 import { buildFriendLocationPopupModel } from './friendPopupModel'
 import { buildTimelineStackItems } from '../timelineStackContent'
 import {
@@ -190,6 +192,18 @@ describe('map popup models', () => {
     }, { timezone })
 
     expect(model.rows.some((row) => row.label === 'Battery')).toBe(false)
+  })
+
+  it('explains favorite validity and current status in separate translated rows', () => {
+    const favorite = { name: 'Station', validFrom: null, validUntil: null }
+    const model = buildFavoriteManagementPopupModel({ ...favorite,
+      periodText: periodLabel(favorite, t, value => value),
+      statusText: t('favoriteHistory.statusName.ACTIVE')
+    })
+    expect(model.rows).toEqual([
+      { label: 'When it applies', value: 'No date limits' },
+      { label: 'Status', value: 'Currently valid' }
+    ])
   })
 
   it('builds favorite management model variants', () => {

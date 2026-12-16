@@ -147,6 +147,7 @@
         />
 
         <TimelineLocationEditDialogs
+            ref="locationEditDialogs"
             :favorite-visible="showFavoriteDialog"
             :selected-favorite="selectedFavorite"
             :geocoding-visible="showGeocodingEditDialog"
@@ -155,8 +156,11 @@
             :regeneration-type="timelineRegenerationType"
             :current-job-id="currentJobId"
             :job-progress="jobProgress"
+            :rename-visit="renameVisit"
             @save-favorite="handleFavoriteDialogSave"
             @close-favorite="closeFavoriteEditor"
+            @edit-favorite-version="openFavoriteVersionEditor"
+            @history-changed="reloadCurrentRange"
             @save-geocoding="handleSaveGeocoding"
             @close-geocoding="closeGeocodingDialog"
         />
@@ -225,6 +229,7 @@ const timezone = useTimezone()
 import { useAuthStore } from '@/stores/auth'
 import { useDateRangeStore } from '@/stores/dateRange'
 import { useFavoritesStore } from '@/stores/favorites'
+import { hasOtherHistoryPeriods } from '@/utils/favoriteHistory'
 import { useLocationStore } from '@/stores/location'
 import { useTimelineStore } from '@/stores/timeline'
 import { useHighlightStore } from '@/stores/highlight'
@@ -247,6 +252,7 @@ const timelineFiltersStore = useTimelineFiltersStore()
 const confirm = useConfirm()
 
 const timelineSplitLayoutRef = ref(null)
+const locationEditDialogs = ref(null)
 
 const {
   showFavoriteDialog,
@@ -263,11 +269,14 @@ const {
   editGeocodingData,
   closeGeocodingDialog,
   handleSaveGeocoding,
-  handleRenameStay
+  handleRenameStay,
+  renameVisit,
+  openFavoriteVersionEditor
 } = useTimelineLocationEditing({
   onFavoriteSaved: (data) => {
     timelineStore.applyStayFavoriteUpdate(data)
   },
+  onCorrectionSaved: (result) => handleTimelineEditSubmitted(result),
   onGeocodingSaved: (oldGeocodingId, updated) => {
     timelineStore.applyStayGeocodingUpdate(oldGeocodingId, updated)
   }
@@ -516,12 +525,17 @@ const handleFavoriteDelete = (favorite) => {
     return
   }
 
+  if (hasOtherHistoryPeriods(favorite, [...favoritePlaces.value.points, ...favoritePlaces.value.areas])) {
+    locationEditDialogs.value.openHistory(favorite, 'delete')
+    return
+  }
+
   confirm.require({
-    message: t('timeline.page.favorite.deleteConfirm.message'),
+    message: t('favoriteHistory.ux.singleDelete', { name: favorite.name }),
     header: t('timeline.page.favorite.deleteConfirm.header'),
     icon: 'pi pi-exclamation-triangle',
     accept: () => {
-      const action = () => favoritesStore.deleteFavorite(favorite.id)
+      const action = () => favoritesStore.deleteFavorite(favorite.id, favorite.historyRevision)
 
       withTimelineRegeneration(action, {
         modalType: 'favorite-delete',

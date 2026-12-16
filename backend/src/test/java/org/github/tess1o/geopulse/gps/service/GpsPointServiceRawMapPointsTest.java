@@ -160,7 +160,8 @@ class GpsPointServiceRawMapPointsTest {
         LocationPointResolver resolver = mock(LocationPointResolver.class);
 
         when(repository.findByIdOptional(55L)).thenReturn(Optional.of(point));
-        when(resolver.resolveLocationWithReferences(userId, point.getCoordinates()))
+        // Named with the favorites valid when the point was recorded
+        when(resolver.resolveLocationWithReferences(userId, point.getCoordinates(), point.getTimestamp()))
                 .thenReturn(LocationResolutionResult.fromFavorite("Home", 7L, 1.327900, 103.804500));
 
         RawGpsPointLocationDTO result = createService(repository, resolver)

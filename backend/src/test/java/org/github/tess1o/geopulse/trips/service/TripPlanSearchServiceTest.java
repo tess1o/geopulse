@@ -66,7 +66,7 @@ class TripPlanSearchServiceTest {
                 .country("Germany")
                 .build();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("berlin"), eq(6)))
+        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("berlin"), eq(6), any(java.time.Instant.class)))
                 .thenReturn(List.of(favorite));
         when(geocodingRepository.findByDisplayNameContaining(eq(userId), eq("berlin"), eq(6)))
                 .thenReturn(List.of(geocoding));
@@ -97,7 +97,7 @@ class TripPlanSearchServiceTest {
                 .providerName("Photon")
                 .build();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("cafe"), eq(10)))
+        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("cafe"), eq(10), any(java.time.Instant.class)))
                 .thenReturn(List.of(favorite));
         when(geocodingRepository.findByDisplayNameContaining(eq(userId), eq("cafe"), eq(10)))
                 .thenReturn(List.of());
@@ -118,7 +118,7 @@ class TripPlanSearchServiceTest {
 
         FavoritesEntity favorite = createFavorite(3L, "Local Park", 48.856613, 2.352222, FavoriteLocationType.POINT);
 
-        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("park"), eq(8)))
+        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("park"), eq(8), any(java.time.Instant.class)))
                 .thenReturn(List.of(favorite));
         when(geocodingRepository.findByDisplayNameContaining(eq(userId), eq("park"), eq(8)))
                 .thenReturn(List.of());
@@ -140,7 +140,7 @@ class TripPlanSearchServiceTest {
     void search_shouldReportOkWithEmptyResultsWhenProviderFindsNothing() {
         UUID userId = UUID.randomUUID();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("nowhere"), eq(4)))
+        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("nowhere"), eq(4), any(java.time.Instant.class)))
                 .thenReturn(List.of());
         when(geocodingRepository.findByDisplayNameContaining(eq(userId), eq("nowhere"), eq(4)))
                 .thenReturn(List.of());
@@ -160,7 +160,7 @@ class TripPlanSearchServiceTest {
     void search_shouldReportDisabledWhenNoProviderIsConfigured() {
         UUID userId = UUID.randomUUID();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt()))
+        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt(), any(java.time.Instant.class)))
                 .thenReturn(List.of());
         when(geocodingRepository.findByDisplayNameContaining(any(), eq("paris"), anyInt()))
                 .thenReturn(List.of());
@@ -179,7 +179,7 @@ class TripPlanSearchServiceTest {
     void search_shouldExplainPublicNominatimHostRestriction() {
         UUID userId = UUID.randomUUID();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt()))
+        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt(), any(java.time.Instant.class)))
                 .thenReturn(List.of());
         when(geocodingRepository.findByDisplayNameContaining(any(), eq("paris"), anyInt()))
                 .thenReturn(List.of());
@@ -200,7 +200,7 @@ class TripPlanSearchServiceTest {
     void search_shouldReportDisabledWhenFallbackWrapsAnUnknownProvider() {
         UUID userId = UUID.randomUUID();
 
-        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt()))
+        when(favoritesRepository.findByUserIdAndNameContaining(any(), eq("paris"), anyInt(), any(java.time.Instant.class)))
                 .thenReturn(List.of());
         when(geocodingRepository.findByDisplayNameContaining(any(), eq("paris"), anyInt()))
                 .thenReturn(List.of());
@@ -214,6 +214,23 @@ class TripPlanSearchServiceTest {
         PlanSearchResponseDto response = service.search(userId, "paris", null, null, 2);
 
         assertThat(response.getExternalStatus()).isEqualTo(PlanSearchExternalStatus.DISABLED);
+    }
+
+    @Test
+    void keepsDistinctVersionsWithTheSameNameAndCoordinates() {
+        UUID userId = UUID.randomUUID();
+        var old = createFavorite(1L, "Cafe", 50, 30, FavoriteLocationType.POINT);
+        old.setValidUntil(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        var next = createFavorite(2L, "Cafe", 50, 30, FavoriteLocationType.POINT);
+        next.setValidFrom(old.getValidUntil());
+        when(favoritesRepository.findByUserIdAndNameContaining(eq(userId), eq("cafe"), anyInt(), any()))
+                .thenReturn(List.of(old, next));
+        when(geocodingRepository.findByDisplayNameContaining(eq(userId), eq("cafe"), anyInt())).thenReturn(List.of());
+        when(geocodingProviderFactory.forwardSearch(eq("cafe"), any(), anyInt()))
+                .thenReturn(Uni.createFrom().item(List.of()));
+        var result = service.search(userId, "cafe", null, null, 10,
+                java.time.Instant.parse("2026-06-01T00:00:00Z"));
+        assertThat(result.getResults()).extracting(item -> item.getFavoriteId()).containsExactly(2L, 1L);
     }
 
     private FavoritesEntity createFavorite(Long id, String name, double latitude, double longitude, FavoriteLocationType type) {

@@ -137,7 +137,7 @@ export default {
         updating: 'Bijwerken...',
         updateButton: '{count} items bijwerken',
         toasts: {
-            queuedDetail: '{count} bewerkingen in de wachtrij geplaatst. Gebruik Alles Opslaan om ze toe te passen.',
+            queuedDetail: "{count} bewerkingen klaargezet. Gebruik Alles toepassen.",
             completeSummary: 'Bulk Bijwerken Voltooid',
             partialDetail: 'Bijgewerkt {success} van {total} items ({failed} mislukt)',
             successDetail: 'Succesvol {count} {itemType} bijgewerkt',

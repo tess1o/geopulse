@@ -75,8 +75,7 @@ class LocationPointResolverCacheTest {
         ReverseGeocodingManagementService managementService = mock(ReverseGeocodingManagementService.class);
         GeocodingConfigurationService configurationService = mock(GeocodingConfigurationService.class);
 
-        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList())).thenReturn(Map.of(
-                point.getX() + "," + point.getY(),
+        when(favoriteLocationService.findByPointsBatch(eq(userId), anyList(), anyList())).thenReturn(List.of(
                 new FavoriteLocationsDto(
                         List.of(FavoritePointDto.builder().id(7L).name("Point favorite").build()),
                         List.of(FavoriteAreaDto.builder().id(8L).name("Area favorite").build())

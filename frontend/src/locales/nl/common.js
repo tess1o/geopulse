@@ -5,6 +5,7 @@
  * speculative entries.
  */
 export default {
+    close: 'Sluiten',
     clipboard: {
         copied: 'Gekopieerd',
         copyFailed: 'Kopiëren mislukt',

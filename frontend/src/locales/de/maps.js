@@ -151,6 +151,8 @@ export default {
             accuracy: 'Genauigkeit'
         },
         favorite: {
+            applies: "Gilt im Zeitraum",
+            status: "Status",
             pendingName: 'Neuer Favorit',
             name: 'Favorit',
             pendingArea: 'Neuer Bereich',

@@ -154,6 +154,8 @@ export default {
             accuracy: 'Nauwkeurigheid'
         },
         favorite: {
+            applies: "Wanneer dit geldt",
+            status: "Status",
             pendingName: 'Nieuwe favoriet',
             name: 'Favoriet',
             pendingArea: 'Nieuw gebied',

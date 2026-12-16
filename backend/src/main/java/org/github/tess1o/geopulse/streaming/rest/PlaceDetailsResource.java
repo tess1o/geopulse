@@ -225,8 +225,9 @@ public class PlaceDetailsResource {
     @RolesAllowed({"USER", "ADMIN"})
     @APIResponse(responseCode = "204", description = "Place name updated")
     @Operation(summary = "Rename a place",
-            description = "Renames a favorite place. Reverse-geocoded locations cannot be renamed here; edit them "
-                    + "with `PUT /api/v1/geocoding/{id}`.")
+            description = "Renames one version of a favorite place, keeping its city, country, location and period. "
+                    + "Every visit named after this version gets the new name. Reverse-geocoded locations cannot be "
+                    + "renamed here; edit them with `PUT /api/v1/geocoding/{id}`.")
     public RestResponse<Void> updatePlaceName(
             @Parameter(description = "Must be `favorite`.", example = "favorite")
             @PathParam("type") String type,
@@ -237,7 +238,8 @@ public class PlaceDetailsResource {
         UUID userId = currentUserService.getCurrentUserId();
         log.info("Update place name request from user {} for {}:{}", userId, type, id);
 
-        boolean updated = placeDetailsService.updatePlaceName(type, id, userId, request.name().trim());
+        boolean updated = placeDetailsService.updatePlaceName(type, id, userId, request.name().trim(),
+                request.expectedRevision());
         if (!updated) {
             throw new GeoPulseException(PLACE_RENAME_NOT_ALLOWED,
                     "Only favorite locations can be renamed");

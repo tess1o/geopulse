@@ -65,7 +65,7 @@
         </template>
         <template v-else-if="action.id === 'SET_PLACE'">
           <small>{{ t('timeline.edit.locationHint') }}</small>
-          <TimelinePlacePicker v-model="form.place" :current="currentPlace" :lookup-at="currentPlace"
+          <TimelinePlacePicker v-model="form.place" :current="currentPlace" :visit-at="interval.start" :lookup-at="currentPlace"
             :reference="currentPlace" map-id="timeline-edit-place-map" />
         </template>
 
@@ -95,7 +95,7 @@
           </small>
           <small>{{ t('timeline.edit.splitStayHint', { location: item.locationName }) }}</small>
           <h4 class="edit-question">{{ t('timeline.edit.splitStayQuestion') }}</h4>
-          <TimelinePlacePicker v-model="form.place" :lookup-at="currentPlace" :reference="currentPlace"
+          <TimelinePlacePicker v-model="form.place" :visit-at="fromPickerDate(form.splitAt)" :lookup-at="currentPlace" :reference="currentPlace"
             :reference-caption="t('timeline.edit.place.splitReferenceCaption')" map-id="timeline-edit-split-map" />
         </template>
         <template v-else-if="action.id === 'MERGE'">

@@ -15,7 +15,9 @@ import org.github.tess1o.geopulse.streaming.service.TimelineJobProgressService;
 import org.locationtech.jts.geom.Point;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -54,27 +56,21 @@ public class LocationPointResolver {
     }
 
     /**
-     * Enhanced location resolution that returns both the name and source references.
-     * This method provides referential integrity for timeline persistence.
+     * Enhanced location resolution that returns both the name and source references, with the favorites that apply
+     * now. This method provides referential integrity for timeline persistence.
      */
     public LocationResolutionResult resolveLocationWithReferences(UUID userId, Point point) {
-        FavoriteLocationsDto favorite = favoriteLocationService.findByPoint(userId, point);
+        return resolveLocationWithReferences(userId, point, Instant.now());
+    }
 
-        if (favorite != null && (!favorite.getPoints().isEmpty() || !favorite.getAreas().isEmpty())) {
-            // Found a favorite location. Prefer an area when both kinds are
-            // returned: the area expresses the user's broader place intent.
-            if (!favorite.getAreas().isEmpty()) {
-                var favoriteArea = favorite.getAreas().getFirst();
-                return LocationResolutionResult.fromFavorite(favoriteArea.getName(), favoriteArea.getId());
-            } else if (!favorite.getPoints().isEmpty()) {
-                var favoritePoint = favorite.getPoints().getFirst();
-                return LocationResolutionResult.fromFavorite(
-                        favoritePoint.getName(),
-                        favoritePoint.getId(),
-                        favoritePoint.getLatitude(),
-                        favoritePoint.getLongitude()
-                );
-            }
+    /**
+     * Location resolution with the favorites valid at {@code at}: for a place visited then, such as a stay that
+     * started at {@code at}.
+     */
+    public LocationResolutionResult resolveLocationWithReferences(UUID userId, Point point, Instant at) {
+        LocationResolutionResult favorite = fromFavorite(favoriteLocationService.findByPoint(userId, point, at));
+        if (favorite != null) {
+            return favorite;
         }
 
         // No favorite found, reuse cached geocoding before making an external provider call.
@@ -113,7 +109,8 @@ public class LocationPointResolver {
     }
 
     /**
-     * Batch location resolution with rate limiting for external geocoding API and progress tracking, in one chunk.
+     * Batch location resolution with rate limiting for external geocoding API and progress tracking, in one chunk, with
+     * the favorites that apply now.
      * For many coordinates, resolve them chunk by chunk ({@link #startBatch}, {@link #resolveChunk},
      * {@link #finishBatch}) so the lookups and results of only one chunk are in memory at a time.
      *
@@ -129,8 +126,14 @@ public class LocationPointResolver {
         }
         List<Point> uniqueCoordinates = new ArrayList<>(new LinkedHashSet<>(coordinates));
         LocationBatch batch = startBatch(userId, jobId, uniqueCoordinates.size());
-        Map<String, LocationResolutionResult> results = resolveChunk(batch, uniqueCoordinates);
+        Instant now = Instant.now();
+        List<LocationResolutionResult> resolved =
+                resolveChunk(batch, uniqueCoordinates, Collections.nCopies(uniqueCoordinates.size(), now));
         finishBatch(batch);
+        Map<String, LocationResolutionResult> results = new HashMap<>();
+        for (int i = 0; i < uniqueCoordinates.size(); i++) {
+            results.put(coordinateKey(uniqueCoordinates.get(i)), resolved.get(i));
+        }
         return results;
     }
 
@@ -151,51 +154,44 @@ public class LocationPointResolver {
     }
 
     /**
-     * Resolves one chunk of a batch: favorites first, then the geocoding cache, then the external provider.
-     * Coordinates repeated within the chunk are resolved once.
+     * Resolves one chunk of a batch: favorites first, each point among the favorites valid at its instant (a stay's
+     * start), then the geocoding cache, then the external provider. Coordinates repeated within the chunk are geocoded
+     * once.
      *
-     * @return the chunk's results, keyed by {@link #coordinateKey}
+     * @param instants when each point was visited, in the order of {@code coordinates}
+     * @return the result of each point, in the order of {@code coordinates}
      */
-    public Map<String, LocationResolutionResult> resolveChunk(LocationBatch batch, List<Point> coordinates) {
+    public List<LocationResolutionResult> resolveChunk(LocationBatch batch, List<Point> coordinates,
+                                                       List<Instant> instants) {
         if (coordinates.isEmpty()) {
-            return Map.of();
+            return List.of();
         }
         long startTime = System.currentTimeMillis();
         UUID userId = batch.userId;
-        List<Point> uniqueCoordinates = new ArrayList<>(new LinkedHashSet<>(coordinates));
-        log.debug("Resolving {} unique coordinates for user {}", uniqueCoordinates.size(), userId);
+        log.debug("Resolving {} coordinates for user {}", coordinates.size(), userId);
 
         // Step 1: Batch check for favorite locations
-        Map<String, FavoriteLocationsDto> favoriteResults = favoriteLocationService.findByPointsBatch(userId, uniqueCoordinates);
+        List<FavoriteLocationsDto> favoriteResults =
+                favoriteLocationService.findByPointsBatch(userId, coordinates, instants);
 
-        Map<String, LocationResolutionResult> results = new HashMap<>();
-        List<Point> needGeocoding = new ArrayList<>();
-
-        for (Point point : uniqueCoordinates) {
-            String coordKey = coordinateKey(point);
-            FavoriteLocationsDto favorite = favoriteResults.get(coordKey);
-
-            // Areas take precedence over point favorites because a stay can be near a saved point while still
-            // belonging to a larger saved area.
-            if (favorite != null && !favorite.getAreas().isEmpty()) {
-                var favoriteArea = favorite.getAreas().getFirst();
-                results.put(coordKey, LocationResolutionResult.fromFavorite(favoriteArea.getName(), favoriteArea.getId()));
-            } else if (favorite != null && !favorite.getPoints().isEmpty()) {
-                var favoritePoint = favorite.getPoints().getFirst();
-                results.put(coordKey, LocationResolutionResult.fromFavorite(
-                        favoritePoint.getName(),
-                        favoritePoint.getId(),
-                        favoritePoint.getLatitude(),
-                        favoritePoint.getLongitude()));
+        List<LocationResolutionResult> resolved = new ArrayList<>(coordinates.size());
+        Set<Point> geocodingCoordinates = new LinkedHashSet<>();
+        for (int i = 0; i < coordinates.size(); i++) {
+            LocationResolutionResult favorite = fromFavorite(favoriteResults.get(i));
+            resolved.add(favorite);
+            if (favorite == null) {
+                geocodingCoordinates.add(coordinates.get(i));
             } else {
-                needGeocoding.add(point);
+                batch.favoritesResolved++;
             }
         }
-        batch.favoritesResolved += results.size();
+        List<Point> needGeocoding = new ArrayList<>(geocodingCoordinates);
 
         if (needGeocoding.isEmpty()) {
-            return results;
+            return resolved;
         }
+        // Geocoded places, by coordinate: they do not depend on when the place was visited.
+        Map<String, LocationResolutionResult> results = new HashMap<>();
 
         updateGeocodingProgress(batch, "resolvedFromFavorites", "Resolved " + batch.favoritesResolved + " locations from favorites",
                 needGeocoding.size());
@@ -249,17 +245,45 @@ public class LocationPointResolver {
         }
 
         // Step 5: Ensure all coordinates have results (fallback for any missing)
-        for (Point point : uniqueCoordinates) {
+        for (Point point : needGeocoding) {
             if (results.putIfAbsent(coordinateKey(point), LocationResolutionResult.fromGeocoding("Unknown Location", null)) == null) {
                 log.warn("No geocoding result found; using fallback");
                 batch.fallbacks++;
+            }
+        }
+        for (int i = 0; i < coordinates.size(); i++) {
+            if (resolved.get(i) == null) {
+                resolved.set(i, results.get(coordinateKey(coordinates.get(i))));
             }
         }
 
         log.debug("Chunk resolved in {} s; batch so far: {} favorites, {} cached, {} external, {} fallbacks",
                 (System.currentTimeMillis() - startTime) / 1000.0d,
                 batch.favoritesResolved, batch.cachedResolved, batch.externalCompleted, batch.fallbacks);
-        return results;
+        return resolved;
+    }
+
+    /**
+     * The place a favorite match names, or null without one. Areas take precedence over point favorites because a
+     * stay can be near a saved point while still belonging to a larger saved area.
+     */
+    private static LocationResolutionResult fromFavorite(FavoriteLocationsDto favorite) {
+        if (favorite == null) {
+            return null;
+        }
+        if (!favorite.getAreas().isEmpty()) {
+            var favoriteArea = favorite.getAreas().getFirst();
+            return LocationResolutionResult.fromFavorite(favoriteArea.getName(), favoriteArea.getId());
+        }
+        if (!favorite.getPoints().isEmpty()) {
+            var favoritePoint = favorite.getPoints().getFirst();
+            return LocationResolutionResult.fromFavorite(
+                    favoritePoint.getName(),
+                    favoritePoint.getId(),
+                    favoritePoint.getLatitude(),
+                    favoritePoint.getLongitude());
+        }
+        return null;
     }
 
     /** Reports the batch as complete. */

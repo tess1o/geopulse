@@ -23,4 +23,8 @@ public class LocationSearchResultDTO {
     private Long id;                    // For places only (favorite or geocoding ID)
     private String country;             // For cities
     private int visitCount;             // Preview metric for ranking
+    /** For a favorite: start of the period it applies to, inclusive; absent when unbounded. */
+    private java.time.Instant validFrom;
+    /** For a favorite: end of the period it applies to, exclusive; absent when unbounded. */
+    private java.time.Instant validUntil;
 }

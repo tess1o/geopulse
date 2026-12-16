@@ -22,10 +22,10 @@ class FavoritePolygonTest {
     }
     @Test void coversConcavePolygonAndBoundaryButNotItsEnvelope() {
         var area = FavoriteAreaDto.builder().id(1).geometry(shape()).build();
-        assertThat(FavoriteAreas.containing(point(30.005, 50.02, 0), List.of(area))).isSameAs(area);
-        assertThat(FavoriteAreas.containing(point(30.02, 50.02, 0), List.of(area))).isNull();
-        assertThat(FavoriteAreas.containing(point(30.01, 50.02, 0), List.of(area))).isSameAs(area);
-        assertThat(FavoriteAreas.containing(point(30, 50, 0), List.of(area))).isSameAs(area);
+        assertThat(FavoriteAreas.containing(point(30.005, 50.02, 0), List.of(area), null)).isSameAs(area);
+        assertThat(FavoriteAreas.containing(point(30.02, 50.02, 0), List.of(area), null)).isNull();
+        assertThat(FavoriteAreas.containing(point(30.01, 50.02, 0), List.of(area), null)).isSameAs(area);
+        assertThat(FavoriteAreas.containing(point(30, 50, 0), List.of(area), null)).isSameAs(area);
         assertThat(area.preparedGeometry()).isSameAs(area.preparedGeometry());
     }
     @Test void finalizesInsideFavoriteWhenAverageFallsInMissingCorner() {

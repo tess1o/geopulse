@@ -53,7 +53,7 @@ class TimelineLocationLookupServiceTest {
                 .geometry(GeoUtils.createRectangleFromLeafletBounds(50.20, 30.20, 50.10, 30.10))
                 .build();
 
-        when(favoritesRepository.findAllByPoint(eq(userId), any(), anyInt(), anyInt()))
+        when(favoritesRepository.findAllByPoint(eq(userId), any(), any(), anyInt(), anyInt()))
                 .thenReturn(List.of(campus));
         when(stayRepository.findLocationLookupStays(
                 eq(userId), any(), eq(100.0), eq(15.0)))
@@ -82,7 +82,7 @@ class TimelineLocationLookupServiceTest {
 
     @Test
     void returnsNearestFallbackStaysInAscendingDistanceOrderWhenThereIsNoMatch() {
-        when(favoritesRepository.findAllByPoint(eq(userId), any(), anyInt(), anyInt()))
+        when(favoritesRepository.findAllByPoint(eq(userId), any(), any(), anyInt(), anyInt()))
                 .thenReturn(List.of());
         when(stayRepository.findLocationLookupStays(
                 eq(userId), any(), eq(100.0), eq(15.0)))

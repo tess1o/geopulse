@@ -39,7 +39,8 @@ export const useLocationAnalyticsStore = defineStore('locationAnalytics', {
       try {
         this.searchResults = await apiService.get('/location-analytics/search', {
           q: query,
-          ...(type ? { type } : {})
+          ...(type ? { type } : {}),
+          ...(options.at ? { at: options.at } : {})
         }, options)
         return this.searchResults
       } catch (error) {

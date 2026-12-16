@@ -3,7 +3,12 @@ package org.github.tess1o.geopulse.favorites.model;
 import jakarta.persistence.*;
 import lombok.*;
 import org.github.tess1o.geopulse.user.model.UserEntity;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import org.locationtech.jts.geom.Geometry;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "favorite_locations")
@@ -51,4 +56,26 @@ public class FavoritesEntity {
     @Column(name = "merge_impact")
     @Builder.Default
     private Boolean mergeImpact = false;
+
+    /**
+     * Start of the period the favorite applies to, inclusive; null when it has always applied. Stays and favorite
+     * areas pick the favorite valid when the stay starts.
+     */
+    @Column(name = "valid_from")
+    private Instant validFrom;
+
+    /**
+     * End of the period the favorite applies to, exclusive; null while it still applies. Set when the favorite ends or
+     * a later version of the place replaces it.
+     */
+    @Column(name = "valid_until")
+    private Instant validUntil;
+
+    /**
+     * The history this favorite is a version of: the versions of one place over time, whose periods never overlap.
+     * A favorite saved without one starts a history of its own (a database trigger assigns it).
+     */
+    @Generated(event = EventType.INSERT, writable = true)
+    @Column(name = "history_id")
+    private UUID historyId;
 }

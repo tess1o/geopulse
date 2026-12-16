@@ -2,6 +2,7 @@
  * Shared strings (German).
  */
 export default {
+    close: 'Schließen',
     clipboard: {
         copied: 'Kopiert',
         copyFailed: 'Kopieren fehlgeschlagen',

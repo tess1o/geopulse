@@ -292,12 +292,14 @@ public class ActivityCorrectionService {
         Long favoriteId = segment.getFavoriteId();
         Long geocodingId = segment.getGeocodingId();
         String locationName = segment.getLocationName();
-        // A stay given only by coordinates takes the place known at those coordinates, as a GPS stay does.
+        // A stay given only by coordinates takes the place known at those coordinates when it starts, as a GPS stay
+        // does.
         if (favoriteId == null && geocodingId == null
                 && segment.getLatitude() != null && segment.getLongitude() != null) {
             var resolved = locationPointResolver.resolveLocationWithReferences(userId,
                     GeoUtils.createPoint(
-                            segment.getLongitude(), segment.getLatitude()));
+                            segment.getLongitude(), segment.getLatitude()),
+                    segment.getStartTime() != null ? segment.getStartTime() : Instant.now());
             favoriteId = resolved.getFavoriteId();
             geocodingId = resolved.getGeocodingId();
             if (locationName == null || locationName.isBlank()) {

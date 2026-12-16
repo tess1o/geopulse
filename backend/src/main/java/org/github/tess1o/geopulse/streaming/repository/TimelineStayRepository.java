@@ -366,6 +366,8 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
                 LEFT JOIN favorite_locations area
                   ON area.user_id = :userId
                  AND area.type = 'AREA'
+                 AND (area.valid_from IS NULL OR area.valid_from <= s.timestamp)
+                 AND (area.valid_until IS NULL OR s.timestamp < area.valid_until)
                  AND (
                        ST_Covers(area.geometry, s.location)
                        OR ST_DWithin(

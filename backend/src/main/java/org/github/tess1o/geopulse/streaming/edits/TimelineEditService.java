@@ -1020,7 +1020,7 @@ public class TimelineEditService {
                     Double longitude = stay.longitude() != null ? stay.longitude() : entity.getPlaceLongitude();
                     if (latitude != null && longitude != null) {
                         var resolved = locationPointResolver.resolveLocationWithReferences(entity.getUser().getId(),
-                                GeoUtils.createPoint(longitude, latitude));
+                                GeoUtils.createPoint(longitude, latitude), entity.getAnchorStart());
                         return stay.toBuilder()
                                 .favoriteId(resolved.getFavoriteId()).geocodingId(resolved.getGeocodingId())
                                 .locationName(resolved.getLocationName() != null
@@ -1037,11 +1037,19 @@ public class TimelineEditService {
                 .build();
     }
 
+    /** Whether a place edit names this visit itself instead of taking the place's name. */
+    private static boolean customName(SetPlacePayload place) {
+        return Boolean.TRUE.equals(place.locationNameCustom()) && place.locationName() != null
+                && !place.locationName().isBlank();
+    }
+
     private SetPlacePayload setPlaceForCommand(TimelineEditEntity entity, SetPlacePayload place) {
         FavoritesEntity favorite = entity.getPlaceFavorite();
         ReverseGeocodingLocationEntity geocoding = entity.getPlaceGeocoding();
         String locationName = place.locationName();
-        if (favorite != null) {
+        if (customName(place)) {
+            // A name for this visit only: the place keeps its own
+        } else if (favorite != null) {
             locationName = favorite.getName();
         } else if (geocoding != null) {
             locationName = geocoding.getDisplayName();
@@ -1113,7 +1121,7 @@ public class TimelineEditService {
                 firstNonNull(payload.geocodingId(), request.getGeocodingId()),
                 firstNonNull(payload.latitude(), request.getLatitude()),
                 firstNonNull(payload.longitude(), request.getLongitude()),
-                firstNonNull(payload.locationName(), request.getPlaceName()), false);
+                firstNonNull(payload.locationName(), request.getPlaceName()), customName(payload));
         if (place.latitude() == null || place.longitude() == null) {
             throw new GeoPulseException(INVALID_TIMELINE_REQUEST, "Choose a place with valid coordinates");
         }
@@ -1222,7 +1230,8 @@ public class TimelineEditService {
         if (favorite != null) {
             resolvedFavorite = favorite.getId();
             if (!customName) resolvedName = favorite.getName();
-            if (favorite.getGeometry() != null && !favorite.getGeometry().isEmpty()) {
+            if ((!customName || (latitude == null && longitude == null))
+                    && favorite.getGeometry() != null && !favorite.getGeometry().isEmpty()) {
                 var point = favorite.getGeometry().getInteriorPoint();
                 resolvedLatitude = point.getY();
                 resolvedLongitude = point.getX();

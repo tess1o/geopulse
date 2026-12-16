@@ -72,24 +72,44 @@ public class AsyncTimelineGenerationService {
      * after it finishes); null only when neither exists
      */
     public UUID requestFullRegeneration(UUID userId) {
-        rebuildRequestRepository.requestIndependently(userId, StreamingTimelineGenerationService.DEFAULT_START_DATE);
+        return requestRegeneration(userId, StreamingTimelineGenerationService.DEFAULT_START_DATE).jobId();
+    }
+
+    /**
+     * Regeneration from {@code from} on, after a change that affects the timeline from then (a favorite that applies
+     * from a date), as {@link #requestFullRegeneration} does for the whole timeline.
+     *
+     * @return the job to follow and whether it is a job that was already running (the change is applied after it);
+     * no job when neither exists
+     */
+    public RegenerationRequest requestRegeneration(UUID userId, Instant from) {
+        boolean full = !from.isAfter(StreamingTimelineGenerationService.DEFAULT_START_DATE);
+        rebuildRequestRepository.requestIndependently(userId, from);
         // A second attempt covers the running job finishing between the failed start and the lookup.
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                return regenerateTimelineAsync(userId);
+                return new RegenerationRequest(full ? regenerateTimelineAsync(userId)
+                        : regenerateTimelineFromTimestampAsync(userId, from), false);
             } catch (IllegalStateException e) {
                 var activeJob = jobProgressService.getUserActiveJob(userId);
                 if (activeJob.isPresent()) {
                     UUID activeJobId = activeJob.get().getJobId();
                     log.info("Timeline job {} is already running for user {}; the regeneration runs after it",
                             activeJobId, userId);
-                    queuePendingRegeneration(userId, StreamingTimelineGenerationService.DEFAULT_START_DATE);
-                    return activeJobId;
+                    queuePendingRegeneration(userId, from);
+                    return new RegenerationRequest(activeJobId, true);
                 }
             }
         }
         log.info("Could not start a regeneration job for user {} now; the real-time job will run it", userId);
-        return null;
+        return new RegenerationRequest(null, true);
+    }
+
+    /**
+     * @param jobId  the job to follow, or null when the real-time job applies the change later
+     * @param queued whether the change waits for another job or the real-time job instead of running in its own
+     */
+    public record RegenerationRequest(UUID jobId, boolean queued) {
     }
 
     /**

@@ -479,6 +479,7 @@ import {useToast} from "primevue/usetoast"
 import ContextMenu from 'primevue/contextmenu'
 import ManualRoutesLayer from '@/components/maps/layers/ManualRoutesLayer.vue'
 import { pointsInViewport } from '@/utils/timelineReconstructionContext'
+import { appliesAt, favoritesForPeriod } from '@/utils/favoriteHistory'
 import ConfirmDialog from 'primevue/confirmdialog'
 import {useTimelineRegeneration} from '@/composables/useTimelineRegeneration'
 import { usePhotoMapMarkersRuntime } from '@/maps/runtime/usePhotoMapMarkersRuntime'
@@ -1849,7 +1850,7 @@ const initAreaDrawControl = () => {
 }
 
 // Dialog handlers
-const onFavoritePointSubmit = (favoriteData) => {
+const onFavoritePointSubmit = (favoriteData, period = {}) => {
   if (props.readOnly) {
     closeAddFavoritePoint()
     showReadOnlyToast()
@@ -1876,14 +1877,12 @@ const onFavoritePointSubmit = (favoriteData) => {
     type: 'point'
   }
 
-  // Close the add favorite dialog
-  closeAddFavoritePoint()
-
   // Use the composable to handle the timeline regeneration
   const action = () => favoritesStore.addPointToFavorites(
     newFavorite.name,
     newFavorite.lat,
-    newFavorite.lon
+    newFavorite.lon,
+    period
   )
 
   withTimelineRegeneration(action, {
@@ -1891,12 +1890,13 @@ const onFavoritePointSubmit = (favoriteData) => {
     successMessage: 'Favorite point added. Timeline is regenerating.',
     errorMessage: 'Failed to add favorite point.',
     onSuccess: () => {
+      closeAddFavoritePoint()
       toggleFavorites(true)
     }
   })
 }
 
-const onFavoriteAreaSubmit = (favoriteData) => {
+const onFavoriteAreaSubmit = (favoriteData, period = {}) => {
   if (props.readOnly) {
     closeAddFavoriteArea()
     showReadOnlyToast()
@@ -1924,7 +1924,8 @@ const onFavoriteAreaSubmit = (favoriteData) => {
     newFavorite.northEastLon,
     newFavorite.southWestLat,
     newFavorite.southWestLon,
-    newFavorite.geometry
+    newFavorite.geometry,
+    period
   )
 
   withTimelineRegeneration(action, {
@@ -1991,8 +1992,39 @@ const pathDataToSegments = (pathData) => {
   return []
 }
 
+// All versions of all favorites: a place that changed over time has one per period
+const allFavoritesData = computed(() => {
+  const storeFavorites = favoritesStore.favoritePlaces
+  const propsFavorites = props.favoritePlaces
+
+  if (propsFavorites) {
+    // Convert from store structure {areas: [], points: []} to flat array
+    if (propsFavorites.areas || propsFavorites.points) {
+      return [...(propsFavorites.areas || []), ...(propsFavorites.points || [])]
+    }
+    return Array.isArray(propsFavorites) ? propsFavorites : []
+  }
+
+  if (props.isPublicView || props.readOnly) return []
+
+  if (storeFavorites) {
+    // Convert from store structure {areas: [], points: []} to flat array
+    if (storeFavorites.areas || storeFavorites.points) {
+      return [...(storeFavorites.areas || []), ...(storeFavorites.points || [])]
+    }
+    return Array.isArray(storeFavorites) ? storeFavorites : []
+  }
+
+  return []
+})
+
 const processedTimelineData = computed(() => {
-  return props.timelineData || timelineStore.timelineData || []
+  const versions = new Map(allFavoritesData.value.map(favorite => [favorite.id, favorite]))
+  return (props.timelineData || timelineStore.timelineData || []).map(item => {
+    const favorite = versions.get(item.favoriteId)
+    const at = item.timestamp || item.startTime
+    return favorite && at && !appliesAt(favorite, at) ? { ...item, favoriteOutsidePeriod: true } : item
+  })
 })
 
 // On vector maps a stay's weather is a badge on the stay marker (its samples sit
@@ -2081,27 +2113,23 @@ const showFocusedDayChip = computed(() => (
   && !(showDayLegend.value && dayColors.value?.mode === DAY_COLOR_MODES.DISTINCT)
 ))
 
+/** The period the map shows: the data window, or the picked days in the user's timezone. */
+const shownPeriod = computed(() => {
+  const window = dateRangeStore.dataWindow
+  if (window?.length === 2) return { start: window[0], end: window[1] }
+  if (dateRangeStore.hasDateRange && dateRangeStore.isValidRange) {
+    return timezone.createDateRangeUtc(dateRangeStore.dateRange[0], dateRangeStore.dateRange[1])
+  }
+  return null
+})
+
+// The favorites that apply during the shown period, and any a shown visit is named after; the others would sit on
+// top of each other at a place that changed, and pull the map's bounds towards places of other times
 const processedFavoritesData = computed(() => {
-  const storeFavorites = favoritesStore.favoritePlaces
-  const propsFavorites = props.favoritePlaces
-  
-  if (propsFavorites) {
-    // Convert from store structure {areas: [], points: []} to flat array
-    if (propsFavorites.areas || propsFavorites.points) {
-      return [...(propsFavorites.areas || []), ...(propsFavorites.points || [])]
-    }
-    return Array.isArray(propsFavorites) ? propsFavorites : []
-  }
-  
-  if (storeFavorites) {
-    // Convert from store structure {areas: [], points: []} to flat array
-    if (storeFavorites.areas || storeFavorites.points) {
-      return [...(storeFavorites.areas || []), ...(storeFavorites.points || [])]
-    }
-    return Array.isArray(storeFavorites) ? storeFavorites : []
-  }
-  
-  return []
+  const referenced = new Set(processedTimelineData.value
+    .map(item => item?.favoriteId)
+    .filter(id => id != null))
+  return favoritesForPeriod(allFavoritesData.value, shownPeriod.value, referenced)
 })
 
 const processedPlannedItemsData = computed(() => {

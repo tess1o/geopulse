@@ -1,3 +1,4 @@
+import favoriteHistory from './favoriteHistory.js'
 import missingActivity from './missingActivity.js'
 import nav from './nav.js'
 import common from './common.js'
@@ -43,6 +44,7 @@ import imports from './imports.js'
 import exports_ from './exports.js'
 
 export default {
+    favoriteHistory,
     missingActivity,
     nav,
     common,

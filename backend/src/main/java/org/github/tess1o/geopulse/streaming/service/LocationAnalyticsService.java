@@ -53,13 +53,18 @@ public class LocationAnalyticsService {
      * @return list of search results
      */
     public List<LocationSearchResultDTO> search(UUID userId, String query, String typeFilter) {
+        return search(userId, query, typeFilter, null);
+    }
+
+    public List<LocationSearchResultDTO> search(UUID userId, String query, String typeFilter, java.time.Instant at) {
         List<LocationSearchResultDTO> results = new ArrayList<>();
 
         // Search places (if no type filter or type=place)
         if (typeFilter == null || "place".equalsIgnoreCase(typeFilter)) {
             // Search favorites (limit to 10 results)
-            List<FavoritesEntity> favorites = favoritesRepository
-                    .findByUserIdAndNameContaining(userId, query, 10);
+            List<FavoritesEntity> favorites = at == null
+                    ? favoritesRepository.findByUserIdAndNameContaining(userId, query, 10)
+                    : favoritesRepository.findByUserIdAndNameContaining(userId, query, 10, at);
 
             for (FavoritesEntity favorite : favorites) {
                 var center = favorite.getGeometry() == null ? null : favorite.getGeometry().getInteriorPoint();
@@ -71,6 +76,8 @@ public class LocationAnalyticsService {
                         .id(favorite.getId())
                         .name(favorite.getName())
                         .displayName(favorite.getName())
+                        .validFrom(favorite.getValidFrom())
+                        .validUntil(favorite.getValidUntil())
                         .country(favorite.getCountry())
                         .visitCount((int) visitCount)
                         .build());
@@ -131,8 +138,16 @@ public class LocationAnalyticsService {
         }
 
         // Sort by visit count descending, limit to 20 results
+        var ranking = java.util.Comparator.comparingInt(LocationSearchResultDTO::getVisitCount).reversed();
+        if (at != null) {
+            ranking = java.util.Comparator.comparing((LocationSearchResultDTO result) ->
+                    "favorite".equals(result.getCategory()) &&
+                            ((result.getValidFrom() != null && at.isBefore(result.getValidFrom()))
+                                    || (result.getValidUntil() != null && !at.isBefore(result.getValidUntil()))))
+                    .thenComparing(ranking);
+        }
         return results.stream()
-                .sorted((a, b) -> Integer.compare(b.getVisitCount(), a.getVisitCount()))
+                .sorted(ranking)
                 .limit(20)
                 .toList();
     }

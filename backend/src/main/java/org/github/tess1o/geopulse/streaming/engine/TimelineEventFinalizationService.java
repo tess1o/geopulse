@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.streaming.engine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.favorites.model.FavoriteAreaDto;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.shared.service.LocationPointResolver;
 import org.github.tess1o.geopulse.shared.service.LocationResolutionResult;
@@ -74,12 +75,13 @@ public class TimelineEventFinalizationService {
         }
 
         Integer radiusMeters = config.getStaypointRadiusMeters();
+        List<FavoriteAreaDto> favoriteAreas = userState.favoriteAreasValidAt(firstPoint.getTimestamp());
         if (radiusMeters != null && FavoriteAreas.keepsPointsOutsideRadius(userState.getActivePoints(), centroid,
-                radiusMeters, userState.getFavoriteAreas())) {
+                radiusMeters, favoriteAreas)) {
             userState.getActiveExplanation().note(TimelineReason.of(TimelineReasons.FAVORITE_AREA));
         }
 
-        var anchorArea = FavoriteAreas.containing(firstPoint, userState.getFavoriteAreas());
+        var anchorArea = FavoriteAreas.containing(firstPoint, favoriteAreas, firstPoint.getTimestamp());
         if (anchorArea != null && !anchorArea.preparedGeometry().covers(
                 org.github.tess1o.geopulse.shared.geo.GeoUtils.createPoint(centroid.getLongitude(), centroid.getLatitude()))) {
             centroid = firstPoint;
@@ -142,16 +144,18 @@ public class TimelineEventFinalizationService {
         for (int from = 0; from < staysToPopulate.size(); from += locationChunkSize) {
             List<Stay> chunk = staysToPopulate.subList(from, Math.min(from + locationChunkSize, staysToPopulate.size()));
             List<Point> points = new ArrayList<>(chunk.size());
+            List<Instant> startTimes = new ArrayList<>(chunk.size());
             for (Stay stay : chunk) {
                 points.add(GeoUtils.createPoint(stay.getLongitude(), stay.getLatitude()));
+                startTimes.add(stay.getStartTime());
             }
 
-            Map<String, LocationResolutionResult> locationResults = locationPointResolver.resolveChunk(batch, points);
+            // A stay takes the favorite valid when it starts, so past visits keep the name of a replaced favorite.
+            List<LocationResolutionResult> locationResults = locationPointResolver.resolveChunk(batch, points, startTimes);
 
             // Populate each stay with its resolved location data
             for (int i = 0; i < chunk.size(); i++) {
-                LocationResolutionResult locationResult =
-                        locationResults.get(LocationPointResolver.coordinateKey(points.get(i)));
+                LocationResolutionResult locationResult = locationResults.get(i);
                 if (locationResult != null) {
                     updateStayLocation(chunk.get(i), locationResult);
                 } else {

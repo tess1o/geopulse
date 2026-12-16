@@ -4,12 +4,17 @@ import org.github.tess1o.geopulse.favorites.model.FavoriteAreaDto;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.streaming.model.domain.GPSPoint;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
 /**
  * How stay detection uses favorite areas: a point outside the stay radius still belongs to the stay when it is in the
  * same favorite area as the first stay point.
+ * <p>
+ * An area that applies for a period only is used by the stays that start in that period: every point of a stay is
+ * matched against the areas valid at the stay's first point, so a visit that goes on past the date an area is
+ * replaced stays one visit of the old area.
  */
 final class FavoriteAreas {
 
@@ -22,13 +27,14 @@ final class FavoriteAreas {
      */
     static boolean keepsPointsOutsideRadius(List<GPSPoint> stayPoints, GPSPoint centre, double radiusMeters,
                                             List<FavoriteAreaDto> favoriteAreas) {
-        FavoriteAreaDto centreArea = containing(stayPoints.isEmpty() ? centre : stayPoints.getFirst(), favoriteAreas);
+        GPSPoint anchor = stayPoints.isEmpty() ? centre : stayPoints.getFirst();
+        FavoriteAreaDto centreArea = containing(anchor, favoriteAreas, anchor.getTimestamp());
         if (centreArea == null) {
             return false;
         }
         return stayPoints.stream().anyMatch(point ->
                 centre.distanceTo(point) > radiusMeters + StreamingTimelineProcessor.DISTANCE_EPSILON_METERS
-                        && sameArea(containing(point, favoriteAreas), centreArea));
+                        && sameArea(containing(point, favoriteAreas, anchor.getTimestamp()), centreArea));
     }
 
     static boolean sameArea(FavoriteAreaDto first, FavoriteAreaDto second) {
@@ -50,10 +56,10 @@ final class FavoriteAreas {
     }
 
     /**
-     * The favorite area that contains the point, using polygon coverage, or null if none does. With the areas in
-     * {@link #mostSpecificFirst} order, the most specific one.
+     * The favorite area valid at {@code at} that contains the point, using polygon coverage, or null if none does.
+     * With the areas in {@link #mostSpecificFirst} order, the most specific one. A null {@code at} ignores validity.
      */
-    static FavoriteAreaDto containing(GPSPoint point, List<FavoriteAreaDto> favoriteAreas) {
+    static FavoriteAreaDto containing(GPSPoint point, List<FavoriteAreaDto> favoriteAreas, Instant at) {
         if (point == null || favoriteAreas == null || favoriteAreas.isEmpty()) {
             return null;
         }
@@ -64,7 +70,7 @@ final class FavoriteAreas {
         double lat = GeoUtils.roundCoordinate(point.getLatitude());
         org.locationtech.jts.geom.Point location = null;
         for (FavoriteAreaDto area : favoriteAreas) {
-            if (!area.boundsCover(lon, lat)) {
+            if (!area.appliesAt(at) || !area.boundsCover(lon, lat)) {
                 continue;
             }
             if (location == null) {

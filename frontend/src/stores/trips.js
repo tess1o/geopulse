@@ -433,6 +433,8 @@ export const useTripsStore = defineStore('trips', {
           params.longitude = normalizeLongitude(options.lon)
         }
 
+        if (options?.at) params.at = options.at
+
         if (Number.isFinite(options?.limit)) {
           params.limit = options.limit
         }

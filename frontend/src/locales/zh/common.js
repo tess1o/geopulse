@@ -1,4 +1,5 @@
 export default {
+    close: '关闭',
     clipboard: {
         copied: "已复制",
         copyFailed: "复制失败",

@@ -147,3 +147,15 @@ describe('location chooser', () => {
     expect(wrapper.find('.place-picker-legend').text()).toContain('Original visit: Gym')
   })
 })
+
+it('ranks versions at the visit time and keeps an explicitly selected inactive version with a hint', async () => {
+  const old = { ...gym, favoriteId: 10, locationName: 'Old gym', validUntil: '2026-01-01T00:00:00Z' }
+  const current = { ...gym, favoriteId: 11, locationName: 'New gym', validFrom: '2026-01-01T00:00:00Z' }
+  const wrapper = mountPicker({ suggestions: [current, old], visitAt: '2025-06-01T00:00:00Z' })
+  expect(wrapper.findAll('.place-picker-option')[0].text()).toContain('Old gym')
+  await wrapper.findAll('.place-picker-option')[1].trigger('click'); await syncSelection(wrapper)
+  expect(wrapper.props('modelValue')).toMatchObject({ favoriteId: 11, validFrom: current.validFrom })
+  expect(wrapper.find('[role="status"]').text()).toContain('does not apply at the visit time')
+  await wrapper.setProps({ visitAt: '2026-06-01T00:00:00Z' })
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+})

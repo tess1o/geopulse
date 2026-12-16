@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 import org.github.tess1o.geopulse.favorites.validation.ValidAreaBounds;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
+import java.time.Instant;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -38,6 +40,18 @@ public class AddAreaToFavoritesDto {
     @Schema(examples = "30.521")
     private Double southWestLon;
     private AreaGeometry geometry;
+
+    @Schema(description = "When the favorite starts to apply, inclusive. Absent for a favorite that has always applied.",
+            examples = "2026-11-06T00:00:00Z")
+    private Instant validFrom;
+
+    @Schema(description = "When the favorite stops applying, exclusive. Absent for a favorite that still applies.")
+    private Instant validUntil;
+
+    public AddAreaToFavoritesDto(String name, Double north, Double east, Double south, Double west,
+                                 AreaGeometry geometry) {
+        this(name, north, east, south, west, geometry, null, null);
+    }
 
     public AddAreaToFavoritesDto(String name, double north, double east, double south, double west) {
         this(name, north, east, south, west, null);

@@ -29,6 +29,12 @@ public class FavoritesDataDto {
         private String country;
         private Double latitude;
         private Double longitude;
+        /** Start of the period the favorite applies to, inclusive; absent when unbounded. */
+        private Instant validFrom;
+        /** End of the period the favorite applies to, exclusive; absent while it still applies. */
+        private Instant validUntil;
+        /** The history the favorite is a version of; absent in exports made before favorites had histories. */
+        private java.util.UUID historyId;
     }
     
     @Data
@@ -45,5 +51,11 @@ public class FavoritesDataDto {
         private Double northEastLongitude;
         private Double southWestLatitude;
         private Double southWestLongitude;
+        /** Start of the period the favorite applies to, inclusive; absent when unbounded. */
+        private Instant validFrom;
+        /** End of the period the favorite applies to, exclusive; absent while it still applies. */
+        private Instant validUntil;
+        /** The history the favorite is a version of; absent in exports made before favorites had histories. */
+        private java.util.UUID historyId;
     }
 }
