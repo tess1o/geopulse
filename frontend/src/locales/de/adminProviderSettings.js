@@ -75,6 +75,9 @@ export default {
         defaultTag: 'Standard',
         reset: 'Zurücksetzen',
         emptyProviderSettings: 'Für diesen Anbieter gibt es keine weiteren Einstellungen.',
+        proxySectionTitle: 'Proxy',
+        proxyNote: 'Wenn aktiviert, laufen alle Anfragen an Geocoding-Anbieter, auch an eigene Anbieter, über diesen SOCKS-Proxy, und der Proxy löst die Hostnamen der Anbieter auf. Ist der Proxy nicht erreichbar, schlagen Anfragen fehl, statt direkt zu verbinden. Nur Hosts in der Umgehungsliste verbinden direkt. Änderungen gelten ab der nächsten Anfrage.',
+        proxyPasswordPlaceholder: 'Proxy-Passwort eingeben',
         customProvidersSectionTitle: 'Eigene Anbieter',
         customProviderEnabledTag: 'Aktiviert',
         customProviderDisabledTag: 'Deaktiviert',
@@ -131,7 +134,11 @@ export default {
             cannotEnableWithoutCredential: '{provider} lässt sich ohne {credential} nicht aktivieren',
             primaryProviderNotEnabled: 'Der primäre Anbieter „{provider}“ ist nicht aktiviert. Aktiviere ihn zuerst oder wähle einen anderen Anbieter.',
             fallbackProviderNotEnabled: 'Der Ersatzanbieter „{provider}“ ist nicht aktiviert. Aktiviere ihn zuerst oder wähle einen anderen Anbieter.',
-            fallbackSameAsPrimary: 'Ersatzanbieter und primärer Anbieter dürfen nicht gleich sein'
+            fallbackSameAsPrimary: 'Ersatzanbieter und primärer Anbieter dürfen nicht gleich sein',
+            proxyHostRequired: 'Bei aktiviertem Proxy ist ein Proxy-Host erforderlich',
+            proxySocks4Password: 'SOCKS4 unterstützt keine Passwörter. Lösche das Proxy-Passwort oder verwende SOCKS5.',
+            proxySocks5Credentials: 'Die SOCKS5-Authentifizierung braucht Benutzername und Passwort',
+            proxyBypassInvalid: 'Nicht unterstützter Umgehungseintrag "{entry}". Verwende Hostnamen, IP-Adressen oder *-Platzhalter; CIDR-Bereiche, Ports und URLs werden nicht unterstützt.'
         },
         toasts: {
             settingsSavedDetail: '{count} Einstellungen gespeichert',

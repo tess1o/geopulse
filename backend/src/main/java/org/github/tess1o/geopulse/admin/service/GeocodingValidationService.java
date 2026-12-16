@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.admin.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.github.tess1o.geopulse.admin.dto.UpdateSettingRequest;
+import org.github.tess1o.geopulse.geocoding.proxy.GeocodingProxySettings;
 import org.github.tess1o.geopulse.geocoding.service.external.PhotonLanguageValidator;
 import org.github.tess1o.geopulse.geocoding.service.GeocodingProviderFactory;
 import org.github.tess1o.geopulse.geocoding.service.CustomGeocodingProviderService;
@@ -52,6 +53,15 @@ public class GeocodingValidationService {
 
         ValidationContext context = new ValidationContext(pendingMap, settingsService);
 
+        // Proxy settings depend on each other (type vs. password, user vs. password), so they are
+        // checked once as a group, against pending values plus what is already saved.
+        if (pendingMap.keySet().stream().anyMatch(key -> key.startsWith(GeocodingProxySettings.KEY_PREFIX))) {
+            String error = validateProxySettings(context);
+            if (error != null) {
+                return error;
+            }
+        }
+
         // Validate each change with full context
         for (UpdateSettingRequest change : changes) {
             String error = validateGeocodingChange(change.getKey(), change.getValue(), context);
@@ -72,6 +82,10 @@ public class GeocodingValidationService {
      * @return Error message if validation fails, null if validation passes
      */
     private String validateGeocodingChange(String key, String newValue, ValidationContext context) {
+        if (key.startsWith(GeocodingProxySettings.KEY_PREFIX)) {
+            return null; // validated as a group in validateGeocodingChanges
+        }
+
         // Validate provider enable/disable changes
         if (key.endsWith(".enabled")) {
             return validateProviderToggle(key, newValue, context);
@@ -93,6 +107,15 @@ public class GeocodingValidationService {
         }
 
         return null;
+    }
+
+    private String validateProxySettings(ValidationContext context) {
+        try {
+            GeocodingProxySettings.from(context::getValue);
+            return null;
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
     }
 
     private String validatePhotonLanguage(String newValue) {

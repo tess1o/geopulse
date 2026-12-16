@@ -240,6 +240,13 @@ config:
 | ChibiGeo API Key    | `config.geocoding.chibigeo.apiKey`    | `GEOPULSE_GEOCODING_CHIBIGEO_API_KEY`    | `""` (secret)                         |
 | ChibiGeo Language   | `config.geocoding.chibigeo.language`  | `GEOPULSE_GEOCODING_CHIBIGEO_LANGUAGE`   | `""`                                  |
 | ChibiGeo Delay      | `config.geocoding.chibigeo.delayMs`   | `GEOPULSE_GEOCODING_CHIBIGEO_DELAY_MS`   | `0`                                   |
+| Proxy Enabled       | `config.geocoding.proxy.enabled`      | `GEOPULSE_GEOCODING_PROXY_ENABLED`       | `false`                               |
+| Proxy Type          | `config.geocoding.proxy.type`         | `GEOPULSE_GEOCODING_PROXY_TYPE`          | `SOCKS5`                              |
+| Proxy Host          | `config.geocoding.proxy.host`         | `GEOPULSE_GEOCODING_PROXY_HOST`          | `""`                                  |
+| Proxy Port          | `config.geocoding.proxy.port`         | `GEOPULSE_GEOCODING_PROXY_PORT`          | `1080`                                |
+| Proxy Username      | `config.geocoding.proxy.username`     | `GEOPULSE_GEOCODING_PROXY_USERNAME`      | `""`                                  |
+| Proxy Password      | `config.geocoding.proxy.password`     | `GEOPULSE_GEOCODING_PROXY_PASSWORD`      | `""` (secret)                         |
+| Proxy Bypass Hosts  | `config.geocoding.proxy.nonProxyHosts`| `GEOPULSE_GEOCODING_PROXY_NON_PROXY_HOSTS` | `""`                                |
 
 **Example:**
 

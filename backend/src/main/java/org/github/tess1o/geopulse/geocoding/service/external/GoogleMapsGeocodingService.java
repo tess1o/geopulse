@@ -5,12 +5,14 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.GoogleMapsRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.geocoding.adapter.GoogleMapsResponseAdapter;
 import org.github.tess1o.geopulse.geocoding.exception.GeocodingException;
 import org.github.tess1o.geopulse.geocoding.model.common.FormattableGeocodingResult;
@@ -32,15 +34,18 @@ import java.util.function.Function;
 @Slf4j
 public class GoogleMapsGeocodingService {
 
-    private final GoogleMapsRestClient googleMapsClient;
+    private final GeocodingRestClientFactory clientFactory;
+    private final String baseUrl;
     private final GoogleMapsResponseAdapter adapter;
     private final GeocodingConfigurationService configService;
 
     @Inject
-    public GoogleMapsGeocodingService(@RestClient GoogleMapsRestClient googleMapsClient,
+    public GoogleMapsGeocodingService(GeocodingRestClientFactory clientFactory,
                                     GoogleMapsResponseAdapter adapter,
-                                    GeocodingConfigurationService configService) {
-        this.googleMapsClient = googleMapsClient;
+                                    GeocodingConfigurationService configService,
+                                    @ConfigProperty(name = "quarkus.rest-client.googlemaps-api.url") String baseUrl) {
+        this.clientFactory = clientFactory;
+        this.baseUrl = baseUrl;
         this.adapter = adapter;
         this.configService = configService;
     }
@@ -96,7 +101,7 @@ public class GoogleMapsGeocodingService {
         }
 
         String latlng = String.format("%.6f,%.6f", latitude, longitude);
-        return googleMapsClient.reverseGeocode(latlng, apiKey, "street_address|establishment", language)
+        return withClient(client -> client.reverseGeocode(latlng, apiKey, "street_address|establishment", language))
                 .map(response -> {
                     log.debug("Google Maps response received: status={}, results={}", response == null ? null : response.getStatus(), response == null || response.getResults() == null ? 0 : response.getResults().size());
                     return adapt.apply(response);
@@ -152,7 +157,7 @@ public class GoogleMapsGeocodingService {
         String bounds = buildBiasBounds(biasCenter);
         int safeLimit = Math.max(1, Math.min(limit, 20));
 
-        return googleMapsClient.forwardGeocode(safeQuery, apiKey, language, bounds)
+        return withClient(client -> client.forwardGeocode(safeQuery, apiKey, language, bounds))
                 .map(response -> mapSearchResponse(response, biasCenter, safeLimit))
                 .onFailure().transform(failure -> {
                     log.error("Google Maps forward search failed for query='{}'", safeQuery, failure);
@@ -235,5 +240,9 @@ public class GoogleMapsGeocodingService {
         double east = Math.min(180.0, lon + lonDelta);
 
         return String.format("%.6f,%.6f|%.6f,%.6f", south, west, north, east);
+    }
+
+    private <T> Uni<T> withClient(Function<GoogleMapsRestClient, Uni<T>> call) {
+        return clientFactory.withClient(GoogleMapsRestClient.class, GeocodingClientOptions.startupUrl(baseUrl), call);
     }
 }

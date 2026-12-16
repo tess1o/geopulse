@@ -6,11 +6,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.PhotonRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.exception.GeocodingException;
@@ -20,11 +21,9 @@ import org.github.tess1o.geopulse.geocoding.model.photon.PhotonResponse;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.locationtech.jts.geom.Point;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -37,40 +36,34 @@ public class PhotonGeocodingService {
 
     private final PhotonResponseAdapter adapter;
     private final GeocodingConfigurationService configService;
+    private final GeocodingRestClientFactory clientFactory;
     private final String defaultUrl;
 
     protected PhotonGeocodingService() {
         this.adapter = null;
         this.configService = null;
+        this.clientFactory = null;
         this.defaultUrl = null;
     }
 
     @Inject
     public PhotonGeocodingService(PhotonResponseAdapter adapter,
                                   GeocodingConfigurationService configService,
+                                  GeocodingRestClientFactory clientFactory,
                                   @ConfigProperty(name = "quarkus.rest-client.photon-api.url") String defaultUrl) {
         this.adapter = adapter;
         this.configService = configService;
+        this.clientFactory = clientFactory;
         this.defaultUrl = defaultUrl;
     }
 
     /**
-     * Get the Photon REST client with the current configured URL.
-     * Builds client dynamically to support runtime URL changes.
+     * Call Photon with a client for the current configured URL.
+     * Builds the client per call to support runtime URL and proxy changes.
      */
-    PhotonRestClient getClient() {
+    <T> Uni<T> withClient(Function<PhotonRestClient, Uni<T>> call) {
         String url = getConfiguredUrl().orElse(defaultUrl);
-        try {
-            return RestClientBuilder.newBuilder()
-                    .baseUri(URI.create(url))
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
-                    .property("microprofile.rest.client.disable.default.mapper", true)
-                    .build(PhotonRestClient.class);
-        } catch (Exception e) {
-            log.error("Failed to build Photon REST client with URL: {}", url, e);
-            throw new IllegalStateException("Failed to build Photon REST client", e);
-        }
+        return clientFactory.withClient(PhotonRestClient.class, GeocodingClientOptions.runtimeUrl(url), call);
     }
 
     /**
@@ -115,9 +108,9 @@ public class PhotonGeocodingService {
             log.debug("Calling {} reverse geocoding without a language header", getProviderName());
         }
 
-        PhotonRestClient client = getClient();
-        return (candidates ? client.getAddressCandidates(longitude, latitude, language, getApiKeyHeader(), 10)
-                : client.getAddress(longitude, latitude, language, getApiKeyHeader()))
+        String apiKey = getApiKeyHeader();
+        return withClient(client -> candidates ? client.getAddressCandidates(longitude, latitude, language, apiKey, 10)
+                : client.getAddress(longitude, latitude, language, apiKey))
                 .map(response -> {
                     log.debug("{} response received", getProviderName());
                     return adapt.apply(response);
@@ -181,7 +174,8 @@ public class PhotonGeocodingService {
         Double biasLat = biasCenter == null ? null : biasCenter.getY();
         Double biasLon = biasCenter == null ? null : biasCenter.getX();
 
-        return getClient().search(
+        String apiKey = getApiKeyHeader();
+        return withClient(client -> client.search(
                         safeQuery,
                         safeLimit,
                         biasLat,
@@ -189,8 +183,8 @@ public class PhotonGeocodingService {
                         biasCenter == null ? null : 12,
                         language,
                         language,
-                        getApiKeyHeader()
-                )
+                        apiKey
+                ))
                 .map(response -> mapSearchResponse(response, biasCenter))
                 .onFailure().transform(failure -> {
                     log.error("{} forward search failed for query='{}'", getProviderName(), safeQuery, failure);

@@ -284,6 +284,97 @@
       </div>
     </SettingSection>
 
+    <SettingSection :title="t('adminProviderSettings.geocodingSettingsTab.proxySectionTitle')">
+      <Message severity="info" :closable="false" class="proxy-note">
+        {{ t('adminProviderSettings.geocodingSettingsTab.proxyNote') }}
+      </Message>
+      <SettingItem
+        v-for="setting in proxySettings"
+        :key="setting.key"
+        :setting="setting"
+        @reset="handleReset(setting)"
+      >
+        <template #control="{ setting }">
+          <InputSwitch
+            v-if="setting.valueType === 'BOOLEAN'"
+            v-model="setting.currentValue"
+            @change="markDirty"
+          />
+          <Select
+            v-else-if="setting.key === 'geocoding.proxy.type'"
+            v-model="setting.currentValue"
+            :options="PROXY_TYPE_OPTIONS"
+            optionLabel="label"
+            optionValue="value"
+            @change="markDirty"
+            class="routing-select"
+          />
+          <InputNumber
+            v-else-if="setting.valueType === 'INTEGER'"
+            v-model="setting.currentValue"
+            @update:modelValue="markDirty"
+            :min="1"
+            :max="65535"
+            :useGrouping="false"
+            class="delay-input"
+          />
+          <div v-else-if="setting.valueType === 'ENCRYPTED'" class="credential-control">
+            <div class="credential-actions">
+              <span
+                class="credential-state"
+                :class="{ missing: !credentialStored(setting) && !credentialDraftPresent(setting.key) }"
+              >
+                {{ credentialStateText(setting) }}
+              </span>
+              <Button
+                :label="credentialStored(setting) ? t('adminProviderSettings.shared.replace') : t('adminProviderSettings.shared.set')"
+                icon="pi pi-key"
+                size="small"
+                severity="secondary"
+                outlined
+                @click="startCredentialEdit(setting)"
+              />
+              <Button
+                v-if="credentialStored(setting) || credentialDraftPresent(setting.key)"
+                :label="t('adminProviderSettings.shared.clear')"
+                icon="pi pi-times"
+                size="small"
+                severity="danger"
+                text
+                @click="clearCredential(setting)"
+              />
+            </div>
+            <div v-if="credentialEditModes[setting.key]" class="credential-edit">
+              <Password
+                v-model="credentialDrafts[setting.key]"
+                :feedback="false"
+                toggleMask
+                autocomplete="new-password"
+                :placeholder="t('adminProviderSettings.geocodingSettingsTab.proxyPasswordPlaceholder')"
+                :inputProps="credentialInputProps(setting)"
+                @input="markDirty"
+                class="credential-input"
+              />
+              <Button
+                :label="t('common.cancel')"
+                severity="secondary"
+                text
+                size="small"
+                @click="cancelCredentialEdit(setting)"
+              />
+            </div>
+          </div>
+          <InputText
+            v-else
+            v-model="setting.currentValue"
+            @input="markDirty"
+            :placeholder="PROXY_PLACEHOLDERS[setting.key]"
+            class="setting-text-input"
+          />
+        </template>
+      </SettingItem>
+    </SettingSection>
+
     <SettingSection :title="t('adminProviderSettings.geocodingSettingsTab.customProvidersSectionTitle')">
       <div class="custom-providers-layout">
         <div class="custom-provider-list">
@@ -620,6 +711,34 @@ const advancedOperationKeys = [
   'geocoding.reconcile.inter-item-delay-ms'
 ]
 
+const PROXY_ENABLED_KEY = 'geocoding.proxy.enabled'
+const proxyDetailKeys = [
+  'geocoding.proxy.type',
+  'geocoding.proxy.host',
+  'geocoding.proxy.port',
+  'geocoding.proxy.username',
+  'geocoding.proxy.password',
+  'geocoding.proxy.non-proxy-hosts'
+]
+const PROXY_TYPE_OPTIONS = [
+  { label: 'SOCKS5', value: 'SOCKS5' },
+  { label: 'SOCKS4 (SOCKS4a)', value: 'SOCKS4' }
+]
+const PROXY_PLACEHOLDERS = {
+  'geocoding.proxy.host': '192.168.1.10',
+  'geocoding.proxy.non-proxy-hosts': 'localhost, *.lan, 192.168.*'
+}
+// Mirrors the backend bypass syntax: host names, IPs and * wildcards; no CIDR, ports or URLs.
+const PROXY_BYPASS_ENTRY_PATTERN = /^([a-z0-9*.-]+|[0-9a-f:.*]*:[0-9a-f:.*]*)$/
+
+// The detail fields only matter once the proxy is on; the switch is always shown.
+const proxySettings = computed(() => {
+  const keys = getSettingValue(PROXY_ENABLED_KEY) === true
+    ? [PROXY_ENABLED_KEY, ...proxyDetailKeys]
+    : [PROXY_ENABLED_KEY]
+  return keys.map(key => getSetting(key)).filter(Boolean)
+})
+
 const routingSettings = computed(() =>
   routingKeys
     .map(key => getSetting(key))
@@ -928,6 +1047,41 @@ const validateAllSettings = () => {
   const chibiGeoLanguageError = validatePhotonLanguage(getSettingValue('geocoding.chibigeo.language'), 'ChibiGeo')
   if (chibiGeoLanguageError) {
     return chibiGeoLanguageError
+  }
+
+  return validateProxySettings()
+}
+
+// Catches the common mistakes before saving; the backend validates the full rules (host format etc.).
+const validateProxySettings = () => {
+  if (getSettingValue(PROXY_ENABLED_KEY) !== true) {
+    return null
+  }
+
+  if (!String(getSettingValue('geocoding.proxy.host') || '').trim()) {
+    return t('adminProviderSettings.geocodingSettingsTab.validation.proxyHostRequired')
+  }
+
+  const passwordSetting = getSetting('geocoding.proxy.password')
+  const hasPassword = !!passwordSetting &&
+    (credentialStored(passwordSetting) || credentialDraftPresent(passwordSetting.key))
+  const hasUsername = !!String(getSettingValue('geocoding.proxy.username') || '').trim()
+
+  if (getSettingValue('geocoding.proxy.type') === 'SOCKS4') {
+    if (hasPassword) {
+      return t('adminProviderSettings.geocodingSettingsTab.validation.proxySocks4Password')
+    }
+  } else if (hasUsername !== hasPassword) {
+    return t('adminProviderSettings.geocodingSettingsTab.validation.proxySocks5Credentials')
+  }
+
+  const invalidEntry = String(getSettingValue('geocoding.proxy.non-proxy-hosts') || '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
+    .find(entry => !PROXY_BYPASS_ENTRY_PATTERN.test(entry.toLowerCase().replace(/^\[(.*)\]$/, '$1')))
+  if (invalidEntry) {
+    return t('adminProviderSettings.geocodingSettingsTab.validation.proxyBypassInvalid', { entry: invalidEntry })
   }
 
   return null
@@ -1303,7 +1457,8 @@ const deleteCustomProvider = async (provider) => {
   width: 320px;
 }
 
-.provider-switch-note {
+.provider-switch-note,
+.proxy-note {
   margin-bottom: 1rem;
 }
 

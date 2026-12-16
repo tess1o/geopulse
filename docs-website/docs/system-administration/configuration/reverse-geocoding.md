@@ -98,6 +98,47 @@ primary/fallback setting first, then edit or remove the provider.
 >
 > **BBox safety behavior:** provider bboxes larger than `GEOPULSE_GEOCODING_CACHE_MAX_BBOX_AREA_KM2` are automatically dropped, so they cannot over-match unrelated points. Area is measured on the same lon/lat rectangle used for containment matching, which also catches boxes spanning the full longitude range or the antimeridian.
 
+## SOCKS Proxy
+
+GeoPulse can send every geocoding provider request through a SOCKS proxy: reverse geocoding, place search and
+reconciliation, for the built-in providers and for custom providers. Turn it on in
+**Admin Dashboard > System Settings > Geocoding > Proxy**, or with the environment variables below. Changes made in the
+admin panel apply to the next request without a restart; the environment variables are the defaults used until a value
+is saved in the admin panel.
+
+| Environment Variable                       | Default   | Description                                                                                   |
+|--------------------------------------------|-----------|-----------------------------------------------------------------------------------------------|
+| `GEOPULSE_GEOCODING_PROXY_ENABLED`         | `false`   | Send all geocoding provider requests through the proxy                                        |
+| `GEOPULSE_GEOCODING_PROXY_TYPE`            | `SOCKS5`  | `SOCKS5` or `SOCKS4` (sent as SOCKS4a)                                                        |
+| `GEOPULSE_GEOCODING_PROXY_HOST`            | _(empty)_ | Proxy host name or IP address, without scheme or port. Required when the proxy is enabled     |
+| `GEOPULSE_GEOCODING_PROXY_PORT`            | `1080`    | Proxy port                                                                                    |
+| `GEOPULSE_GEOCODING_PROXY_USERNAME`        | _(empty)_ | Optional. SOCKS5 needs a password with it; SOCKS4 sends it as the user ID                     |
+| `GEOPULSE_GEOCODING_PROXY_PASSWORD`        | _(empty)_ | SOCKS5 only. Stored encrypted when set in the admin panel                                      |
+| `GEOPULSE_GEOCODING_PROXY_NON_PROXY_HOSTS` | _(empty)_ | Provider hosts that connect directly, for example `localhost,*.lan,192.168.*`                 |
+
+How it behaves:
+
+- **The proxy resolves provider host names.** GeoPulse sends the provider's host name to the proxy instead of looking
+  it up itself (SOCKS5, and SOCKS4 as SOCKS4a). Only the proxy's own host name is looked up locally; use an IP address
+  for the proxy host to avoid that lookup too.
+- **No direct fallback.** If the proxy is unreachable or rejects the login, the request fails and is retried as usual,
+  but never sent directly. A fallback provider goes through the same proxy.
+- **Bypass list.** Comma-separated host names or IP addresses with `*` wildcards, matched case-insensitively against
+  the host in the provider URL. `*.lan` matches `nominatim.home.lan` but not `lan`; `192.168.*` only matches provider
+  URLs that use such an IP literally. CIDR ranges, ports and URLs are not supported. Typical use: a self-hosted
+  Nominatim or Photon on your LAN that the proxy cannot reach.
+- **Invalid settings fail closed.** The admin panel refuses inconsistent settings (for example a SOCKS4 password). If
+  the environment variables are inconsistent, GeoPulse logs an error at startup and geocoding requests fail until it
+  is fixed.
+- **Credentials.** SOCKS5 usernames and passwords travel unencrypted between GeoPulse and the proxy. Requests to HTTPS
+  providers stay encrypted end to end through the proxy.
+
+Not covered by this proxy: the GeoNames city and country downloads at startup, other integrations (weather, AI,
+Immich and others), and map tiles, which the browser loads directly.
+
+> **Note:** GeoPulse builds the Google Maps, Mapbox and Geoapify clients itself, so of the
+> `quarkus.rest-client.googlemaps-api.*`, `mapbox-api.*` and `geoapify-api.*` properties only `url` applies to them.
+
 ## Service Setup
 
 **Nominatim (Default)**

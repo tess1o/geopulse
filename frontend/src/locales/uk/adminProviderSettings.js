@@ -75,6 +75,9 @@ export default {
         defaultTag: 'За замовчуванням',
         reset: 'Скинути',
         emptyProviderSettings: 'Для цього провайдера немає додаткових налаштувань.',
+        proxySectionTitle: 'Проксі',
+        proxyNote: 'Коли увімкнено, усі запити до провайдерів геокодування, зокрема власних, ідуть через цей SOCKS-проксі, і проксі сам визначає адреси за іменами хостів провайдерів. Якщо проксі недоступний, запити завершуються помилкою, а не йдуть напряму. Напряму з\'єднуються лише хости зі списку винятків. Зміни діють з наступного запиту.',
+        proxyPasswordPlaceholder: 'Введіть пароль проксі',
         customProvidersSectionTitle: 'Власні провайдери',
         customProviderEnabledTag: 'Увімкнено',
         customProviderDisabledTag: 'Вимкнено',
@@ -131,7 +134,11 @@ export default {
             cannotEnableWithoutCredential: 'Неможливо увімкнути {provider} без надання {credential}',
             primaryProviderNotEnabled: 'Основний провайдер "{provider}" не увімкнено. Спочатку увімкніть його або виберіть іншого провайдера.',
             fallbackProviderNotEnabled: 'Резервний провайдер "{provider}" не увімкнено. Спочатку увімкніть його або виберіть іншого провайдера.',
-            fallbackSameAsPrimary: 'Резервний провайдер не може збігатися з основним провайдером'
+            fallbackSameAsPrimary: 'Резервний провайдер не може збігатися з основним провайдером',
+            proxyHostRequired: 'Коли проксі увімкнено, потрібно вказати хост проксі',
+            proxySocks4Password: 'SOCKS4 не підтримує паролі. Очистіть пароль проксі або використайте SOCKS5.',
+            proxySocks5Credentials: 'Для автентифікації SOCKS5 потрібні і ім\'я користувача, і пароль',
+            proxyBypassInvalid: 'Непідтримуваний виняток "{entry}". Використовуйте імена хостів, IP-адреси або шаблони з *; діапазони CIDR, порти й URL не підтримуються.'
         },
         toasts: {
             settingsSavedDetail: 'Успішно збережено {count} налаштувань',

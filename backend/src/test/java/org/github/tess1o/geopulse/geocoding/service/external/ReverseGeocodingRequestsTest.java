@@ -5,6 +5,7 @@ import org.github.tess1o.geopulse.geocoding.model.geoapify.GeoapifyResponse;
 import org.github.tess1o.geopulse.geocoding.model.photon.PhotonResponse;
 import org.github.tess1o.geopulse.geocoding.adapter.GeoapifyResponseAdapter;
 import org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapter;
+import org.github.tess1o.geopulse.geocoding.client.FixedClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.GeoapifyRestClient;
 import org.github.tess1o.geopulse.geocoding.client.PhotonRestClient;
 import org.github.tess1o.geopulse.geocoding.adapter.GoogleMapsResponseAdapter;
@@ -35,9 +36,7 @@ class ReverseGeocodingRequestsTest {
         when(config.getPhotonLanguage()).thenReturn(Optional.of("en"));
         var client = mock(PhotonRestClient.class);
         var adapter = mock(PhotonResponseAdapter.class);
-        var service = new PhotonGeocodingService(adapter, config, "http://unused") {
-            @Override PhotonRestClient getClient() { return client; }
-        };
+        var service = new PhotonGeocodingService(adapter, config, new FixedClientFactory(client), "http://unused");
         var point = GeoUtils.createPoint(24.0, 49.0);
         var response = new PhotonResponse();
         var result = SimpleFormattableResult.builder().formattedDisplayName("Place").build();
@@ -60,7 +59,7 @@ class ReverseGeocodingRequestsTest {
         when(config.getGeoapifyLanguage()).thenReturn(Optional.of("uk"));
         var client = mock(GeoapifyRestClient.class);
         var adapter = mock(GeoapifyResponseAdapter.class);
-        var service = new GeoapifyGeocodingService(client, adapter, config);
+        var service = new GeoapifyGeocodingService(new FixedClientFactory(client), adapter, config, "http://unused");
         var point = GeoUtils.createPoint(24.0, 49.0);
         var response = new GeoapifyResponse();
         var result = SimpleFormattableResult.builder().formattedDisplayName("Place").build();
@@ -83,7 +82,7 @@ class ReverseGeocodingRequestsTest {
         when(config.getGoogleMapsLanguage()).thenReturn(Optional.of("uk"));
         var client = mock(GoogleMapsRestClient.class);
         var adapter = mock(GoogleMapsResponseAdapter.class);
-        var service = new GoogleMapsGeocodingService(client, adapter, config);
+        var service = new GoogleMapsGeocodingService(new FixedClientFactory(client), adapter, config, "http://unused");
         var point = GeoUtils.createPoint(24.0, 49.0);
         var response = new GoogleMapsResponse(); response.setStatus("OK");
         var result = SimpleFormattableResult.builder().formattedDisplayName("Place").build();
@@ -108,7 +107,7 @@ class ReverseGeocodingRequestsTest {
         when(config.getMapboxAccessToken()).thenReturn("token");
         var client = mock(MapboxRestClient.class);
         var adapter = mock(MapboxResponseAdapter.class);
-        var service = new MapboxGeocodingService(client, adapter, config);
+        var service = new MapboxGeocodingService(new FixedClientFactory(client), adapter, config, "http://unused");
         var point = GeoUtils.createPoint(24.0, 49.0);
         var response = new MapboxResponse();
         var result = SimpleFormattableResult.builder().formattedDisplayName("Place").build();

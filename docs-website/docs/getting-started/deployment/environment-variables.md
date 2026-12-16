@@ -153,6 +153,13 @@ Notes:
 | `GEOPULSE_GEOCODING_CHIBIGEO_ENABLED` | `false` | Property: \`geocoding.provider.chibigeo.enabled\`. | \`true\` or \`false\`. | Backend restart |
 | `GEOPULSE_GEOCODING_CHIBIGEO_URL` | `https://app.chibigeo.com/v1/photon` | ChibiGeo Photon-compatible endpoint Property: \`quarkus.rest-client.chibigeo-api.url\`. | Valid URL. | Backend restart |
 | `GEOPULSE_GEOCODING_CHIBIGEO_LANGUAGE` | `(empty)` | ChibiGeo Photon-compatible language preference Property: \`geocoding.chibigeo.language\`. | One Photon-supported code or empty. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_ENABLED` | `false` | Send all geocoding provider requests through a SOCKS proxy. Property: \`geocoding.proxy.enabled\`. | \`true\` or \`false\`. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_TYPE` | `SOCKS5` | Geocoding proxy type. Property: \`geocoding.proxy.type\`. | \`SOCKS5\` or \`SOCKS4\` (sent as SOCKS4a). | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_HOST` | `(empty)` | Geocoding proxy host. Property: \`geocoding.proxy.host\`. | Host name or IP, without scheme or port. Required when enabled. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_PORT` | `1080` | Geocoding proxy port. Property: \`geocoding.proxy.port\`. | 1-65535. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_USERNAME` | `(empty)` | Geocoding proxy username (SOCKS4: user ID). Property: \`geocoding.proxy.username\`. | SOCKS5 needs a password with it. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_PASSWORD` | `(empty)` | Geocoding proxy password, SOCKS5 only. Property: \`geocoding.proxy.password\`. | Sensitive secret. Store in secret manager; do not commit to VCS. | Backend restart |
+| `GEOPULSE_GEOCODING_PROXY_NON_PROXY_HOSTS` | `(empty)` | Provider hosts that bypass the geocoding proxy. Property: \`geocoding.proxy.non-proxy-hosts\`. | Comma-separated host names or IPs with \`*\` wildcards; no CIDR, ports or URLs. | Backend restart |
 | `GEOPULSE_GEOCODING_GOOGLE_MAPS_API_KEY` | `(empty)` | API Keys (can also be set via encrypted storage in admin panel) Property: \`geocoding.googlemaps.api-key\`. | Sensitive secret. Store in secret manager; do not commit to VCS. | Backend restart |
 | `GEOPULSE_GEOCODING_GOOGLE_MAPS_ENABLED` | `false` | Property: \`geocoding.provider.googlemaps.enabled\`. | \`true\` or \`false\`. | Backend restart |
 | `GEOPULSE_GEOCODING_GOOGLE_MAPS_LANGUAGE` | `(empty)` | Google Maps reverse geocoding language preference sent as the `language` query param. Property: \`geocoding.googlemaps.language\`. | Google supported language code (for example \`en\`, \`uk\`, \`pt-BR\`, \`zh-CN\`) or empty. | Backend restart |

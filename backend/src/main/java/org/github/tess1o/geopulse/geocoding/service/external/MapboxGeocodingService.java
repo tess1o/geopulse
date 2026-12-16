@@ -5,12 +5,14 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingClientOptions;
+import org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactory;
 import org.github.tess1o.geopulse.geocoding.client.MapboxRestClient;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.geocoding.adapter.MapboxResponseAdapter;
 import org.github.tess1o.geopulse.geocoding.exception.GeocodingException;
 import org.github.tess1o.geopulse.geocoding.model.common.FormattableGeocodingResult;
@@ -32,15 +34,18 @@ import java.util.function.Function;
 @Slf4j
 public class MapboxGeocodingService {
 
-    private final MapboxRestClient mapboxClient;
+    private final GeocodingRestClientFactory clientFactory;
+    private final String baseUrl;
     private final MapboxResponseAdapter adapter;
     private final GeocodingConfigurationService configService;
 
     @Inject
-    public MapboxGeocodingService(@RestClient MapboxRestClient mapboxClient,
+    public MapboxGeocodingService(GeocodingRestClientFactory clientFactory,
                                 MapboxResponseAdapter adapter,
-                                GeocodingConfigurationService configService) {
-        this.mapboxClient = mapboxClient;
+                                GeocodingConfigurationService configService,
+                                @ConfigProperty(name = "quarkus.rest-client.mapbox-api.url") String baseUrl) {
+        this.clientFactory = clientFactory;
+        this.baseUrl = baseUrl;
         this.adapter = adapter;
         this.configService = configService;
     }
@@ -84,7 +89,7 @@ public class MapboxGeocodingService {
 
         log.debug("Calling Mapbox reverse geocoding");
 
-        return mapboxClient.reverseGeocode(longitude, latitude, accessToken, "poi,address")
+        return withClient(client -> client.reverseGeocode(longitude, latitude, accessToken, "poi,address"))
                 .map(response -> {
                     log.debug("Mapbox response received: type={}, features={}", response == null ? null : response.getType(), response == null || response.getFeatures() == null ? 0 : response.getFeatures().size());
                     return adapt.apply(response);
@@ -141,7 +146,7 @@ public class MapboxGeocodingService {
                 ? null
                 : String.format("%.6f,%.6f", biasCenter.getX(), biasCenter.getY());
 
-        return mapboxClient.forwardGeocode(safeQuery, accessToken, "poi,address,place,postcode", safeLimit, proximity)
+        return withClient(client -> client.forwardGeocode(safeQuery, accessToken, "poi,address,place,postcode", safeLimit, proximity))
                 .map(response -> mapSearchResponse(response, biasCenter, safeLimit))
                 .onFailure().transform(failure -> {
                     log.error("Mapbox forward search failed for query='{}'", safeQuery, failure);
@@ -208,5 +213,9 @@ public class MapboxGeocodingService {
             }
         }
         return fallbackPoint;
+    }
+
+    private <T> Uni<T> withClient(Function<MapboxRestClient, Uni<T>> call) {
+        return clientFactory.withClient(MapboxRestClient.class, GeocodingClientOptions.startupUrl(baseUrl), call);
     }
 }
