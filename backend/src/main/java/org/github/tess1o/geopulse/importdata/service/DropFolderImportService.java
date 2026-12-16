@@ -181,7 +181,7 @@ public class DropFolderImportService {
 
     private void processUserDirectory(Path userDir) {
         String folderName = userDir.getFileName().toString();
-        Optional<UserEntity> userOpt = userRepository.findByEmailIgnoreCase(folderName);
+        Optional<UserEntity> userOpt = userRepository.findByEmail(folderName);
         if (userOpt.isEmpty()) {
             log.warn("Drop folder user not found for directory: {}", userDir);
             return;

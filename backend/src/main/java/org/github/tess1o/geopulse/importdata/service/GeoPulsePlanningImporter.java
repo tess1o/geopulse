@@ -188,7 +188,7 @@ public class GeoPulsePlanningImporter {
             if (dto.getEmail() == null) {
                 continue;
             }
-            Optional<UserEntity> collaboratorUser = userRepository.findByEmailIgnoreCase(dto.getEmail());
+            Optional<UserEntity> collaboratorUser = userRepository.findByEmail(dto.getEmail());
             if (collaboratorUser.isEmpty() || collaboratorUser.get().getId().equals(trip.getUser().getId())) {
                 continue;
             }
@@ -296,7 +296,7 @@ public class GeoPulsePlanningImporter {
         for (GeofencingDataDto.SubjectDto dto : subjects) {
             UserEntity subject = dto.getEmail() == null
                     ? null
-                    : userRepository.findByEmailIgnoreCase(dto.getEmail()).orElse(null);
+                    : userRepository.findByEmail(dto.getEmail()).orElse(null);
             if (subject == null) {
                 continue;
             }

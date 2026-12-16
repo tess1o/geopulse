@@ -62,7 +62,7 @@ abstract class AbstractAdminBootstrapIntegrationTest {
     }
 
     protected Optional<UserEntity> findByEmail(String email) {
-        return userRepository.findByEmailIgnoreCase(email);
+        return userRepository.findByEmail(email);
     }
 
     protected long adminCount() {

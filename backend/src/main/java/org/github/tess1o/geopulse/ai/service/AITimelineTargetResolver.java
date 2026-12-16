@@ -103,7 +103,7 @@ public class AITimelineTargetResolver {
             return resolveSingleFriendMatch(currentUserId, fuzzyMatches.get(0));
         }
 
-        if (looksLikeEmail(normalizedQuery) && userRepository.findByEmailIgnoreCase(normalizedQuery).isPresent()) {
+        if (looksLikeEmail(normalizedQuery) && userRepository.findByEmail(normalizedQuery).isPresent()) {
             throw new AIToolException(
                     "NOT_FRIEND",
                     "That user exists but is not your friend.",

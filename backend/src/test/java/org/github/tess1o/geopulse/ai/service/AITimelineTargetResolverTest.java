@@ -49,7 +49,7 @@ class AITimelineTargetResolverTest {
 
         when(currentUserService.getCurrentUserId()).thenReturn(CURRENT_USER_ID);
         when(friendshipRepository.findFriends(CURRENT_USER_ID)).thenReturn(List.of());
-        when(userRepository.findByEmailIgnoreCase(Mockito.anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByEmail(Mockito.anyString())).thenReturn(Optional.empty());
     }
 
     @Test

@@ -63,7 +63,7 @@ public class DemoUserProvisioningService {
     }
 
     private boolean upsertDemoUser(DemoModeService.DemoPersonaConfig persona) {
-        UserEntity user = userRepository.findByEmailIgnoreCase(persona.email())
+        UserEntity user = userRepository.findByEmail(persona.email())
                 .orElse(null);
 
         boolean isNewUser = user == null;

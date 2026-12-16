@@ -36,7 +36,7 @@ class AdminBootstrapStartupSingleExistingUserIntegrationTest {
 
     @Test
     void startupPromotesExactlyOneExistingUserWhenNoAdminExists() {
-        assertEquals(Role.ADMIN, userRepository.findByEmailIgnoreCase(STARTUP_SINGLE_USER_EMAIL).orElseThrow().getRole());
+        assertEquals(Role.ADMIN, userRepository.findByEmail(STARTUP_SINGLE_USER_EMAIL).orElseThrow().getRole());
         assertEquals(1L, userRepository.count("role", Role.ADMIN));
     }
 
