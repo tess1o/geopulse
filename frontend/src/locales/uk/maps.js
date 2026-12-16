@@ -153,6 +153,8 @@ export default {
             accuracy: 'Точність'
         },
         favorite: {
+            applies: "Коли діє",
+            status: "Статус",
             pendingName: 'Обране в очікуванні',
             name: 'Обране',
             pendingArea: 'Область в очікуванні',

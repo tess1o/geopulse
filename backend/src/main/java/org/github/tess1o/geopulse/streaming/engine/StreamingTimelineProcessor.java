@@ -8,7 +8,6 @@ import org.github.tess1o.geopulse.streaming.config.TimelineConfig;
 import org.github.tess1o.geopulse.streaming.iterator.StreamingGpsIterable;
 import org.github.tess1o.geopulse.streaming.model.domain.*;
 import org.github.tess1o.geopulse.favorites.service.FavoriteLocationService;
-import org.github.tess1o.geopulse.favorites.model.FavoriteLocationsDto;
 import org.github.tess1o.geopulse.favorites.model.FavoriteAreaDto;
 import org.github.tess1o.geopulse.streaming.service.TimelineJobProgressService;
 import org.github.tess1o.geopulse.streaming.service.TimelineMemoryDiagnostics;
@@ -135,8 +134,7 @@ public class StreamingTimelineProcessor {
         boolean tripToPickUp = replay != null;
 
         // Pre-load user's favorite areas for stay detection enhancement
-        List<FavoriteAreaDto> userFavoriteAreas = loadUserFavoriteAreas(userId);
-        userState.setFavoriteAreas(userFavoriteAreas);
+        userState.setFavoriteAreas(loadUserFavoriteAreas(userId));
 
         // Determine total point count for progress tracking
         Long totalPoints = null;
@@ -158,7 +156,7 @@ public class StreamingTimelineProcessor {
                     pickUpTrip(point, userState, replay.tripStart());
                     tripToPickUp = false;
                 } else {
-                    processPoint(point, userState, config, finalizedEvents, userFavoriteAreas);
+                    processPoint(point, userState, config, finalizedEvents);
                 }
             }
 
@@ -240,14 +238,13 @@ public class StreamingTimelineProcessor {
      * @param config            timeline configuration with user preferences
      * @param finalizedEvents   list to collect finalized events
      * @param detectGaps        whether to detect data gaps
-     * @param userFavoriteAreas user's favorite areas for enhanced stay detection
      */
-    private void processPoint(GPSPoint point, UserState userState, TimelineConfig config, List<TimelineEvent> finalizedEvents, List<FavoriteAreaDto> userFavoriteAreas) {
+    private void processPoint(GPSPoint point, UserState userState, TimelineConfig config, List<TimelineEvent> finalizedEvents) {
         List<TimelineEvent> gapEvents = dataGapEngine.checkForDataGap(point, userState, config);
         finalizedEvents.addAll(gapEvents);
 
         // 2. Main state machine processing
-        ProcessingResult stateResult = processStateMachine(point, userState, config, userFavoriteAreas);
+        ProcessingResult stateResult = processStateMachine(point, userState, config);
         finalizedEvents.addAll(stateResult.getFinalizedEvents());
 
         // 3. Update last processed point
@@ -260,19 +257,18 @@ public class StreamingTimelineProcessor {
      * @param point             GPS point to process
      * @param userState         current state
      * @param config            timeline configuration
-     * @param userFavoriteAreas user's favorite areas for enhanced stay detection
      * @return processing result from state machine
      */
-    private ProcessingResult processStateMachine(GPSPoint point, UserState userState, TimelineConfig config, List<FavoriteAreaDto> userFavoriteAreas) {
+    private ProcessingResult processStateMachine(GPSPoint point, UserState userState, TimelineConfig config) {
         switch (userState.getCurrentMode()) {
             case UNKNOWN:
                 return handleUnknownState(point, userState);
 
             case POTENTIAL_STAY:
-                return handlePotentialStayState(point, userState, config, userFavoriteAreas);
+                return handlePotentialStayState(point, userState, config);
 
             case CONFIRMED_STAY:
-                return handleConfirmedStayState(point, userState, config, userFavoriteAreas);
+                return handleConfirmedStayState(point, userState, config);
 
             case IN_TRIP:
                 return handleTripState(point, userState, config);
@@ -311,15 +307,14 @@ public class StreamingTimelineProcessor {
      * Handle POTENTIAL_STAY state - check distance and duration to determine next state.
      * Enhanced with favorite area detection to handle walking within larger areas.
      */
-    private ProcessingResult handlePotentialStayState(GPSPoint point, UserState userState, TimelineConfig config, List<FavoriteAreaDto> userFavoriteAreas) {
+    private ProcessingResult handlePotentialStayState(GPSPoint point, UserState userState, TimelineConfig config) {
         GPSPoint centroid = userState.calculateCentroid();
         double distance = centroid.distanceTo(point);
         double stayRadius = getStayRadius(config);
 
         if (distance > stayRadius + DISTANCE_EPSILON_METERS) {
             // Before transitioning to trip, check if both points are within same favorite area
-            if (FavoriteAreas.sameArea(FavoriteAreas.containing(point, userFavoriteAreas),
-                    FavoriteAreas.containing(userState.getFirstActivePoint(), userFavoriteAreas))) {
+            if (sameFavoriteAreaAsStayStart(point, userState)) {
                 // Both points within same favorite area - continue stay detection despite distance
                 userState.addActivePoint(point);
 
@@ -350,15 +345,14 @@ public class StreamingTimelineProcessor {
      * Handle CONFIRMED_STAY state - check if user has moved away.
      * Enhanced with favorite area detection to handle walking within larger areas.
      */
-    private ProcessingResult handleConfirmedStayState(GPSPoint point, UserState userState, TimelineConfig config, List<FavoriteAreaDto> userFavoriteAreas) {
+    private ProcessingResult handleConfirmedStayState(GPSPoint point, UserState userState, TimelineConfig config) {
         GPSPoint centroid = userState.calculateCentroid();
         double distance = centroid.distanceTo(point);
         double stayRadius = getStayRadius(config);
 
         if (distance > stayRadius + DISTANCE_EPSILON_METERS) {
             // Before finalizing stay, check if both points are within same favorite area
-            if (FavoriteAreas.sameArea(FavoriteAreas.containing(point, userFavoriteAreas),
-                    FavoriteAreas.containing(userState.getFirstActivePoint(), userFavoriteAreas))) {
+            if (sameFavoriteAreaAsStayStart(point, userState)) {
                 // Both points within same favorite area - continue stay despite distance
                 userState.addActivePoint(point);
                 return ProcessingResult.withStateOnly(userState);
@@ -734,19 +728,29 @@ public class StreamingTimelineProcessor {
     }
 
     /**
+     * Whether the point is in the same favorite area as the stay's first point, among the areas valid when the stay
+     * started (see {@link FavoriteAreas}).
+     */
+    private static boolean sameFavoriteAreaAsStayStart(GPSPoint point, UserState userState) {
+        GPSPoint first = userState.getFirstActivePoint();
+        Instant at = first == null ? null : first.getTimestamp();
+        List<FavoriteAreaDto> areas = userState.favoriteAreasValidAt(at);
+        return FavoriteAreas.sameArea(FavoriteAreas.containing(point, areas, at),
+                FavoriteAreas.containing(first, areas, at));
+    }
+
+    /**
      * Load user's favorite areas for enhanced stay detection.
      * This method retrieves all favorite areas for the user to enable
      * area-based stay detection that can handle walking within larger locations.
+     * Areas that apply for a period only are all loaded; each stay uses those valid when it starts.
      *
      * @param userId user identifier
      * @return list of user's favorite areas
      */
     private List<FavoriteAreaDto> loadUserFavoriteAreas(UUID userId) {
         try {
-            FavoriteLocationsDto favoriteLocations = favoriteLocationService.getFavorites(userId);
-            return favoriteLocations != null && favoriteLocations.getAreas() != null
-                    ? FavoriteAreas.mostSpecificFirst(favoriteLocations.getAreas())
-                    : new ArrayList<>();
+            return FavoriteAreas.mostSpecificFirst(favoriteLocationService.getFavoriteAreas(userId));
         } catch (Exception e) {
             log.warn("Failed to load favorite areas for user {}: {}", userId, e.getMessage());
             return new ArrayList<>();

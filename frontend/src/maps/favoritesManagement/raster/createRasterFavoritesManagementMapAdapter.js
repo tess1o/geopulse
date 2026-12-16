@@ -9,6 +9,7 @@ import {
 } from '@/maps/favoritesManagement/shared/favoritesManagementGeometry'
 import {
   createMarkerHtml,
+  favoriteStatusClass,
   FAVORITES_MARKER_CLASSES,
   getLeafletIconShape
 } from '@/maps/favoritesManagement/shared/favoritesManagementMarkerFactory'
@@ -20,10 +21,10 @@ import {
   MAP_POPUP_COMPACT_MAX_WIDTH_PX
 } from '@/maps/shared/popups/mapPopupOptions'
 
-const createLeafletDivIcon = (variant) => {
+const createLeafletDivIcon = (variant, status = null) => {
   const shape = getLeafletIconShape(variant)
   return L.divIcon({
-    className: FAVORITES_MARKER_CLASSES[variant],
+    className: `${FAVORITES_MARKER_CLASSES[variant]} ${favoriteStatusClass(status)}`.trim(),
     html: createMarkerHtml(variant),
     iconSize: shape.iconSize,
     iconAnchor: shape.iconAnchor
@@ -90,7 +91,7 @@ export const createRasterFavoritesManagementMapAdapter = (callbacks = {}) => {
     }
 
     const marker = L.marker([point.lat, point.lng], {
-      icon: createLeafletDivIcon('favoritePoint')
+      icon: createLeafletDivIcon('favoritePoint', favorite.status)
     })
 
     marker.on('click', () => {
@@ -117,11 +118,14 @@ export const createRasterFavoritesManagementMapAdapter = (callbacks = {}) => {
       return
     }
 
+    // Areas that applied in the past or apply later stay visible, fainter; a later one is dashed
     const rectangle = L.polygon(toLeafletPolygon(favorite), {
       color: '#ef4444',
       fillColor: '#ef4444',
-      fillOpacity: 0.2,
-      weight: 2
+      fillOpacity: favorite.status === 'PAST' ? 0.06 : favorite.status === 'SCHEDULED' ? 0.1 : 0.2,
+      opacity: favorite.status === 'PAST' ? 0.35 : 1,
+      weight: 2,
+      ...(favorite.status === 'SCHEDULED' ? { dashArray: '6, 6' } : {})
     })
 
     rectangle.on('click', () => {
@@ -141,7 +145,7 @@ export const createRasterFavoritesManagementMapAdapter = (callbacks = {}) => {
     rectangle.addTo(layerGroup)
 
     const centerMarker = L.marker([center.lat, center.lng], {
-      icon: createLeafletDivIcon('favoriteArea')
+      icon: createLeafletDivIcon('favoriteArea', favorite.status)
     })
 
     centerMarker.on('click', () => {

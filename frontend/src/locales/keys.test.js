@@ -17,7 +17,7 @@ import en from './en/index.js'
 // vitest runs with the project root as cwd, so a relative path is stable -- import.meta.url is not
 // usable here (it does not resolve to a real filesystem path under the test environment).
 const SRC = join(process.cwd(), 'src')
-const SCAN_DIRS = ['components', 'views', 'composables', 'utils', 'stores', 'constants']
+const SCAN_DIRS = ['components', 'views', 'composables', 'utils', 'stores', 'constants', 'maps']
 const SKIP_DIRS = new Set(['node_modules', 'dist'])
 
 const flattenKeys = (value, prefix = '') =>

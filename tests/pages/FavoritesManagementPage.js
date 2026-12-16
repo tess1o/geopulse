@@ -33,8 +33,8 @@ export class FavoritesManagementPage {
       // Pending favorites panel
       pendingPanel: '.pending-panel',
       pendingItem: '.pending-item',
-      clearPendingButton: '.pending-panel button:has-text("Clear All")',
-      savePendingPanelButton: '.pending-panel button:has-text("Save All")',
+      clearPendingButton: '.pending-panel button:has-text("Discard all")',
+      savePendingPanelButton: '.pending-panel button:has-text("Apply all")',
       removePendingButton: 'button.pi-trash',
 
       // Filters
@@ -62,7 +62,7 @@ export class FavoritesManagementPage {
 
       // Dialog inputs
       editFavoriteNameInput: '#name',
-      dialogSaveButton: '.p-dialog button:has-text("Save")',
+      dialogSaveButton: '.p-dialog button:text-matches("^(Save|Save change from .+|Add to pending changes)$")',
       dialogCancelButton: '.p-dialog button:has-text("Cancel")',
       dialogConfirmButton: '.p-confirmdialog-accept-button',
       dialogRejectButton: '.p-confirmdialog-reject-button',
@@ -493,15 +493,14 @@ export class FavoritesManagementPage {
 
   async submitAddDialog() {
     const dialog = this.getAddDialog();
-    await dialog.locator('button:has-text("Save")').click();
+    await dialog.getByRole('button', { name: /^(Save|Add to pending changes)$/ }).click();
     // Validation errors keep the dialog open, so a dialog that stays is not a failure here.
     await dialog.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
   }
 
-  async closeAddDialog() {
+  async closeAddDialog(options = {}) {
     const dialog = this.getAddDialog();
-    await dialog.locator('button:has-text("Cancel")').click();
-    await dialog.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+    await TestHelpers.closeDraftDialog(this.page, dialog, options);
   }
 
   async waitForEditDialog() {
@@ -534,7 +533,7 @@ export class FavoritesManagementPage {
 
   async submitEditDialog() {
     const dialog = this.page.locator(this.selectors.editDialog).first();
-    await dialog.locator('button:has-text("Save")').click();
+    await dialog.getByRole('button', { name: /^(Save|Save change from .+|Add to pending changes)$/ }).click();
   }
 
   async waitForBulkEditDialog() {
@@ -554,7 +553,7 @@ export class FavoritesManagementPage {
 
   async submitBulkEdit() {
     const dialog = this.page.locator(this.selectors.bulkEditDialog);
-    const saveButton = dialog.locator('button:has-text("Save")');
+    const saveButton = dialog.getByRole('button', { name: /^(Update \d+ Items|Add to pending changes)$/ });
     await saveButton.click();
   }
 
@@ -578,7 +577,7 @@ export class FavoritesManagementPage {
 
   async confirmBulkSave() {
     const dialog = this.page.locator(this.selectors.bulkSaveDialog);
-    const confirmButton = dialog.locator('button:has-text("Confirm")');
+    const confirmButton = dialog.getByRole('button', { name: 'Apply all', exact: true });
     await confirmButton.click();
   }
 

@@ -4,6 +4,7 @@
  * DRAFT: machine-drafted translations, pending native-speaker review.
  */
 export default {
+    close: 'Закрити',
     clipboard: {
         copied: 'Скопійовано',
         copyFailed: 'Не вдалося скопіювати',

@@ -640,7 +640,8 @@ public class GpsPointService {
             throw new GeoPulseException(GPS_POINT_NOT_FOUND, "GPS point has no coordinates");
         }
 
-        LocationResolutionResult result = locationPointResolver.resolveLocationWithReferences(userId, gpsPoint.getCoordinates());
+        LocationResolutionResult result = locationPointResolver.resolveLocationWithReferences(userId,
+                gpsPoint.getCoordinates(), gpsPoint.getTimestamp() != null ? gpsPoint.getTimestamp() : Instant.now());
         String sourceType = result.getFavoriteId() != null
                 ? "favorite"
                 : result.getGeocodingId() != null ? "geocoding" : "unknown";

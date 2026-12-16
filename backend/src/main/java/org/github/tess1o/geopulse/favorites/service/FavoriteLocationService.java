@@ -12,13 +12,14 @@ import org.github.tess1o.geopulse.favorites.mapper.FavoriteLocationMapper;
 import org.github.tess1o.geopulse.favorites.model.*;
 import org.github.tess1o.geopulse.favorites.repository.FavoritesRepository;
 import org.github.tess1o.geopulse.geocoding.dto.NormalizationRuleDto;
+import org.github.tess1o.geopulse.shared.api.ApiErrorCode;
+import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.geocoding.model.common.FormattableGeocodingResult;
 import org.github.tess1o.geopulse.geocoding.service.GeocodingService;
 import org.github.tess1o.geopulse.geocoding.service.ReconciliationJobProgressService;
 import org.github.tess1o.geopulse.geocoding.service.UserLocationNormalizationService;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.streaming.config.TimelineConfigurationProvider;
-import org.github.tess1o.geopulse.streaming.events.FavoriteDeletedEvent;
 import org.github.tess1o.geopulse.streaming.events.FavoriteRenamedEvent;
 import org.github.tess1o.geopulse.streaming.repository.TimelineRebuildRequestRepository;
 import org.github.tess1o.geopulse.streaming.service.StreamingTimelineGenerationService;
@@ -26,6 +27,8 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -44,7 +47,6 @@ public class FavoriteLocationService {
     private final FavoritesRepository repository;
     private final FavoriteLocationMapper mapper;
     private final GeocodingService geocodingService;
-    private final Event<FavoriteDeletedEvent> favoriteDeletedEvent;
     private final Event<FavoriteRenamedEvent> favoriteRenamedEvent;
     private final org.github.tess1o.geopulse.streaming.service.AsyncTimelineGenerationService asyncTimelineGenerationService;
     private final ReconciliationJobProgressService reconciliationProgressService;
@@ -52,22 +54,22 @@ public class FavoriteLocationService {
     private final ManagedExecutor managedExecutor;
     private final UserLocationNormalizationService userLocationNormalizationService;
     private final TimelineRebuildRequestRepository rebuildRequestRepository;
+    private final FavoriteHistoryService historyService;
 
     public FavoriteLocationService(FavoritesRepository repository,
                                    FavoriteLocationMapper mapper,
                                    GeocodingService geocodingService,
-                                   Event<FavoriteDeletedEvent> favoriteDeletedEvent,
                                    Event<FavoriteRenamedEvent> favoriteRenamedEvent,
                                    org.github.tess1o.geopulse.streaming.service.AsyncTimelineGenerationService asyncTimelineGenerationService,
                                    ReconciliationJobProgressService reconciliationProgressService,
                                    TimelineConfigurationProvider timelineConfigurationProvider,
                                    ManagedExecutor managedExecutor,
                                    UserLocationNormalizationService userLocationNormalizationService,
-                                   TimelineRebuildRequestRepository rebuildRequestRepository) {
+                                   TimelineRebuildRequestRepository rebuildRequestRepository,
+                                   FavoriteHistoryService historyService) {
         this.repository = repository;
         this.mapper = mapper;
         this.geocodingService = geocodingService;
-        this.favoriteDeletedEvent = favoriteDeletedEvent;
         this.favoriteRenamedEvent = favoriteRenamedEvent;
         this.asyncTimelineGenerationService = asyncTimelineGenerationService;
         this.reconciliationProgressService = reconciliationProgressService;
@@ -75,16 +77,32 @@ public class FavoriteLocationService {
         this.managedExecutor = managedExecutor;
         this.userLocationNormalizationService = userLocationNormalizationService;
         this.rebuildRequestRepository = rebuildRequestRepository;
+        this.historyService = historyService;
     }
 
+    /** Every version of every favorite of the user, with its history, revision and status now. */
     public FavoriteLocationsDto getFavorites(UUID userId) {
-        var favorites = repository.findByUserId(userId);
-        return mapper.toFavoriteLocationDto(favorites);
+        List<FavoritesEntity> favorites = new ArrayList<>();
+        Map<UUID, Long> revisions = new HashMap<>();
+        for (var row : repository.findWithRevisions(userId, null)) {
+            favorites.add(row.version());
+            revisions.put(row.version().getHistoryId(), row.revision());
+        }
+        return mapper.toFavoriteLocationDto(favorites, revisions, Instant.now());
+    }
+
+    /**
+     * Every version of the user's favorite areas, for stay detection: their shapes and periods, without what the
+     * favorites page shows about their histories.
+     */
+    public List<FavoriteAreaDto> getFavoriteAreas(UUID userId) {
+        return repository.findAreasByUserId(userId).stream().map(mapper::toFavoriteAreaDto).toList();
     }
 
     @Transactional
-    public void addFavorite(UUID userId, AddPointToFavoritesDto favorite) {
+    public FavoriteChange addFavorite(UUID userId, AddPointToFavoritesDto favorite) {
         validatePointFavorite(favorite);
+        validatePeriod(favorite.getValidFrom(), favorite.getValidUntil());
 
         log.debug("Adding point favorite for user {}", userId);
 
@@ -106,14 +124,16 @@ public class FavoriteLocationService {
         }
 
         repository.persist(entity);
-        requestTimelineRebuild(userId);
+        repository.flush();
 
         log.info("Successfully added point favorite for user {}", userId);
+        return created(userId, entity);
     }
 
     @Transactional
-    public void addFavorite(UUID userId, AddAreaToFavoritesDto favorite) {
+    public FavoriteChange addFavorite(UUID userId, AddAreaToFavoritesDto favorite) {
         validateAreaFavorite(favorite);
+        validatePeriod(favorite.getValidFrom(), favorite.getValidUntil());
 
         log.debug("Adding area favorite for user {}", userId);
 
@@ -136,20 +156,31 @@ public class FavoriteLocationService {
         }
 
         repository.persist(entity);
-        requestTimelineRebuild(userId);
+        repository.flush();
 
         log.info("Successfully added area favorite {} for user {}", favorite.getName(), userId);
+        return created(userId, entity);
     }
 
     /**
-     * Applies the batch atomically.
-     *
-     * @return whether the batch changes the timeline: it adds or deletes favorites, or changes an area's shape
+     * A new favorite starts a history of its own and changes the timeline from when it starts to apply.
+     */
+    private FavoriteChange created(UUID userId, FavoritesEntity entity) {
+        Instant rebuildFrom = entity.getValidFrom() != null
+                ? entity.getValidFrom() : StreamingTimelineGenerationService.DEFAULT_START_DATE;
+        rebuildRequestRepository.request(userId, rebuildFrom);
+        return new FavoriteChange(rebuildFrom, Set.of(entity.getHistoryId()), entity.getId());
+    }
+
+    /**
+     * Applies the batch atomically: additions, edits, history changes in their order, then deletions. Every history
+     * the batch changes is locked once and checked against the revision the client saw; the periods are checked as
+     * the batch leaves them, and the timeline is rebuilt from the earliest date any change affects.
      */
     @Transactional
-    public boolean applyBulkChanges(UUID userId, BulkApplyFavoritesDto request) {
-        if (request.getPoints().isEmpty() && request.getAreas().isEmpty()
-                && request.getUpdates().isEmpty() && request.getDeleteIds().isEmpty()) {
+    public FavoriteChange applyBulkChanges(UUID userId, BulkApplyFavoritesDto request) {
+        if (request.getPoints().isEmpty() && request.getAreas().isEmpty() && request.getUpdates().isEmpty()
+                && request.getOperations().isEmpty() && request.getDeleteIds().isEmpty()) {
             throw new IllegalArgumentException("No favorite changes provided");
         }
         var ids = new HashSet<Long>();
@@ -169,23 +200,112 @@ public class FavoriteLocationService {
                 throw new IllegalArgumentException("Duplicate or conflicting favorite change");
             }
         }
-        for (Long id : ids) {
-            var favorite = repository.findById(id);
-            if (favorite == null) throw new IllegalArgumentException("Favorite not found");
-            if (!favorite.getUser().getId().equals(userId)) {
-                throw new SecurityException("Not authorized to change this favorite");
+
+        // Every favorite the batch changes, and the histories they belong to, locked once at the client's revision
+        Map<Long, FavoritesEntity> targets = new HashMap<>();
+        List<Long> targetIds = new ArrayList<>(ids);
+        for (var operation : request.getOperations()) {
+            if (operation.getType() == BulkApplyFavoritesDto.OperationType.UNDO_CHANGE && ids.contains(operation.getFavoriteId())) {
+                throw new IllegalArgumentException("An update and removal cannot target the same favorite");
+            }
+            targetIds.add(operation.getFavoriteId());
+        }
+        for (Long id : targetIds) {
+            if (!targets.containsKey(id)) {
+                FavoritesEntity target = repository.findById(id);
+                // A batch names what it changes: a favorite it cannot find is a bad batch, not a missing resource
+                if (target == null) throw new IllegalArgumentException("Favorite not found");
+                if (!target.getUser().getId().equals(userId)) {
+                    throw new SecurityException("Not authorized to change this favorite");
+                }
+                targets.put(id, target);
             }
         }
-        boolean timelineChanged = !request.getPoints().isEmpty() || !request.getAreas().isEmpty()
-                || !request.getDeleteIds().isEmpty();
-        for (var point : request.getPoints()) addFavorite(userId, point);
-        for (var area : request.getAreas()) addFavorite(userId, area);
-        for (var update : request.getUpdates()) {
-            timelineChanged |= updateFavorite(userId, update.getFavoriteId(), update.getChanges());
+        Map<UUID, Long> expected = new HashMap<>();
+        for (FavoritesEntity target : targets.values()) {
+            expected.put(target.getHistoryId(), request.getHistoryRevisions().get(target.getHistoryId()));
         }
-        for (Long id : request.getDeleteIds()) deleteFavorite(userId, id);
-        repository.flush();
-        return timelineChanged;
+        for (var operation : request.getOperations()) {
+            if (expected.get(targets.get(operation.getFavoriteId()).getHistoryId()) == null) {
+                throw new IllegalArgumentException("History operations require the revision of every affected history");
+            }
+            if (!operation.isBothBoundsGiven()) {
+                throw new IllegalArgumentException("PERIOD requires both validFrom and validUntil");
+            }
+        }
+        historyService.lockVersions(userId, expected, targets.values(), null);
+
+        FavoriteChange change = new FavoriteChange(null, expected.keySet(), null);
+        for (var point : request.getPoints()) change = change.and(addFavorite(userId, point));
+        for (var area : request.getAreas()) change = change.and(addFavorite(userId, area));
+        for (var update : request.getUpdates()) {
+            change = change.and(applyEdit(userId, targets.get(update.getFavoriteId()), update.getChanges()));
+        }
+        Set<Long> removed = new HashSet<>();
+        for (int index = 0; index < request.getOperations().size(); index++) {
+            var operation = request.getOperations().get(index);
+            try {
+                change = change.and(applyOperation(userId, operation, targets, removed));
+            } catch (GeoPulseException exception) {
+                Map<String, Object> parameters = new HashMap<>(exception.parameters());
+                parameters.put("operationIndex", index);
+                throw new GeoPulseException(exception.code(), "Change " + (index + 1) + ": " + exception.detail(),
+                        parameters, exception);
+            } catch (IllegalArgumentException exception) {
+                throw new GeoPulseException(ApiErrorCode.INVALID_FAVORITE, exception.getMessage(),
+                        Map.of("operationIndex", index), exception);
+            }
+        }
+        for (Long id : request.getDeleteIds()) {
+            if (removed.contains(id)) {
+                throw new IllegalArgumentException("Duplicate or conflicting favorite change");
+            }
+            change = change.and(historyService.applyDelete(userId, targets.get(id)));
+        }
+        try {
+            return historyService.finish(userId, change);
+        } catch (GeoPulseException exception) {
+            Map<String, Object> parameters = new HashMap<>(exception.parameters());
+            for (int index = request.getOperations().size() - 1; index >= 0; index--) {
+                Long id = request.getOperations().get(index).getFavoriteId();
+                if (id.equals(parameters.get("favoriteId")) || id.equals(parameters.get("otherFavoriteId"))) {
+                    parameters.put("operationIndex", index);
+                    break;
+                }
+            }
+            throw new GeoPulseException(exception.code(), exception.detail(), parameters, exception);
+        }
+    }
+
+    private FavoriteChange applyOperation(UUID userId, BulkApplyFavoritesDto.Operation operation,
+                                          Map<Long, FavoritesEntity> targets, Set<Long> removed) {
+        if (removed.contains(operation.getFavoriteId())) {
+            throw new GeoPulseException(ApiErrorCode.FAVORITE_NOT_FOUND, "An earlier change removed this favorite");
+        }
+        FavoritesEntity version = targets.get(operation.getFavoriteId());
+        Instant at = operation.getAt();
+        return switch (operation.getType()) {
+            case PERIOD -> historyService.applyPeriod(userId, version, operation.getValidFrom(), operation.getValidUntil());
+            case SPLIT -> {
+                validateName(operation.getName());
+                yield historyService.applySplit(userId, version, new SplitFavoriteDto(required(at), operation.getName(),
+                        operation.getCity(), operation.getCountry(), operation.getLatitude(), operation.getLongitude(),
+                        operation.getGeometry(), null));
+            }
+            case RESUME -> historyService.applyResume(userId, version, required(at));
+            case UNDO_CHANGE -> {
+                removed.add(version.getId());
+                yield historyService.applyUndoChange(userId, version);
+            }
+
+        };
+    }
+
+    private static Instant required(Instant at) {
+        if (at == null) {
+            throw new IllegalArgumentException("The change needs a date");
+        }
+        return at;
     }
 
     @Transactional
@@ -197,11 +317,13 @@ public class FavoriteLocationService {
         Map<Integer, String> failures = new java.util.HashMap<>();
         int index = 0;
         int totalRequested = bulkDto.getPoints().size() + bulkDto.getAreas().size();
+        Instant rebuildFrom = null;
 
         // Process points
         for (AddPointToFavoritesDto pointDto : bulkDto.getPoints()) {
             try {
                 validatePointFavorite(pointDto);
+                validatePeriod(pointDto.getValidFrom(), pointDto.getValidUntil());
 
                 FavoritesEntity entity = mapper.toEntity(pointDto, userId);
 
@@ -219,6 +341,7 @@ public class FavoriteLocationService {
                 }
 
                 repository.persist(entity);
+                rebuildFrom = FavoriteChange.earliest(rebuildFrom, startOf(entity));
 
                 createdFavoriteIds.add(entity.getId());
                 log.debug("Successfully added point favorite ID {} in bulk operation", entity.getId());
@@ -234,6 +357,7 @@ public class FavoriteLocationService {
         for (AddAreaToFavoritesDto areaDto : bulkDto.getAreas()) {
             try {
                 validateAreaFavorite(areaDto);
+                validatePeriod(areaDto.getValidFrom(), areaDto.getValidUntil());
 
                 FavoritesEntity entity = mapper.toEntity(areaDto, userId);
 
@@ -253,6 +377,7 @@ public class FavoriteLocationService {
                 }
 
                 repository.persist(entity);
+                rebuildFrom = FavoriteChange.earliest(rebuildFrom, startOf(entity));
 
                 createdFavoriteIds.add(entity.getId());
                 log.debug("Successfully added area favorite '{}' (ID: {}) in bulk operation",
@@ -268,7 +393,7 @@ public class FavoriteLocationService {
         int successCount = createdFavoriteIds.size();
         int failedCount = failures.size();
         if (successCount > 0) {
-            requestTimelineRebuild(userId);
+            rebuildRequestRepository.request(userId, rebuildFrom);
         }
 
         log.info("Bulk add favorites completed for user {}: {} successful, {} failed out of {} total",
@@ -280,14 +405,28 @@ public class FavoriteLocationService {
                 .failedCount(failedCount)
                 .createdFavoriteIds(createdFavoriteIds)
                 .failures(failures)
+                .rebuildFrom(successCount > 0 ? rebuildFrom : null)
                 .build();
     }
 
+    /** When a new favorite starts to change the timeline: when it starts to apply. */
+    private static Instant startOf(FavoritesEntity favorite) {
+        return favorite.getValidFrom() != null
+                ? favorite.getValidFrom() : StreamingTimelineGenerationService.DEFAULT_START_DATE;
+    }
+
+    /** The favorite that names the point now. */
     public FavoriteLocationsDto findByPoint(UUID userId, Point point) {
+        return findByPoint(userId, point, Instant.now());
+    }
+
+    /** The favorite valid at {@code at} that names the point, or null if none does. */
+    public FavoriteLocationsDto findByPoint(UUID userId, Point point, Instant at) {
         int maxDistanceFromPoint = getFavoritePointMatchingDistanceMeters(userId);
         Optional<FavoritesEntity> favorite = repository.findByPoint(
                 userId,
                 point,
+                at,
                 maxDistanceFromPoint,
                 maxDistanceFromArea
         );
@@ -299,34 +438,64 @@ public class FavoriteLocationService {
     }
 
     /**
-     * Batch find favorites by multiple points with spatial matching.
+     * Batch find favorites by multiple points with spatial matching, each among the favorites valid at its instant.
      * Uses true batch processing to avoid N+1 query problem.
      *
-     * @param userId User ID for favorite location lookup
-     * @param points List of points to search for
-     * @return Map of coordinate string (lon,lat) to FavoriteLocationsDto
+     * @param userId   User ID for favorite location lookup
+     * @param points   Points to search for
+     * @param instants When each point was visited, in the same order
+     * @return the favorite of each point in the order of {@code points}, as a single-entry FavoriteLocationsDto; null
+     * where none matches
      */
-    public Map<String, FavoriteLocationsDto> findByPointsBatch(UUID userId, List<Point> points) {
+    public List<FavoriteLocationsDto> findByPointsBatch(UUID userId, List<Point> points, List<Instant> instants) {
         int maxDistanceFromPoint = getFavoritePointMatchingDistanceMeters(userId);
-        Map<String, FavoritesEntity> entities = repository.findByPointsBatch(
+
+        // Stays at one coordinate share their favorite while the same favorites apply: each coordinate is matched once
+        // per period between two of the user's favorite dates, so once in all when no favorite has dates.
+        long[] bounds = repository.periodBoundsMicros(userId);
+        Map<CoordinateInPeriod, Integer> lookupOf = new HashMap<>();
+        List<Point> lookupPoints = new ArrayList<>();
+        List<Instant> lookupInstants = new ArrayList<>();
+        int[] lookups = new int[points.size()];
+        for (int i = 0; i < points.size(); i++) {
+            Point point = points.get(i);
+            Instant at = instants.get(i);
+            CoordinateInPeriod key = new CoordinateInPeriod(point.getX(), point.getY(), period(bounds, at));
+            Integer lookup = lookupOf.get(key);
+            if (lookup == null) {
+                lookup = lookupPoints.size();
+                lookupOf.put(key, lookup);
+                lookupPoints.add(point);
+                lookupInstants.add(at);
+            }
+            lookups[i] = lookup;
+        }
+        List<FavoritesEntity> entities = repository.findByPointsBatch(
                 userId,
-                points,
+                lookupPoints,
+                lookupInstants,
                 maxDistanceFromPoint,
                 maxDistanceFromArea
         );
 
-        Map<String, FavoriteLocationsDto> results = new java.util.HashMap<>();
-        for (Map.Entry<String, FavoritesEntity> entry : entities.entrySet()) {
-            String coordKey = entry.getKey();
-            FavoritesEntity entity = entry.getValue();
-
-            // Convert single entity to DTO format (same as findByPoint)
-            List<FavoritesEntity> favorites = List.of(entity);
-            FavoriteLocationsDto dto = mapper.toFavoriteLocationDto(favorites);
-            results.put(coordKey, dto);
+        // Convert each entity to a single-entry DTO once (same format as findByPoint)
+        Map<Long, FavoriteLocationsDto> dtos = new HashMap<>();
+        List<FavoriteLocationsDto> results = new ArrayList<>(points.size());
+        for (int lookup : lookups) {
+            FavoritesEntity entity = entities.get(lookup);
+            results.add(entity == null ? null
+                    : dtos.computeIfAbsent(entity.getId(), id -> mapper.toFavoriteLocationDto(List.of(entity))));
         }
-
         return results;
+    }
+
+    private record CoordinateInPeriod(double longitude, double latitude, int period) {
+    }
+
+    /** Which period between the bounds the instant falls in: how many bounds are at or before it. */
+    private static int period(long[] bounds, Instant at) {
+        int index = Arrays.binarySearch(bounds, ChronoUnit.MICROS.between(Instant.EPOCH, at));
+        return index >= 0 ? index + 1 : -index - 1;
     }
 
     /**
@@ -347,11 +516,19 @@ public class FavoriteLocationService {
         return staypointRadiusMeters;
     }
 
+    /**
+     * Renames one version of a favorite, keeping its city, country and location: every stay named after this version
+     * gets the new name, whenever it was.
+     */
     @Transactional
-    public void renameFavorite(UUID userId, long favoriteId, String newName) {
+    public FavoriteChange renameFavorite(UUID userId, long favoriteId, String newName, Long expectedRevision) {
+        FavoritesEntity favorite = historyService.lockedVersion(userId, favoriteId, expectedRevision);
         EditFavoriteDto dto = new EditFavoriteDto();
         dto.setName(newName);
-        updateFavorite(userId, favoriteId, dto);
+        dto.setCity(favorite.getCity());
+        dto.setCountry(favorite.getCountry());
+        dto.setExpectedRevision(expectedRevision);
+        return historyService.finish(userId, applyEdit(userId, favorite, dto));
     }
 
     @Transactional
@@ -361,6 +538,9 @@ public class FavoriteLocationService {
 
         Map<Long, String> failures = new java.util.HashMap<>();
         int successCount = 0;
+        List<FavoritesEntity> targets = repository.findByIdsAndUserId(bulkDto.getFavoriteIds(), userId);
+        lockVersions(userId, targets);
+        Set<UUID> changedHistories = new HashSet<>();
 
         for (Long favoriteId : bulkDto.getFavoriteIds()) {
             try {
@@ -384,6 +564,7 @@ public class FavoriteLocationService {
                 }
 
                 repository.persistAndFlush(favoritesEntity);
+                changedHistories.add(favoritesEntity.getHistoryId());
                 successCount++;
 
                 log.debug("Successfully updated favorite {} for user {}", favoriteId, userId);
@@ -394,6 +575,7 @@ public class FavoriteLocationService {
             }
         }
 
+        historyService.finish(userId, changedHistories, null, null);
         int failedCount = failures.size();
         log.info("Bulk update favorites completed for user {}: {} successful, {} failed out of {} total",
                 userId, successCount, failedCount, bulkDto.getFavoriteIds().size());
@@ -429,26 +611,27 @@ public class FavoriteLocationService {
                 .build();
     }
 
+    /**
+     * Changes one version of a favorite: name, city, country, a point's position or an area's shape. Its period is
+     * not changed here (see {@link FavoriteHistoryService}). A new name is written to the stays directly; a new
+     * location changes which stays the version names, so the timeline from when the version applies is rebuilt.
+     */
     @Transactional
-    public boolean updateFavorite(UUID userId, long favoriteId, EditFavoriteDto dto) {
+    public FavoriteChange updateFavorite(UUID userId, long favoriteId, EditFavoriteDto dto) {
         validateName(dto.getName());
 
         log.debug("User {} attempting to update favorite {}: name='{}', city='{}', country='{}'",
                 userId, favoriteId, dto.getName(), dto.getCity(), dto.getCountry());
 
-        FavoritesEntity favoritesEntity = repository.findById(favoriteId);
-        if (favoritesEntity == null) {
-            log.warn("Favorite with ID {} not found", favoriteId);
-            throw new IllegalArgumentException("Favorite not found");
-        }
+        FavoritesEntity favoritesEntity = historyService.lockedVersion(userId, favoriteId, dto.getExpectedRevision());
+        return historyService.finish(userId, applyEdit(userId, favoritesEntity, dto));
+    }
 
-        if (!favoritesEntity.getUser().getId().equals(userId)) {
-            log.warn("User {} attempted to edit favorite {} owned by user {}",
-                    userId, favoriteId, favoritesEntity.getUser().getId());
-            throw new SecurityException("User is not authorized to edit this favorite");
-        }
-
-        boolean boundsChanged = false;
+    /** Applies an edit to a version whose history the caller has locked; see {@link #updateFavorite}. */
+    FavoriteChange applyEdit(UUID userId, FavoritesEntity favoritesEntity, EditFavoriteDto dto) {
+        validateName(dto.getName());
+        long favoriteId = favoritesEntity.getId();
+        boolean locationChanged = false;
 
         // Update basic fields
         String oldName = favoritesEntity.getName();
@@ -464,16 +647,22 @@ public class FavoriteLocationService {
             }
             Polygon polygon = AreaGeometry.resolve(dto.getGeometry(), dto.getNorthEastLat(), dto.getNorthEastLon(),
                     dto.getSouthWestLat(), dto.getSouthWestLon());
-            boundsChanged = !favoritesEntity.getGeometry().equalsTopo(polygon);
+            locationChanged = !favoritesEntity.getGeometry().equalsTopo(polygon);
             if (!favoritesEntity.getGeometry().equalsExact(polygon)) {
                 favoritesEntity.setGeometry(polygon);
             }
         }
+        if (dto.getLatitude() != null || dto.getLongitude() != null) {
+            if (favoritesEntity.getType() != FavoriteLocationType.POINT
+                    || dto.getLatitude() == null || dto.getLongitude() == null) {
+                throw new IllegalArgumentException("Only a point favorite takes a position, with both coordinates");
+            }
+            Point position = GeoUtils.createPoint(dto.getLongitude(), dto.getLatitude());
+            locationChanged |= !favoritesEntity.getGeometry().equalsExact(position);
+            favoritesEntity.setGeometry(position);
+        }
 
         repository.persistAndFlush(favoritesEntity);
-        if (boundsChanged) {
-            requestTimelineRebuild(userId);
-        }
 
         // Fire event for timeline system (only if name changed)
         if (!oldName.equals(dto.getName())) {
@@ -487,60 +676,36 @@ public class FavoriteLocationService {
                     .build());
         }
 
-        log.info("User {} successfully updated favorite {}: name='{}', city='{}', country='{}', boundsChanged={}",
-                userId, favoriteId, dto.getName(), dto.getCity(), dto.getCountry(), boundsChanged);
+        log.info("User {} successfully updated favorite {}: name='{}', city='{}', country='{}', locationChanged={}",
+                userId, favoriteId, dto.getName(), dto.getCity(), dto.getCountry(), locationChanged);
 
-        return boundsChanged;
+        // The location only matters for the stays that start while the version applies
+        return new FavoriteChange(locationChanged ? startOf(favoritesEntity) : null,
+                Set.of(favoritesEntity.getHistoryId()), favoriteId);
     }
 
+    /** Deletes a version of a favorite; see {@link FavoriteHistoryService#delete}. */
     @Transactional
-    public void deleteFavorite(UUID userId, long id) {
-        log.debug("User {} attempting to delete favorite {}", userId, id);
-
-        FavoritesEntity favoritesEntity = repository.findById(id);
-        if (favoritesEntity == null) {
-            log.warn("Favorite with ID {} not found", id);
-            throw new IllegalArgumentException("Favorite not found");
-        }
-
-        if (!favoritesEntity.getUser().getId().equals(userId)) {
-            log.warn("User {} attempted to delete favorite {} owned by user {}",
-                    userId, id, favoritesEntity.getUser().getId());
-            throw new SecurityException("User is not authorized to delete this favorite");
-        }
-
-        String favoriteName = favoritesEntity.getName();
-        repository.deleteById(id);
-        favoriteDeletedEvent.fire(FavoriteDeletedEvent.builder()
-                .favoriteId(id)
-                .userId(userId)
-                .favoriteName(favoriteName)
-                .favoriteType(favoritesEntity.getType())
-                .geometry(favoritesEntity.getGeometry())
-                .build());
-        requestTimelineRebuild(userId);
-
-        log.info("User {} successfully deleted favorite {} ('{}')", userId, id, favoriteName);
+    public FavoriteChange deleteFavorite(UUID userId, long id) {
+        return historyService.delete(userId, id, null);
     }
 
     /**
-     * Records that the user's whole timeline is out of date, in the transaction of the favorite change. A job started
-     * after the commit can be lost (a restart, a busy timeline); the request makes the real-time job catch up then.
+     * Schedules the timeline regeneration a committed change recorded, and describes the outcome. Not transactional:
+     * call it after the change commits.
      */
-    private void requestTimelineRebuild(UUID userId) {
-        rebuildRequestRepository.request(userId, StreamingTimelineGenerationService.DEFAULT_START_DATE);
-    }
-
-    /**
-     * Create async job for timeline regeneration after favorite add/delete.
-     * This method is NOT transactional and should be called after the transaction commits.
-     */
-    public UUID createTimelineRegenerationJob(UUID userId) {
-        UUID jobId = asyncTimelineGenerationService.requestFullRegeneration(userId);
-        if (jobId != null) {
-            log.info("Created async timeline regeneration job {} for user {}", jobId, userId);
+    public FavoriteMutationResult afterCommit(UUID userId, FavoriteChange change) {
+        UUID jobId = null;
+        boolean queued = false;
+        if (change.rebuildFrom() != null) {
+            var regeneration = asyncTimelineGenerationService.requestRegeneration(userId, change.rebuildFrom());
+            jobId = regeneration.jobId();
+            queued = regeneration.queued();
+            log.info("Timeline regeneration from {} for user {}: job {}{}", change.rebuildFrom(), userId, jobId,
+                    queued ? " (queued)" : "");
         }
-        return jobId;
+        return new FavoriteMutationResult(jobId, change.rebuildFrom(), queued, change.favoriteId(),
+                historyService.histories(userId, change.historyIds()));
     }
 
     // Reconciliation methods
@@ -631,6 +796,7 @@ public class FavoriteLocationService {
             throw new SecurityException("Cannot reconcile another user's favorite");
         }
 
+        lockVersions(userId, List.of(favorite));
         try {
             Point point;
             if (favorite.getType() == FavoriteLocationType.POINT) {
@@ -653,6 +819,7 @@ public class FavoriteLocationService {
             favorite.setCity(normalized.city());
             favorite.setCountry(normalized.country());
             repository.persistAndFlush(favorite);
+            historyService.finish(userId, Set.of(favorite.getHistoryId()), null, favoriteId);
 
             log.debug("Reconciled favorite {}: city='{}', country='{}'",
                     favoriteId, normalized.city(), normalized.country());
@@ -705,6 +872,8 @@ public class FavoriteLocationService {
         int failed = 0;
 
         List<FavoritesEntity> favorites = repository.findByUserId(userId);
+        lockVersions(userId, favorites);
+        Set<UUID> changedHistories = new HashSet<>();
         for (FavoritesEntity favorite : favorites) {
             processed++;
             try {
@@ -714,6 +883,7 @@ public class FavoriteLocationService {
                     favorite.setCity(normalized.city());
                     favorite.setCountry(normalized.country());
                     repository.persist(favorite);
+                    changedHistories.add(favorite.getHistoryId());
                     updated++;
                 }
             } catch (Exception e) {
@@ -722,6 +892,7 @@ public class FavoriteLocationService {
             }
         }
 
+        historyService.finish(userId, changedHistories, null, null);
         return new BulkDomainApplyResult(processed, updated, failed);
     }
 
@@ -732,6 +903,8 @@ public class FavoriteLocationService {
         int failed = 0;
 
         List<FavoritesEntity> favorites = repository.findByUserId(userId);
+        lockVersions(userId, favorites);
+        Set<UUID> changedHistories = new HashSet<>();
         for (FavoritesEntity favorite : favorites) {
             processed++;
             try {
@@ -741,6 +914,7 @@ public class FavoriteLocationService {
                     favorite.setCity(normalized.city());
                     favorite.setCountry(normalized.country());
                     repository.persist(favorite);
+                    changedHistories.add(favorite.getHistoryId());
                     updated++;
                 }
             } catch (Exception e) {
@@ -750,7 +924,12 @@ public class FavoriteLocationService {
             }
         }
 
+        historyService.finish(userId, changedHistories, null, null);
         return new BulkDomainApplyResult(processed, updated, failed);
+    }
+
+    private void lockVersions(UUID userId, List<FavoritesEntity> versions) {
+        historyService.lockVersions(userId, Map.of(), versions, null);
     }
 
     public record BulkDomainApplyResult(int processed, int updated, int failed) {
@@ -776,6 +955,12 @@ public class FavoriteLocationService {
 
         AreaGeometry.resolve(favorite.getGeometry(), favorite.getNorthEastLat(), favorite.getNorthEastLon(),
                 favorite.getSouthWestLat(), favorite.getSouthWestLon());
+    }
+
+    private static void validatePeriod(Instant from, Instant until) {
+        if (from != null && until != null && !from.isBefore(until)) {
+            throw new IllegalArgumentException("A favorite must start to apply before it stops");
+        }
     }
 
     private void validateName(String name) {

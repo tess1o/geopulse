@@ -137,7 +137,7 @@ export default {
         updating: 'Updating...',
         updateButton: 'Update {count} Items',
         toasts: {
-            queuedDetail: 'Queued {count} edits. Use Save All to apply them.',
+            queuedDetail: "Queued {count} edits. Use Apply all to apply them.",
             completeSummary: 'Bulk Update Complete',
             partialDetail: 'Updated {success} of {total} items ({failed} failed)',
             successDetail: 'Successfully updated {count} {itemType}',

@@ -135,7 +135,10 @@ test.describe('Favorites Management Page', () => {
             await favoritesPage.waitForMapContextMenu();
             await favoritesPage.clickContextMenuItem('Add to Favorites');
 
-            // Cancel dialog
+            await favoritesPage.fillAddDialog('Unsaved favorite');
+            await favoritesPage.closeAddDialog({discard: false});
+            expect(await favoritesPage.getAddDialogNameValue()).toBe('Unsaved favorite');
+            // Confirm discarding only this form.
             await favoritesPage.closeAddDialog();
 
             // Verify no favorite was added
@@ -572,7 +575,7 @@ test.describe('Favorites Management Page', () => {
             await expect.poll(() => favoritesPage.countPendingMarkers()).toBe(1);
         });
 
-        test('should queue edits and deletions without requests and undo or discard them', async ({page, isolatedUsers, dbManager, mapMode}) => {
+        test('should explicitly drop an update before queued removal and preserve saved data on discard', async ({page, isolatedUsers, dbManager, mapMode}) => {
             test.skip(mapMode === 'VECTOR', 'Renderer-independent behavior is covered by chromium.');
             const {favoritesPage, user} = await TestSetupHelper.loginAndNavigateToFavoritesPage(
                 page, dbManager, createManagedUser(isolatedUsers), {mapMode});
@@ -593,18 +596,26 @@ test.describe('Favorites Management Page', () => {
             await favoritesPage.submitEditDialog();
             await expect(page.locator('.favorites-table')).toContainText('Queued Edit');
             await favoritesPage.clickDeleteInTable(0);
+            await favoritesPage.confirmDialog();
+            await expect(page.locator('.p-confirmdialog')).toContainText('Drop the pending details update');
+            await favoritesPage.confirmDialog();
             await expect(page.locator('.pending-panel')).toContainText('Deletion');
             await expect.poll(() => TestSetupHelper.countFavorites(dbManager, user.id)).toBe(1);
-            await page.locator('.pending-panel button[aria-label="Undo pending change"]').click();
+            await page.locator('.pending-panel').getByRole('button', {name: 'Remove from pending', exact: true}).click();
+            await expect(page.locator('.favorites-table')).toContainText('Queued Point');
+            await expect(page.locator('.pending-panel')).toHaveCount(0);
+            await favoritesPage.clickEditInTable(0);
+            await favoritesPage.fillEditDialog('Queued Edit');
+            await favoritesPage.submitEditDialog();
             await expect(page.locator('.favorites-table')).toContainText('Queued Edit');
-            await page.locator('.pending-panel button', {hasText: 'Clear All'}).click();
+            await page.locator('.pending-panel').getByRole('button', {name: 'Discard all', exact: true}).click();
             await favoritesPage.confirmDialog();
             await expect(page.locator('.favorites-table')).toContainText('Queued Point');
             await expect(page.locator('.pending-panel')).toHaveCount(0);
             expect(mutations).toEqual([]);
         });
 
-        test('should keep pending deletions when Save All fails', async ({page, isolatedUsers, dbManager, mapMode}) => {
+        test('should keep pending deletions and require review before retry when Apply all fails', async ({page, isolatedUsers, dbManager, mapMode}) => {
             test.skip(mapMode === 'VECTOR', 'Renderer-independent behavior is covered by chromium.');
             const {favoritesPage, user} = await TestSetupHelper.loginAndNavigateToFavoritesPage(
                 page, dbManager, createManagedUser(isolatedUsers), {mapMode});
@@ -615,6 +626,7 @@ test.describe('Favorites Management Page', () => {
             await favoritesPage.waitForPageLoad();
             await favoritesPage.toggleBulkMode();
             await favoritesPage.clickDeleteInTable(0);
+            await favoritesPage.confirmDialog();
             let batch;
             await page.route('**/api/v1/favorites/bulk-apply', route => {
                 batch = route.request().postDataJSON();
@@ -626,9 +638,16 @@ test.describe('Favorites Management Page', () => {
             await expect.poll(() => batch?.deleteIds?.length).toBe(1);
             await expect(page.locator('.pending-panel')).toContainText('Keep on failure');
             await expect(page.locator('.pending-panel')).toContainText('Deletion');
-            await expect(page.locator('.save-pending-button')).toBeEnabled();
+            await expect(page.locator('.save-pending-button')).toBeDisabled();
             await expect.poll(() => favoritesPage.isBulkModeEnabled()).toBe(true);
             await expect.poll(() => TestSetupHelper.countFavorites(dbManager, user.id)).toBe(1);
+            await favoritesPage.cancelBulkSave();
+            await page.locator('.pending-panel').getByRole('button', {name: 'Reload for review', exact: true}).click();
+            await expect(page.locator('.save-pending-button')).toBeEnabled();
+            await expect(page.locator('.pending-panel')).toContainText('Keep on failure');
+            await page.unroute('**/api/v1/favorites/bulk-apply');
+            await favoritesPage.bulkSaveWorkflow();
+            await expect.poll(() => TestSetupHelper.countFavorites(dbManager, user.id)).toBe(0);
         });
 
         test('should save all pending favorites', async ({page, isolatedUsers, dbManager, mapMode}) => {

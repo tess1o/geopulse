@@ -660,7 +660,7 @@ test.describe('Place Details Page', () => {
       await placeDetailsPage.waitForCreateFavoriteDialog();
 
       // Verify name input is pre-filled
-      const nameInput = page.locator('#favorite-name');
+      const nameInput = page.getByRole('textbox', { name: 'Location name', exact: true });
       const inputValue = await nameInput.inputValue();
       expect(inputValue).toBe('Phoenix Downtown');
 

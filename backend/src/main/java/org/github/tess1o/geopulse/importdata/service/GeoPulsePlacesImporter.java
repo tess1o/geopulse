@@ -21,7 +21,9 @@ import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues.IMPORT_JSON;
@@ -42,6 +44,9 @@ public class GeoPulsePlacesImporter {
 
     @Inject
     FavoritesRepository favoritesRepository;
+
+    @Inject
+    org.github.tess1o.geopulse.favorites.service.FavoriteHistoryService favoriteHistoryService;
 
     @Inject
     EntityManager entityManager;
@@ -261,6 +266,7 @@ public class GeoPulsePlacesImporter {
 
         int importedFavorites = 0;
         int skippedFavorites = 0;
+        var histories = favoriteHistoryService.startImport(job.getUserId());
 
         // Import favorite points with duplicate detection
         for (FavoritesDataDto.FavoritePointDto pointDto : favoritesData.getPoints()) {
@@ -269,9 +275,11 @@ public class GeoPulsePlacesImporter {
                 Point geometry = importDataMapper.createPointFromCoordinates(
                         pointDto.getLongitude(), pointDto.getLatitude());
 
-                // Check for duplicates by user + name + location
+                // Check for duplicates by user + name + location + validity period
                 List<FavoritesEntity> duplicates = favoritesRepository.findByUserAndNameAndLocation(
-                        job.getUserId(), pointDto.getName(), geometry);
+                        job.getUserId(), pointDto.getName(), geometry).stream()
+                        .filter(f -> samePeriod(f, pointDto.getValidFrom(), pointDto.getValidUntil()))
+                        .toList();
 
                 if (duplicates.isEmpty()) {
                     // Create new favorite entity
@@ -283,15 +291,22 @@ public class GeoPulsePlacesImporter {
                     favorite.setType(FavoriteLocationType.POINT);
                     favorite.setGeometry(geometry);
                     favorite.setMergeImpact(false);
+                    favorite.setValidFrom(pointDto.getValidFrom());
+                    favorite.setValidUntil(pointDto.getValidUntil());
+                    histories.place(favorite, pointDto.getHistoryId());
 
                     favoritesRepository.persist(favorite);
                     entityManager.flush();
+                    histories.record(favorite, pointDto.getHistoryId());
                     referenceMaps.favoriteIds.put(pointDto.getId(), favorite.getId());
                     importedFavorites++;
                 } else {
                     // Update existing favorite with potentially better data
                     FavoritesEntity existing = duplicates.get(0);
-                    updateFavoriteIfNecessary(existing, pointDto.getCity(), pointDto.getCountry());
+                    if (updateFavoriteIfNecessary(existing, pointDto.getCity(), pointDto.getCountry())) {
+                        histories.changed(existing);
+                    }
+                    histories.record(existing, pointDto.getHistoryId());
                     referenceMaps.favoriteIds.put(pointDto.getId(), existing.getId());
                     skippedFavorites++;
                 }
@@ -312,7 +327,8 @@ public class GeoPulsePlacesImporter {
                 List<FavoritesEntity> duplicates = favoritesRepository.findByUserAndNameAndLocation(
                         job.getUserId(), areaDto.getName(), centroid);
                 duplicates = duplicates.stream().filter(f -> f.getType() == FavoriteLocationType.AREA
-                        && f.getGeometry().equalsTopo(geometry)).toList();
+                        && f.getGeometry().equalsTopo(geometry)
+                        && samePeriod(f, areaDto.getValidFrom(), areaDto.getValidUntil())).toList();
 
                 if (duplicates.isEmpty()) {
                     // Create new favorite entity
@@ -324,15 +340,22 @@ public class GeoPulsePlacesImporter {
                     favorite.setType(FavoriteLocationType.AREA);
                     favorite.setGeometry(geometry);
                     favorite.setMergeImpact(false);
+                    favorite.setValidFrom(areaDto.getValidFrom());
+                    favorite.setValidUntil(areaDto.getValidUntil());
+                    histories.place(favorite, areaDto.getHistoryId());
 
                     favoritesRepository.persist(favorite);
                     entityManager.flush();
+                    histories.record(favorite, areaDto.getHistoryId());
                     referenceMaps.favoriteIds.put(areaDto.getId(), favorite.getId());
                     importedFavorites++;
                 } else {
                     // Update existing favorite with potentially better data
                     FavoritesEntity existing = duplicates.get(0);
-                    updateFavoriteIfNecessary(existing, areaDto.getCity(), areaDto.getCountry());
+                    if (updateFavoriteIfNecessary(existing, areaDto.getCity(), areaDto.getCountry())) {
+                        histories.changed(existing);
+                    }
+                    histories.record(existing, areaDto.getHistoryId());
                     referenceMaps.favoriteIds.put(areaDto.getId(), existing.getId());
                     skippedFavorites++;
                 }
@@ -340,6 +363,8 @@ public class GeoPulsePlacesImporter {
                 log.warn("Failed to import favorite area '{}': {}", areaDto.getName(), e.getMessage());
             }
         }
+
+        histories.finish();
 
         log.info("Successfully imported {} favorites using duplicate detection (skipped {} duplicates)",
                 importedFavorites, skippedFavorites);
@@ -368,9 +393,19 @@ public class GeoPulsePlacesImporter {
     }
 
     /**
-     * Update existing favorite with better data if available
+     * Whether the favorite applies for exactly the given period: a replaced favorite and its replacement at the same
+     * place are different favorites, and an export made before favorites had periods has none.
      */
-    private void updateFavoriteIfNecessary(FavoritesEntity existing, String newCity, String newCountry) {
+    private static boolean samePeriod(FavoritesEntity favorite, Instant validFrom, Instant validUntil) {
+        return Objects.equals(favorite.getValidFrom(), validFrom) && Objects.equals(favorite.getValidUntil(), validUntil);
+    }
+
+    /**
+     * Update existing favorite with better data if available
+     *
+     * @return whether it was updated
+     */
+    private boolean updateFavoriteIfNecessary(FavoritesEntity existing, String newCity, String newCountry) {
         boolean updated = false;
 
         // Update city if current is null and new has value
@@ -388,5 +423,6 @@ public class GeoPulsePlacesImporter {
         if (updated) {
             favoritesRepository.persist(existing);
         }
+        return updated;
     }
 }

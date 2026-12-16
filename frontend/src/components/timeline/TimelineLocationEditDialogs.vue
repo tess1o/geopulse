@@ -4,8 +4,20 @@
     :visible="favoriteVisible"
     :header="t('timeline.locationEdit.editFavoriteHeader')"
     :favorite-location="selectedFavorite"
+    :visit="renameVisit"
     @edit-favorite="$emit('save-favorite', $event)"
+    @open-history="openHistory"
     @close="$emit('close-favorite')"
+  />
+
+  <FavoriteHistoryDialog
+    :visible="historyVisible"
+    :history-id="historyTarget?.historyId"
+    :focus-version-id="historyTarget?.id"
+    :initial-action="historyTarget?.action || null"
+    @edit="editVersion"
+    @changed="$emit('history-changed', $event)"
+    @close="historyVisible = false"
   />
 
   <GeocodingEditDialog
@@ -25,14 +37,38 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EditFavoriteDialog from '@/components/dialogs/EditFavoriteDialog.vue'
+import FavoriteHistoryDialog from '@/components/favorites/FavoriteHistoryDialog.vue'
 import GeocodingEditDialog from '@/components/dialogs/GeocodingEditDialog.vue'
 import TimelineRegenerationModal from '@/components/dialogs/TimelineRegenerationModal.vue'
 
 const { t } = useI18n()
 
+// The history of the stay's place, opened from the favorite editor on the stay's version
+const historyVisible = ref(false)
+const historyTarget = ref(null)
+
+const openHistory = (favorite, action = null) => {
+  historyTarget.value = { historyId: favorite.historyId, id: favorite.id, action }
+  emit('close-favorite')
+  historyVisible.value = true
+}
+
+defineExpose({ openHistory })
+
+const editVersion = (version) => {
+  historyVisible.value = false
+  emit('edit-favorite-version', version)
+}
+
 defineProps({
+  /** The stay the favorite editor was opened from, { start, end }: offers to rename only that visit. */
+  renameVisit: {
+    type: Object,
+    default: null
+  },
   favoriteVisible: {
     type: Boolean,
     default: false
@@ -67,11 +103,13 @@ defineProps({
   }
 })
 
-defineEmits([
+const emit = defineEmits([
   'save-favorite',
   'close-favorite',
   'save-geocoding',
   'close-geocoding',
-  'update:regenerationVisible'
+  'update:regenerationVisible',
+  'edit-favorite-version',
+  'history-changed'
 ])
 </script>

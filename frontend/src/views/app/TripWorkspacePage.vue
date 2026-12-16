@@ -145,6 +145,7 @@
             <template #side>
               <TripStopsRail
                 :stops="sortedTripPlanItems"
+                :visit-at="currentTrip?.startTime"
                 :loading="workspaceLoading"
                 :can-edit="canEditPlanItems"
                 :has-actual-data="hasTimelineData || hasPathData"
@@ -378,8 +379,11 @@
       :regeneration-type="locationRegenerationType"
       :current-job-id="locationCurrentJobId"
       :job-progress="locationJobProgress"
+      :rename-visit="workspaceRenameVisit"
       @save-favorite="handleWorkspaceFavoriteDialogSave"
       @close-favorite="closeWorkspaceFavoriteEditor"
+      @edit-favorite-version="openWorkspaceFavoriteVersionEditor"
+      @history-changed="loadWorkspace"
       @save-geocoding="handleWorkspaceSaveGeocoding"
       @close-geocoding="closeWorkspaceGeocodingDialog"
     />
@@ -518,11 +522,14 @@ const {
   editGeocodingData,
   closeGeocodingDialog: closeWorkspaceGeocodingDialog,
   handleSaveGeocoding: handleWorkspaceSaveGeocoding,
-  handleRenameStay: handleWorkspaceRenameStay
+  handleRenameStay: handleWorkspaceRenameStay,
+  renameVisit: workspaceRenameVisit,
+  openFavoriteVersionEditor: openWorkspaceFavoriteVersionEditor
 } = useTimelineLocationEditing({
   onFavoriteSaved: (data) => {
     tripsStore.applyWorkspaceStayFavoriteUpdate(data)
   },
+  onCorrectionSaved: (result) => handleWorkspaceTimelineEditSubmitted(result),
   onGeocodingSaved: (oldGeocodingId, updated) => {
     tripsStore.applyWorkspaceStayGeocodingUpdate(oldGeocodingId, updated)
   }
@@ -557,6 +564,9 @@ const {
   reset: resetPlanItemLocationSearchState
 } = useTripPlanLocationSearch({
   getBias: () => resolvePlanItemLocationSearchBias(),
+  getAt: () => planItemForm.value.plannedDay
+    ? timezone.toUtc(formatCalendarDate(planItemForm.value.plannedDay)).toISOString()
+    : currentTrip.value?.startTime,
   fallbackLabel: t('trips.search.plannedPlaceFallback')
 })
 const {

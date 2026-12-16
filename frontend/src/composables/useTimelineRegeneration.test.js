@@ -172,3 +172,24 @@ it('reports a failed accepted correction once, then refreshes a successful retry
   expect(onCompleted).toHaveBeenCalledOnce()
   expect(onFailed).toHaveBeenCalledOnce()
 })
+
+it('saves favorites during another timeline job and reports a queued rebuild truthfully', async () => {
+  vi.clearAllMocks()
+  mocks.checkActiveJob.mockResolvedValue({ hasActiveJob: true, jobId: 'running' })
+  const action = vi.fn().mockResolvedValue({ jobId: null, rebuildFrom: '2026-01-01T00:00:00Z', queued: true })
+  const tracker = useTimelineRegeneration()
+  await tracker.withTimelineRegeneration(action, { ...options, modalType: 'favorite' })
+  expect(action).toHaveBeenCalledOnce()
+  expect(mocks.confirmRequire).not.toHaveBeenCalled()
+  expect(mocks.toastAdd.mock.calls.at(-1)[0]).toMatchObject({ severity: 'info' })
+  expect(mocks.toastAdd.mock.calls.at(-1)[0].detail).not.toBe(options.noJobMessage)
+})
+
+it('reports that a favorite mutation needs no rebuild when the server says so', async () => {
+  vi.clearAllMocks()
+  mocks.checkActiveJob.mockResolvedValue({ hasActiveJob: false })
+  const tracker = useTimelineRegeneration()
+  await tracker.withTimelineRegeneration(() => Promise.resolve({ jobId: null, rebuildFrom: null, queued: false }),
+    { ...options, modalType: 'favorite' })
+  expect(mocks.toastAdd.mock.calls.at(-1)[0]).toMatchObject({ severity: 'success', detail: options.noJobMessage })
+})

@@ -55,7 +55,10 @@ public class PlanSearchResource {
             @Parameter(description = "Longitude to bias results toward.")
             @QueryParam("longitude") Double longitude,
             @Parameter(description = "Maximum number of results.")
-            @QueryParam("limit") Integer limit) {
+            @QueryParam("limit") Integer limit,
+            @Parameter(description = "When the place will be visited, as an ISO-8601 instant. Favorites that apply "
+                    + "then come first; each favorite says whether it applies then. Now when absent.")
+            @QueryParam("at") String at) {
         String safeQuery = query == null ? "" : query.trim();
         if (safeQuery.length() < 2) {
             throw new GeoPulseException(INVALID_TRIP_SEARCH, "q must be at least 2 characters", Map.of("minLength", 2));
@@ -69,7 +72,13 @@ public class PlanSearchResource {
             throw new GeoPulseException(INVALID_TRIP_SEARCH, "Invalid lat/lon values");
         }
 
+        java.time.Instant visitedAt;
+        try {
+            visitedAt = at == null || at.isBlank() ? null : java.time.Instant.parse(at);
+        } catch (java.time.format.DateTimeParseException exception) {
+            throw new GeoPulseException(INVALID_TRIP_SEARCH, "at must be an ISO-8601 instant", exception);
+        }
         return tripPlanSearchService.search(
-                currentUserService.getCurrentUserId(), safeQuery, latitude, longitude, limit);
+                currentUserService.getCurrentUserId(), safeQuery, latitude, longitude, limit, visitedAt);
     }
 }

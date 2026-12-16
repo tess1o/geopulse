@@ -21,7 +21,18 @@ import org.github.tess1o.geopulse.favorites.model.*;
         BulkAddFavoritesResult.class,
         BulkUpdateFavoritesDto.class,
         BulkUpdateFavoritesResult.class,
-        DistinctValuesDto.class
+        DistinctValuesDto.class,
+        BulkApplyFavoritesDto.Operation.class,
+        BulkApplyFavoritesDto.OperationType.class,
+        FavoriteVersionStatus.class,
+        FavoriteVersionDto.class,
+        FavoriteHistoryDto.class,
+        FavoriteHistoryDto.Gap.class,
+        FavoriteMutationResult.class,
+        FavoritePeriodDto.class,
+        SplitFavoriteDto.class,
+        FavoriteHistoryDateDto.class,
+        FavoriteRevisionDto.class
 })
 public class FavoritesNativeConfig {
 }

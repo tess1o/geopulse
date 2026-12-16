@@ -3,7 +3,9 @@ package org.github.tess1o.geopulse.trips.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
+import org.github.tess1o.geopulse.favorites.mapper.FavoriteLocationMapper;
 import org.github.tess1o.geopulse.favorites.model.FavoriteLocationType;
+import org.github.tess1o.geopulse.favorites.model.FavoriteVersionStatus;
 import org.github.tess1o.geopulse.favorites.model.FavoritesEntity;
 import org.github.tess1o.geopulse.favorites.repository.FavoritesRepository;
 import org.github.tess1o.geopulse.geocoding.model.ReverseGeocodingLocationEntity;
@@ -17,6 +19,7 @@ import org.github.tess1o.geopulse.trips.model.dto.PlanSearchResultDto;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.Point;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +47,15 @@ public class TripPlanSearchService {
     }
 
     public PlanSearchResponseDto search(UUID userId, String query, Double latitude, Double longitude, Integer limit) {
+        return search(userId, query, latitude, longitude, limit, null);
+    }
+
+    /**
+     * @param at when the place will be visited, if known: favorites that apply then come first, and every favorite
+     *           says whether it applies then. Now when absent.
+     */
+    public PlanSearchResponseDto search(UUID userId, String query, Double latitude, Double longitude, Integer limit,
+                                        Instant at) {
         String safeQuery = query == null ? "" : query.trim();
         if (safeQuery.length() < 2) {
             return PlanSearchResponseDto.builder()
@@ -57,7 +69,7 @@ public class TripPlanSearchService {
         Point biasPoint = createBiasPoint(latitude, longitude);
 
         List<PlanSearchResultDto> combined = new ArrayList<>();
-        combined.addAll(searchFavorites(userId, safeQuery, localFetchLimit));
+        combined.addAll(searchFavorites(userId, safeQuery, localFetchLimit, at != null ? at : Instant.now()));
         combined.addAll(searchGeocoding(userId, safeQuery, localFetchLimit));
 
         ExternalSearchOutcome external = searchExternal(safeQuery, biasPoint, localFetchLimit);
@@ -71,8 +83,12 @@ public class TripPlanSearchService {
                 .build();
     }
 
-    private List<PlanSearchResultDto> searchFavorites(UUID userId, String query, int limit) {
-        List<FavoritesEntity> favorites = favoritesRepository.findByUserIdAndNameContaining(userId, query, limit);
+    private List<PlanSearchResultDto> searchFavorites(UUID userId, String query, int limit, Instant at) {
+        // Favorites that apply when the place is visited first; the others keep their name order after them
+        List<FavoritesEntity> favorites = favoritesRepository.findByUserIdAndNameContaining(userId, query, limit, at).stream()
+                .sorted(java.util.Comparator.comparing(
+                        favorite -> FavoriteLocationMapper.status(favorite, at) != FavoriteVersionStatus.ACTIVE))
+                .toList();
         List<PlanSearchResultDto> results = new ArrayList<>();
 
         for (FavoritesEntity favorite : favorites) {
@@ -94,6 +110,9 @@ public class TripPlanSearchService {
                     .longitude(point.getX())
                     .favoriteId(favorite.getId())
                     .favoriteType(favoriteType)
+                    .validFrom(favorite.getValidFrom())
+                    .validUntil(favorite.getValidUntil())
+                    .favoriteStatus(FavoriteLocationMapper.status(favorite, at).name())
                     .build());
         }
 
@@ -237,6 +256,8 @@ public class TripPlanSearchService {
                 return true;
             }
 
+            // Different favorite IDs are deliberately different versions, even with the same name and coordinates.
+            if (candidate.getFavoriteId() != null && item.getFavoriteId() != null) continue;
             String leftName = normalizeName(candidate.getTitle());
             String rightName = normalizeName(item.getTitle());
             if (!leftName.equals(rightName) || leftName.isEmpty()) {

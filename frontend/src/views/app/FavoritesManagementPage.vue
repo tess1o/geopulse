@@ -24,7 +24,7 @@
             icon="pi pi-save"
             severity="success"
             size="small"
-            :disabled="isBulkSaving"
+            :disabled="isBulkSaving || favoritesStore.pendingNeedsReview || favoritesStore.getAllPending.some(item => item.invalid)"
             @click="handleBulkSaveClick"
             class="save-pending-button"
             v-tooltip.bottom="t('sharing.favorites.managementPage.savePendingTooltip')"
@@ -108,11 +108,25 @@
           @clear-all="handleClearPending"
           @save-all="handleBulkSaveClick"
           @remove="handleRemovePending"
+          @edit="editPendingDefinition"
+          @review="reviewPendingChanges"
       />
 
       <!-- Filters -->
       <BaseCard class="filter-section">
         <div class="filter-controls">
+          <div class="filter-group">
+            <label class="filter-label" for="favorites-status-filter">{{ t('favoriteHistory.filter.label') }}</label>
+            <Select
+                inputId="favorites-status-filter"
+                v-model="statusFilter"
+                :options="statusOptions"
+                optionLabel="label"
+                optionValue="value"
+                class="type-select"
+                @change="handleFilterChange"
+            />
+          </div>
           <div class="filter-group">
             <label class="filter-label">{{ t('sharing.favorites.managementPage.typeLabel') }}</label>
             <Select
@@ -155,11 +169,13 @@
             responsive-layout="scroll"
             class="favorites-table"
             v-model:selection="selectedRows"
+            v-model:expandedRows="expandedRows"
             selection-mode="multiple"
         >
           <template #header>
             <div class="table-header">
               <span class="table-title">{{ t('sharing.favorites.managementPage.tableTitle') }}</span>
+              <span class="table-counts">{{ t('favoriteHistory.filter.counts', { places: displayedFavorites.length, versions: displayedVersionCount }) }}</span>
             </div>
           </template>
 
@@ -173,12 +189,24 @@
 
           <!-- Selection Column -->
           <Column selectionMode="multiple" headerStyle="width: 3rem" class="selection-col"></Column>
+          <Column expander headerStyle="width: 3rem" class="expander-col"></Column>
 
           <Column field="name" :header="t('sharing.favorites.managementPage.columns.name')" sortable class="name-col">
             <template #body="slotProps">
               <div class="name-cell">
                 <i :class="getFavoriteIcon(slotProps.data.type)" class="type-icon"></i>
                 <span>{{ slotProps.data.name }}</span>
+                <Tag v-if="slotProps.data.status && slotProps.data.status !== 'ACTIVE'"
+                     :value="t(`favoriteHistory.statusName.${slotProps.data.status}`)"
+                     :severity="statusSeverity(slotProps.data.status)"
+                     class="validity-tag"/>
+                <Tag v-if="slotProps.data._versions.length > 1"
+                     :value="t('favoriteHistory.table.versions', { count: slotProps.data._versions.length })"
+                     severity="secondary"
+                     class="validity-tag"/>
+              </div>
+              <div v-if="slotProps.data.validFrom || slotProps.data.validUntil" class="name-period">
+                {{ statusText(slotProps.data, slotProps.data._versions) || periodText(slotProps.data) }}
               </div>
             </template>
           </Column>
@@ -242,6 +270,16 @@
                     class="action-button edit-button"
                 />
                 <Button
+                    icon="pi pi-history"
+                    severity="secondary"
+                    size="small"
+                    text
+                    :aria-label="t('favoriteHistory.table.historyTooltip')"
+                    @click="openHistory(slotProps.data)"
+                    v-tooltip.top="t('favoriteHistory.table.historyTooltip')"
+                    class="action-button history-button"
+                />
+                <Button
                     icon="pi pi-trash"
                     severity="danger"
                     size="small"
@@ -262,6 +300,32 @@
               </div>
             </template>
           </Column>
+          <template #expansion="slotProps">
+            <ol class="version-rows" :aria-label="t('favoriteHistory.table.versionsLabel', { name: slotProps.data.name })">
+              <li v-for="version in slotProps.data._versions" :key="version.id" class="version-row">
+                <i :class="getFavoriteIcon(version.type)" class="type-icon" aria-hidden="true"></i>
+                <span class="version-row-name">{{ version.name }}</span>
+                <Tag :value="t(`favoriteHistory.statusName.${version.status}`)" :severity="statusSeverity(version.status)"/>
+                <span class="version-row-period">
+                  {{ periodText(version) }}<template v-if="statusText(version, slotProps.data._versions, statusNow)"> · {{ statusText(version, slotProps.data._versions, statusNow) }}</template>
+                </span>
+                <div class="version-row-actions">
+                  <Button icon="pi pi-eye" size="small" text severity="secondary"
+                          :aria-label="t('sharing.favorites.managementPage.viewDetailsTooltip')"
+                          v-tooltip.top="t('sharing.favorites.managementPage.viewDetailsTooltip')"
+                          @click="viewDetails(version)"/>
+                  <Button icon="pi pi-history" size="small" text severity="secondary"
+                          :aria-label="t('favoriteHistory.table.historyTooltip')"
+                          v-tooltip.top="t('favoriteHistory.table.historyTooltip')"
+                          @click="openHistory(version)"/>
+                  <Button icon="pi pi-map" size="small" text severity="info"
+                          :aria-label="t('sharing.favorites.managementPage.showOnMapTooltip')"
+                          v-tooltip.top="t('sharing.favorites.managementPage.showOnMapTooltip')"
+                          @click="focusOnMap(version)"/>
+                </div>
+              </li>
+            </ol>
+          </template>
         </DataTable>
       </BaseCard>
 
@@ -272,8 +336,23 @@
           :visible="showEditDialog"
           :header="t('place.detailsPage.editFavoriteDialogHeader')"
           :favorite-location="selectedFavorite"
+          :queue-mode="bulkAddMode"
           @edit-favorite="(data) => handleEditSave(data, { onSuccess: loadFavorites })"
+          @open-history="openHistory"
           @close="handleCloseEditDialog"
+      />
+
+      <!-- History of a place: its versions over time -->
+      <FavoriteHistoryDialog
+          :visible="showHistoryDialog"
+          :history-id="historyTarget?.historyId"
+          :focus-version-id="historyTarget?.id"
+          :initial-action="historyTarget?.action || null"
+          :queue-mode="bulkAddMode"
+          @edit="editVersionFromHistory"
+          @edit-pending="(id) => { showHistoryDialog = false; editPendingDefinition(id) }"
+          @changed="loadFavorites"
+          @close="showHistoryDialog = false"
       />
 
       <!-- Edit Timeline Regeneration Modal -->
@@ -301,6 +380,7 @@
       <!-- Add Favorite Dialog -->
       <AddFavoriteDialog
           :visible="showAddDialog"
+          :queue-mode="bulkAddMode"
           :header="addDialogHeader"
           :initial-name="addDialogInitialName"
           @add-to-favorites="handleAddFavorite"
@@ -324,7 +404,7 @@
           :visible="showBulkSaveDialog"
           :points-count="pendingPointsCount"
           :areas-count="pendingAreasCount"
-          :updates-count="Object.keys(favoritesStore.pendingUpdates).filter(id => !favoritesStore.pendingDeletes[id]).length"
+          :updates-count="Object.keys(favoritesStore.pendingUpdates).filter(id => !favoritesStore.pendingDeletes[id]).length + favoritesStore.pendingOperations.length"
           :deletes-count="Object.keys(favoritesStore.pendingDeletes).length"
           :loading="isBulkSaving"
           @close="showBulkSaveDialog = false"
@@ -365,7 +445,7 @@
 </template>
 
 <script setup>
-import {ref, computed, onMounted, onUnmounted, watch} from 'vue'
+import {ref, computed, onMounted, onUnmounted, watch, nextTick} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter, onBeforeRouteLeave} from 'vue-router'
 import {useToast} from 'primevue/usetoast'
@@ -385,6 +465,7 @@ import {createFavoritesManagementMapAdapter} from '@/maps/favoritesManagement/ru
 import {
   extractLatLng,
   getAreaCenterLatLng,
+  getAreaPolygonLngLat,
   getFavoritePointLatLng
 } from '@/maps/favoritesManagement/shared/favoritesManagementGeometry'
 
@@ -392,6 +473,7 @@ import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
 import BaseCard from '@/components/ui/base/BaseCard.vue'
 import EditFavoriteDialog from '@/components/dialogs/EditFavoriteDialog.vue'
+import FavoriteHistoryDialog from '@/components/favorites/FavoriteHistoryDialog.vue'
 import AddFavoriteDialog from '@/components/dialogs/AddFavoriteDialog.vue'
 import FavoriteReconcileDialog from '@/components/dialogs/FavoriteReconcileDialog.vue'
 import TimelineRegenerationModal from '@/components/dialogs/TimelineRegenerationModal.vue'
@@ -412,6 +494,8 @@ import ConfirmDialog from 'primevue/confirmdialog'
 
 import {useTimelineRegeneration} from '@/composables/useTimelineRegeneration'
 import {useFavoriteEditor} from '@/composables/useFavoriteEditor'
+import {useFavoriteHistoryFormat} from '@/composables/useFavoriteHistoryFormat'
+import {groupHistories, representativeOf, matchesName, matchesStatusFilter, statusAt, STATUS, statusSeverity, hasOtherHistoryPeriods} from '@/utils/favoriteHistory'
 
 // Store and utils
 const {t} = useI18n()
@@ -554,26 +638,46 @@ const getErrorMessage = (error, fallbackMessage) => {
 // Computed properties
 const allFavorites = computed(() => favoritesStore.previewFavorites)
 
-const displayedFavorites = computed(() => {
-  let filtered = [...allFavorites.value]
+// Status of the places listed: those that apply now by default; past and scheduled ones on request
+const statusFilter = ref('active')
+const statusNow = ref(Date.now())
+watch(statusFilter, () => { statusNow.value = Date.now() }, { flush: 'sync' })
+const expandedRows = ref({})
+const statusOptions = computed(() => ['active', 'scheduled', 'past', 'all'].map(value => ({
+  value, label: t(`favoriteHistory.filter.${value}`)
+})))
 
-  // Filter by type
-  if (selectedType.value) {
-    filtered = filtered.filter(f => f.type === selectedType.value)
-  }
-
-  // Filter by search text
-  if (searchText.value && searchText.value.trim() !== '') {
-    const searchLower = searchText.value.toLowerCase()
-    filtered = filtered.filter(f =>
-        f.name.toLowerCase().includes(searchLower) ||
-        f.city?.toLowerCase().includes(searchLower) ||
-        f.country?.toLowerCase().includes(searchLower)
-    )
-  }
-
-  return filtered
+// One row per place: the version that stands for its history, with all its versions
+const displayedGroups = computed(() => {
+  const searchLower = (searchText.value || '').trim().toLowerCase()
+  const versions = allFavorites.value.map(version => ({ ...version, status: statusAt(version, statusNow.value) }))
+  return groupHistories(versions, statusNow.value).filter(group => {
+    if (!matchesStatusFilter(group, statusFilter.value)) return false
+    if (selectedType.value && !group.versions.some(version => version.type === selectedType.value)) return false
+    // A place is found by any of its names, or its city and country
+    return !searchLower || matchesName(group, searchLower) || group.versions.some(version =>
+        version.city?.toLowerCase().includes(searchLower) || version.country?.toLowerCase().includes(searchLower))
+  })
 })
+
+const displayedFavorites = computed(() => displayedGroups.value.flatMap(group => {
+  const representative = representativeOf(group.versions.filter(version => statusFilter.value === 'all'
+    || version.status === STATUS[statusFilter.value.toUpperCase()]), statusNow.value)
+  return representative ? [{ ...representative, _versions: group.versions }] : []
+}))
+
+const displayedVersionCount = computed(() =>
+    displayedGroups.value.reduce((count, group) => count + group.versions.length, 0))
+
+/** The versions shown on the map: those of the listed places that match the status filter, worded for popups. */
+const mapFavorites = computed(() => displayedGroups.value.flatMap(group => group.versions
+    .filter(version => statusFilter.value === 'all'
+        || version.status === STATUS[statusFilter.value.toUpperCase()])
+    .map(version => ({
+      ...version,
+      periodText: periodText(version),
+      statusText: statusText(version, group.versions, statusNow.value) || t(`favoriteHistory.statusName.${version.status}`)
+    }))))
 
 const totalRecords = computed(() => displayedFavorites.value.length)
 
@@ -584,7 +688,7 @@ const typeOptions = computed(() => [
 ])
 
 const hasActiveFilters = computed(() =>
-    selectedType.value !== null || (searchText.value && searchText.value.trim() !== '')
+    selectedType.value !== null || statusFilter.value !== 'active' || (searchText.value && searchText.value.trim() !== '')
 )
 
 const selectedReconcileResults = computed(() => {
@@ -640,6 +744,15 @@ const favoriteMenuItems = computed(() => [
     }
   },
   {
+    label: t('favoriteHistory.table.historyTooltip'),
+    icon: 'pi pi-history',
+    command: () => {
+      if (selectedFavorite.value) {
+        openHistory(selectedFavorite.value)
+      }
+    }
+  },
+  {
     label: t('sharing.favorites.managementPage.deleteTooltip'),
     icon: 'pi pi-trash',
     command: () => {
@@ -651,6 +764,8 @@ const favoriteMenuItems = computed(() => [
 ])
 
 const pendingFavoriteMenuItems = computed(() => [
+  { label: t('favoriteHistory.actions.edit'), icon: 'pi pi-pencil',
+    command: () => editPendingDefinition(selectedPendingFavorite.value) },
   {
     label: t('sharing.favorites.managementPage.contextMenu.removeFromPending'),
     icon: 'pi pi-trash',
@@ -683,6 +798,7 @@ const handleFilterChange = () => {
 
 const clearFilters = () => {
   selectedType.value = null
+  statusFilter.value = 'active'
   searchText.value = ''
 }
 
@@ -760,8 +876,44 @@ const viewDetails = (favorite) => {
 const handleEditSave = (data, options) => {
   if (isBulkSaving.value) return
   if (bulkAddMode.value) {
-    favoritesStore.queueUpdate(data)
+    try {
+    if (data.tempId) {
+      const split = favoritesStore.pendingOperations.find(item => item.tempId === data.tempId)
+      if (data.tempId.startsWith('update-')) {
+        favoritesStore.queueUpdate({ ...data, tempId: undefined })
+      } else if (split) {
+        Object.assign(split, { name: data.name, city: data.city, country: data.country, at: data.validFrom,
+          latitude: data.type === 'POINT' ? data.latitude : null,
+          longitude: data.type === 'POINT' ? data.longitude : null, ...(data.geometry ? { geometry: data.geometry } : {}),
+          label: t('favoriteHistory.summary.split', { name: split.versionName, newName: data.name, date: formatBound(data.validFrom) }) })
+        favoritesStore.refreshPendingPreview(split.tempId)
+      } else {
+        const pending = [...favoritesStore.pendingFavorites.points, ...favoritesStore.pendingFavorites.areas]
+          .find(item => item.tempId === data.tempId)
+        if (pending) Object.assign(pending, { name: data.name, validFrom: data.validFrom, validUntil: data.validUntil,
+          ...(data.type === 'POINT' ? { lat: data.latitude, lon: data.longitude }
+            : { geometry: data.geometry, northEastLat: data.northEastLat, northEastLon: data.northEastLon,
+              southWestLat: data.southWestLat, southWestLon: data.southWestLon }) })
+      }
+    } else if (data.scope === 'from') {
+      // A change from a date on is queued as a history change of the saved version
+      const original = allFavorites.value.find(item => item.id === data.id)
+      const ring = data.type === 'AREA' ? getAreaPolygonLngLat(data) : null
+      favoritesStore.queueHistoryOperation({
+        type: 'SPLIT', favoriteId: data.id, at: data.effectiveFrom, name: data.name,
+        // As edited: an absent city or country keeps the current one, a cleared one clears it
+        city: data.city, country: data.country,
+        ...(data.position || {}),
+        ...(ring ? {geometry: {type: 'Polygon', coordinates: [ring]}} : {}),
+        versionName: original?.name || data.name,
+        label: t('favoriteHistory.summary.split', {name: original?.name || data.name, newName: data.name,
+          date: formatBound(data.effectiveFrom)})
+      })
+    } else {
+      favoritesStore.queueUpdate(data)
+    }
     handleCloseEditDialog()
+    } catch (error) { toast.add({ severity: 'warn', summary: t('favoriteHistory.dialog.pending'), detail: error.message || errorText(error), life: 5000 }) }
     return
   }
   return saveFavoriteImmediately(data, options)
@@ -772,23 +924,55 @@ const editFavorite = (favorite) => {
   openFavoriteEditor(favorite)
 }
 
+// The history of a place: its versions over time, edited in one dialog from the table, the map and the editor
+const showHistoryDialog = ref(false)
+const historyTarget = ref(null)
+const {periodText, statusText, formatBound, errorText} = useFavoriteHistoryFormat()
+
+/**
+ * Opens the history of the favorite's place on that version.
+ * @param action a change to start on it, such as 'delete'
+ */
+const openHistory = (favorite, action = null) => {
+  if (isBulkSaving.value || !favorite?.historyId) return
+  handleCloseEditDialog()
+  historyTarget.value = {historyId: favorite.historyId, id: favorite.id, action}
+  showHistoryDialog.value = true
+}
+
+/** The full favorite of a version chosen in the history dialog, for the editor and its map. */
+const editVersionFromHistory = (version) => {
+  const favorite = allFavorites.value.find(item => item.id === version.id) || version
+  showHistoryDialog.value = false
+  editFavorite({ ...favorite, initialScope: version.initialScope })
+}
+
 const deleteFavorite = (favorite) => {
   if (isBulkSaving.value) return
-  if (bulkAddMode.value) {
-    favoritesStore.queueDelete(favorite)
-    selectedRows.value = selectedRows.value.filter(item => item.id !== favorite.id)
+  if (hasOtherHistoryPeriods(favorite, allFavorites.value)) {
+    openHistory(favorite, 'delete')
     return
   }
   confirm.require({
-    message: t('sharing.favorites.managementPage.toasts.deleteConfirmMessage'),
+    message: t('favoriteHistory.ux.singleDelete', { name: favorite.name }),
     header: t('sharing.favorites.managementPage.toasts.deleteConfirmHeader'),
     icon: 'pi pi-exclamation-triangle',
     accept: () => {
+      if (bulkAddMode.value) {
+        const queue = () => {
+          try { favoritesStore.queueDelete(favorite); selectedRows.value = selectedRows.value.filter(item => item.id !== favorite.id) }
+          catch (error) { toast.add({ severity: 'warn', summary: t('favoriteHistory.dialog.pending'), detail: error.message, life: 5000 }) }
+        }
+        if (favoritesStore.pendingUpdates[favorite.id]) nextTick(() => confirm.require({ message: t('favoriteHistory.ux.dropUpdate'), header: t('favoriteHistory.actions.delete'),
+          accept: () => { favoritesStore.removeFromPending('update-' + favorite.id); queue() } }))
+        else queue()
+        return
+      }
       // Capture values to avoid closure issues
       const favoriteId = favorite.id
       const favoriteName = favorite.name
 
-      const action = () => favoritesStore.deleteFavorite(favoriteId)
+      const action = () => favoritesStore.deleteFavorite(favoriteId, favorite.historyRevision)
       withTimelineRegeneration(action, {
         modalType: 'favorite-delete',
         successMessage: t('sharing.favorites.managementPage.toasts.deleteSuccessMessage', { name: favoriteName }),
@@ -922,7 +1106,7 @@ const renderMapMarkers = () => {
   }
 
   mapAdapter.value.render({
-    favorites: displayedFavorites.value,
+    favorites: mapFavorites.value,
     pendingPoints: pendingPoints.value,
     pendingAreas: pendingAreas.value,
     autoFit: shouldAutoFitMap.value && !pendingAddCoordinates.value
@@ -963,7 +1147,7 @@ const handleAddAreaFromContextMenu = () => {
   })
 }
 
-const handleAddFavorite = (name) => {
+const handleAddFavorite = (name, period = {}) => {
   if (isBulkSaving.value) return
   if (!name || !name.trim()) return
 
@@ -973,7 +1157,8 @@ const handleAddFavorite = (name) => {
       favoritesStore.addPointToPending(
         name.trim(),
         pendingAddCoordinates.value.lat,
-        pendingAddCoordinates.value.lng
+        pendingAddCoordinates.value.lng,
+        period
       )
       toast.add({
         severity: 'info',
@@ -988,7 +1173,8 @@ const handleAddFavorite = (name) => {
         pendingAddBounds.value.northEastLon,
         pendingAddBounds.value.southWestLat,
         pendingAddBounds.value.southWestLon,
-        pendingAddBounds.value.geometry
+        pendingAddBounds.value.geometry,
+        period
       )
       toast.add({
         severity: 'info',
@@ -1023,7 +1209,8 @@ const handleAddFavorite = (name) => {
     action = () => favoritesStore.addPointToFavorites(
         name.trim(),
         lat,
-        lng
+        lng,
+        period
     )
     successMessage = t('sharing.favorites.managementPage.toasts.favoriteAddedMessage', { name })
   } else if (pendingAddBounds.value) {
@@ -1038,7 +1225,8 @@ const handleAddFavorite = (name) => {
         northEastLon,
         southWestLat,
         southWestLon,
-        geometry
+        geometry,
+        period
     )
     successMessage = t('sharing.favorites.managementPage.toasts.areaFavoriteAddedMessage', { name })
   } else {
@@ -1113,7 +1301,7 @@ const handleBulkSaveConfirm = async () => {
   try {
     const action = async () => {
       const result = await favoritesStore.applyPendingChanges()
-      return result.jobId
+      return result
     }
 
     await withTimelineRegeneration(action, {
@@ -1122,6 +1310,7 @@ const handleBulkSaveConfirm = async () => {
       // Renames and city or country edits leave the timeline as it is, so no job is started for them
       noJobMessage: t('sharing.favorites.managementPage.toasts.bulkSaveSavedMessage', { count: pendingCount.value }),
       errorMessage: t('sharing.favorites.managementPage.toasts.bulkSaveErrorMessage'),
+      errorFormatter: errorText,
       onSuccess: () => {
         loadFavorites()
         selectedRows.value = []
@@ -1160,6 +1349,34 @@ const handleClearPending = () => {
       })
     }
   })
+}
+
+const reviewPendingChanges = async () => {
+  try {
+    await favoritesStore.reviewPendingChanges()
+  } catch (error) {
+    toast.add({ severity: 'error', summary: t('common.error'), detail: errorText(error), life: 5000 })
+  }
+}
+
+const editPendingDefinition = (tempId) => {
+  if (isBulkSaving.value) return
+  const point = favoritesStore.pendingFavorites.points.find(item => item.tempId === tempId)
+  const area = favoritesStore.pendingFavorites.areas.find(item => item.tempId === tempId)
+  const split = favoritesStore.pendingOperations.find(item => item.tempId === tempId && item.type === 'SPLIT')
+  if (point) openFavoriteEditor({ ...point, type: 'POINT', latitude: point.lat, longitude: point.lon })
+  else if (area) openFavoriteEditor({ ...area, type: 'AREA' })
+  else if (tempId.startsWith('update-')) {
+    const update = favoritesStore.pendingUpdates[tempId.slice(7)]
+    const base = favoritesStore.getFavoriteById(update?.id)
+    if (base && update) openFavoriteEditor({ ...base, ...update, tempId, pendingGeometry: true, originalDefinition: base,
+      latitude: update.position?.latitude ?? base.latitude, longitude: update.position?.longitude ?? base.longitude })
+  } else if (split) {
+    const base = allFavorites.value.find(item => item.id === split.favoriteId)
+    if (base) openFavoriteEditor({ ...base, ...split, type: base.type, historyId: null, originalDefinition: favoritesStore.getFavoriteById(base.id),
+      pendingSplit: true, validFrom: split.at, validUntil: base.validUntil,
+      latitude: split.latitude ?? base.latitude, longitude: split.longitude ?? base.longitude })
+  }
 }
 
 const handleRemovePending = (tempId) => {
@@ -1293,7 +1510,7 @@ const handlePendingFavoriteContextMenu = (originalEvent, pendingFavorite) => {
 
 // Watch for filter changes to update map
 watch(
-  () => [displayedFavorites.value, pendingPoints.value, pendingAreas.value],
+  () => [mapFavorites.value, pendingPoints.value, pendingAreas.value],
   () => {
     renderMapMarkers()
   },
@@ -1545,6 +1762,54 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+.name-period {
+  font-size: 0.8rem;
+  color: var(--gp-text-secondary);
+  margin-top: 0.15rem;
+}
+
+.table-counts {
+  margin-left: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--gp-text-secondary);
+}
+
+.version-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0 0.25rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.version-row-name {
+  font-weight: 500;
+}
+
+.version-row-period {
+  color: var(--gp-text-secondary);
+  font-size: 0.85rem;
+}
+
+.version-row-actions {
+  margin-left: auto;
+  display: flex;
+}
+
+.validity-tag {
+  font-size: 0.7rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
 .location-cell {
   font-family: var(--gp-font-mono);
   font-size: 0.8rem;
@@ -1678,6 +1943,20 @@ onUnmounted(() => {
 }
 
 /* Favorite marker icon - teardrop shape */
+/* A favorite that applied in the past, or applies later: muted, or outlined; its popup says so in words */
+.favorite-status-past .favorite-marker-icon,
+.favorite-status-past .favorite-area-icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.favorite-status-scheduled .favorite-marker-icon,
+.favorite-status-scheduled .favorite-area-icon {
+  opacity: 0.8;
+  outline: 2px dashed var(--gp-primary, #3b82f6);
+  outline-offset: 2px;
+}
+
 .favorite-marker-icon {
   width: 40px;
   height: 40px;

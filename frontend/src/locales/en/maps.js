@@ -154,6 +154,8 @@ export default {
             accuracy: 'Accuracy'
         },
         favorite: {
+            applies: "When it applies",
+            status: "Status",
             pendingName: 'Pending favorite',
             name: 'Favorite',
             pendingArea: 'Pending area',

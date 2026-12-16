@@ -5,6 +5,9 @@
         <h3 class="panel-title">{{ t('sharing.favorites.pendingPanel.title') }}</h3>
         <div class="panel-actions">
           <Tag :value="t('sharing.favorites.pendingPanel.pendingCount', { count: pendingCount })" severity="warning" />
+          <Button v-if="favoritesStore.pendingNeedsReview"
+            :label="t('favoriteHistory.dialog.reviewChanges')" icon="pi pi-refresh" size="small"
+            :disabled="disabled" @click="$emit('review')"/>
           <Button
             :label="t('sharing.favorites.pendingPanel.clearAll')"
             icon="pi pi-times"
@@ -19,21 +22,23 @@
             icon="pi pi-check"
             severity="success"
             size="small"
-            :disabled="disabled"
+            :disabled="disabled || favoritesStore.pendingNeedsReview || pendingItems.some(item => item.invalid)"
             @click="$emit('save-all')"
           />
         </div>
       </div>
     </template>
 
+    <p v-if="favoritesStore.error && !Object.keys(favoritesStore.pendingErrors).length" class="field-error" role="alert">{{ errorText(favoritesStore.error) }}</p>
     <div class="pending-list">
       <div
         v-for="item in pendingItems"
         :key="item.tempId"
-        class="pending-item"
+        :class="['pending-item', { 'pending-error': favoritesStore.pendingErrors[item.tempId] || item.invalid }]"
       >
         <div class="item-icon">
-          <i :class="['point', 'POINT'].includes(item.type) ? 'pi pi-map-marker' : 'pi pi-stop'" />
+          <i :class="item.operation === 'history' ? 'pi pi-history'
+            : ['point', 'POINT'].includes(item.type) ? 'pi pi-map-marker' : 'pi pi-stop'" />
         </div>
         <div class="item-details">
           <div class="item-name">{{ item.name }} <Tag :value="t(`sharing.favorites.pendingPanel.${item.operation}`)" /></div>
@@ -49,11 +54,21 @@
                 northEastLon: item.northEastLon.toFixed(2)
               }) }}
             </span>
+            <span v-else-if="item.operation === 'history'">{{ item.label }}</span>
+            <span v-if="item.operation === 'add' && (item.validFrom || item.validUntil)" class="item-period">
+              · {{ periodText(item) }}
+            </span>
           </div>
+          <FavoriteChangePreview v-if="item.structural" :rows="item.preview" :message="item.label"/>
+          <p v-if="item.invalid" class="field-error" role="alert">{{ t(item.invalidReason || 'favoriteHistory.ux.invalidTarget') }}</p>
+          <p v-if="favoritesStore.pendingErrors[item.tempId]" class="field-error" role="alert">{{ errorText(favoritesStore.pendingErrors[item.tempId]) }}</p>
         </div>
+        <Button v-if="item.operation === 'add' || (item.operation === 'history' && item.type === 'SPLIT') || (item.operation === 'update' && item.structural)"
+          icon="pi pi-pencil" :aria-label="t('favoriteHistory.actions.edit')" :disabled="disabled"
+          size="small" text rounded @click="$emit('edit', item.tempId)"/>
         <Button
           :icon="item.operation === 'add' ? 'pi pi-trash' : 'pi pi-undo'"
-          :aria-label="t('sharing.favorites.pendingPanel.undo')"
+          :aria-label="t('favoriteHistory.ux.removePending')"
           :disabled="disabled"
           severity="danger"
           size="small"
@@ -77,15 +92,18 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFavoritesStore } from '@/stores/favorites'
+import FavoriteChangePreview from './FavoriteChangePreview.vue'
 import BaseCard from '@/components/ui/base/BaseCard.vue'
+import { useFavoriteHistoryFormat } from '@/composables/useFavoriteHistoryFormat'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 
 defineProps({ disabled: Boolean })
 
-defineEmits(['clear-all', 'save-all', 'remove'])
+defineEmits(['clear-all', 'save-all', 'remove', 'edit', 'review'])
 
 const { t } = useI18n()
+const { periodText, errorText } = useFavoriteHistoryFormat()
 const favoritesStore = useFavoritesStore()
 
 const hasPendingFavorites = computed(() => favoritesStore.hasPendingFavorites)
@@ -136,6 +154,8 @@ const pendingItems = computed(() => favoritesStore.getAllPending)
   transition: background-color 0.2s;
 }
 
+.pending-error { border-color: var(--p-red-500); }
+.field-error { color: var(--p-red-500); }
 .pending-item:hover {
   background: var(--gp-surface-muted);
 }

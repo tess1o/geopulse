@@ -66,6 +66,7 @@ public class StreamingPersistenceManager {
     private static final String GAP_ROW = "(?,?,?,?,?::jsonb,clock_timestamp())";
 
     @Inject EntityManager entityManager;
+    @Inject TimelineUserLock userLock;
     @Inject StreamingTimelineConverter converter;
     @Inject ObjectMapper objectMapper;
     @Inject TimelineMemoryDiagnostics memoryDiagnostics;
@@ -87,15 +88,41 @@ public class StreamingPersistenceManager {
                 """).setParameter("user", userId).setParameter("place", geocodingId).setParameter("name", name).executeUpdate();
     }
 
-    public int updateFavoritePlaceName(UUID userId, Long favoriteId, String name) {
-        return entityManager.createNativeQuery("""
-                UPDATE timeline_stays stay SET location_name = :name
-                WHERE user_id = :user AND favorite_id = :place
+    /**
+     * Writes a favorite's new name to its stays, without replaying GPS. The rename must survive generation replacing
+     * the stays concurrently: while generation holds the user, the favorite stays pending until generation is done.
+     */
+    public void requestFavoriteNameRefresh(UUID userId, Long favoriteId) {
+        entityManager.createNativeQuery("""
+                UPDATE favorite_locations SET name_refresh_pending = true WHERE user_id = :user AND id = :favorite
+                """)
+                .setParameter("user", userId).setParameter("favorite", favoriteId).executeUpdate();
+        if (userLock.tryLock(userId)) {
+            refreshPendingFavoriteNames(userId);
+        }
+    }
+
+    /**
+     * Writes the names of the user's pending renamed favorites to their stays, but a name given to one visit. The
+     * caller holds the user's generation lock. A favorite another transaction is changing stays pending for the next
+     * real-time pass. One statement, which finds nothing at once through a partial index when nothing is pending.
+     */
+    public void refreshPendingFavoriteNames(UUID userId) {
+        entityManager.createNativeQuery("""
+                WITH renamed AS (
+                    UPDATE favorite_locations SET name_refresh_pending = false
+                    WHERE id IN (SELECT id FROM favorite_locations WHERE user_id = :user AND name_refresh_pending
+                                 FOR UPDATE SKIP LOCKED)
+                    RETURNING id, name)
+                UPDATE timeline_stays stay SET location_name = renamed.name
+                FROM renamed
+                WHERE stay.user_id = :user AND stay.favorite_id = renamed.id
+                  AND stay.location_name IS DISTINCT FROM renamed.name
                   AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.user_id = stay.user_id
                     AND e.status = 'ACTIVE' AND e.payload ->> 'locationNameCustom' = 'true'
                     AND e.anchor_start <= stay.timestamp AND e.anchor_end >= stay.timestamp + stay.stay_duration * interval '1 second'
                     AND e.payload ->> 'locationName' = stay.location_name)
-                """).setParameter("user", userId).setParameter("place", favoriteId).setParameter("name", name).executeUpdate();
+                """).setParameter("user", userId).executeUpdate();
     }
 
     public int switchGeocodingPlaceReference(UUID userId, Long oldId, Long newId, String name) {

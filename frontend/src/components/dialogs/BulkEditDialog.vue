@@ -102,9 +102,9 @@
     </div>
 
     <template #footer>
-      <Button :label="t('common.cancel')" severity="secondary" @click="handleClose" :disabled="saving" text />
+      <Button :label="t(bulkUpdateMethod === 'queueBulkUpdate' ? 'favoriteHistory.ux.cancelEdit' : 'common.cancel')" severity="secondary" @click="handleClose" :disabled="saving" text />
       <Button
-          :label="saving ? t('miscDialogs.bulkEdit.updating') : t('miscDialogs.bulkEdit.updateButton', { count: selectedItems.length })"
+          :label="saving ? t('miscDialogs.bulkEdit.updating') : bulkUpdateMethod === 'queueBulkUpdate' ? t('favoriteHistory.dialog.queue') : t('miscDialogs.bulkEdit.updateButton', { count: selectedItems.length })"
           severity="primary"
           @click="handleSave"
           :disabled="!isFormValid || saving"
@@ -116,6 +116,7 @@
 
 <script setup>
 import {ref, computed, watch, onMounted} from 'vue'
+import { useConfirm } from 'primevue/useconfirm'
 import { useI18n } from 'vue-i18n'
 import {useToast} from 'primevue/usetoast'
 import Dialog from 'primevue/dialog'
@@ -157,6 +158,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'save'])
 
 const toast = useToast()
+const confirm = useConfirm()
 
 // Form state
 const updateCity = ref(false)
@@ -333,7 +335,8 @@ const proceedWithUpdate = async () => {
 
     emit('save')
     saving.value = false
-    handleClose()
+    resetForm()
+    emit('close')
   } catch (error) {
     console.error(`Error bulk updating ${props.itemTypeName}:`, error)
     toast.add({
@@ -348,10 +351,11 @@ const proceedWithUpdate = async () => {
 }
 
 const handleClose = () => {
-  if (!saving.value) {
-    resetForm()
-    emit('close')
-  }
+  if (saving.value) return
+  const close = () => { resetForm(); emit('close') }
+  if (props.bulkUpdateMethod === 'queueBulkUpdate' && (updateCity.value || updateCountry.value || cityValue.value || countryValue.value)) {
+    confirm.require({ message: t('favoriteHistory.ux.discardEdit'), header: t('favoriteHistory.ux.discardTitle'), accept: close })
+  } else close()
 }
 
 const resetForm = () => {

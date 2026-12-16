@@ -1,3 +1,4 @@
+import favoriteHistory from './favoriteHistory.js'
 // DRAFT (Nederlands): copied from English -- translate the values, keep the keys. Progress: npm run i18n:status -- nl
 import missingActivity from './missingActivity.js'
 import nav from './nav.js'
@@ -50,6 +51,7 @@ import exports_ from './exports.js'
  * tests are pinned to. Every other locale is loaded on demand.
  */
 export default {
+    favoriteHistory,
     missingActivity,
     nav,
     common,

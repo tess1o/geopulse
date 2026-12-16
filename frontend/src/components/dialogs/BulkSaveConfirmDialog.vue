@@ -38,7 +38,7 @@
         @click="onCancel"
       />
       <Button
-        :label="t('miscDialogs.bulkSaveConfirm.confirm')"
+        :label="t('sharing.favorites.pendingPanel.saveAll')"
         icon="pi pi-check"
         severity="success"
         :loading="loading"

@@ -80,9 +80,6 @@ public class StreamingTimelineEventsService {
     }
 
     private void renameTimelineLocation(FavoriteRenamedEvent event) {
-        int updatedStays = materializer.updateFavoritePlaceName(event.getUserId(), event.getFavoriteId(), event.getNewName());
-
-        log.info("Updated {} timeline stays with new favorite name '{}' for favorite {}",
-                updatedStays, event.getNewName(), event.getFavoriteId());
+        materializer.requestFavoriteNameRefresh(event.getUserId(), event.getFavoriteId());
     }
 }

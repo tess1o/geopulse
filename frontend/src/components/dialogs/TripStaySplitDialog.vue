@@ -61,6 +61,7 @@
               <span class="field-label">{{ t('tripDialogs.staySplit.placeLabel') }}</span>
               <TimelinePlacePicker
                 v-model="place"
+                :visit-at="timelinePickerToUtc(stayStart, timezone)"
                 @preview="placePreview = $event"
                 :point="selectedPoint"
                 :allow-map="false"

@@ -15,6 +15,7 @@
     <Button v-else-if="!isChoosing" :label="t('missingActivity.choosePlaceAction')" icon="pi pi-map-marker" outlined @click="open" />
     <Button v-if="mapPlace && modelValue?.source === 'custom' && !isChoosing"
       :label="t('timeline.edit.place.useLinkedPlace', { name: mapPlace.locationName })" text size="small" @click="choose(mapPlace)" />
+    <small v-if="outsidePeriod" role="status">{{ t('favoriteHistory.picker.outsidePeriod') }}</small>
     <section v-if="isChoosing" class="place-picker-section">
       <label v-if="allowSearch" class="place-picker-search">{{ t('missingActivity.findPlace') }}
         <InputText ref="searchInput" v-model="query" :placeholder="t('missingActivity.findPlace')"
@@ -29,7 +30,7 @@
           @mouseenter="preview(option)" @mouseleave="clearPreview" @focus="preview(option)" @blur="clearPreview"
           @keydown.down.prevent="focusOption(index + 1)" @keydown.up.prevent="focusOption(index - 1)" @click="choose(option)">
           <i :class="option.favoriteId ? 'pi pi-star' : 'pi pi-map-marker'" aria-hidden="true" />
-          <span>{{ option.locationName }}</span>
+          <span>{{ option.locationName }}<small v-if="option.favoriteId && (option.validFrom || option.validUntil)"> · {{ periodText(option) }}</small></span>
         </button>
       </div>
       <small v-if="query.trim().length >= 2 && !searchLoading && !searchError && !visibleOptions.length">{{ t('missingActivity.noMatchingPlaces') }}</small>
@@ -64,10 +65,13 @@ import { useLocationAnalyticsStore } from '@/stores/locationAnalytics'
 import { useTripsStore } from '@/stores/trips'
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import { placeKey } from '@/utils/timelineEditPlace'
+import { appliesAt, rankByValidity } from '@/utils/favoriteHistory'
+import { useFavoriteHistoryFormat } from '@/composables/useFavoriteHistoryFormat'
 import '@/maps/shared/styles/tripReconstructionMarkers.css'
 
 const props = defineProps({
   modelValue: { type: Object, default: null }, current: { type: Object, default: null },
+  visitAt: { type: String, default: null },
   suggestions: { type: Array, default: () => [] }, lookupAt: { type: Object, default: null },
   point: { type: Object, default: null }, reference: { type: Object, default: null }, referenceCaption: { type: String, default: '' },
   allowMap: { type: Boolean, default: true }, allowSearch: { type: Boolean, default: true },
@@ -75,6 +79,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'update:expanded', 'preview', 'request-map'])
 const { t } = useI18n()
+const { periodText } = useFavoriteHistoryFormat()
+const outsidePeriod = computed(() => props.modelValue?.favoriteId && props.visitAt && !appliesAt(props.modelValue, props.visitAt))
 const timelineStore = useTimelineStore(), locationAnalyticsStore = useLocationAnalyticsStore(), tripsStore = useTripsStore()
 const choosing = ref(!props.modelValue), query = ref(''), mapOpen = ref(false), previewPoint = ref(null)
 const picker = ref(null)
@@ -88,13 +94,13 @@ let lookupToken = 0, pickToken = 0, searchToken = 0, searchTimer
 const isChoosing = computed(() => props.expanded ?? choosing.value)
 const options = computed(() => {
   const seen = new Set(props.current ? [placeKey(props.current)] : [])
-  return [...props.suggestions, ...lookupOptions.value].filter(option => {
+  return rankByValidity([...props.suggestions, ...lookupOptions.value], props.visitAt).filter(option => {
     const key = placeKey(option)
     if (!option?.locationName || seen.has(key)) return false
     seen.add(key); return true
   }).slice(0, 3)
 })
-const visibleOptions = computed(() => query.value.trim() ? searchResults.value : options.value)
+const visibleOptions = computed(() => query.value.trim() ? rankByValidity(searchResults.value, props.visitAt) : options.value)
 const referencePoints = computed(() => [
   ...(props.reference?.latitude != null ? [{ ...props.reference, label: '•' }] : []),
   ...(previewPoint.value ? [{ ...previewPoint.value, label: '◇' }] : [])
@@ -149,6 +155,7 @@ function choose(option, focusSummary = true) {
   emit('update:modelValue', {
     favoriteId: option.favoriteId ?? null, geocodingId: option.geocodingId ?? null,
     latitude: option.latitude ?? null, longitude: option.longitude ?? null,
+    ...(option.favoriteId ? { validFrom: option.validFrom ?? null, validUntil: option.validUntil ?? null } : {}),
     locationName: option.locationName, source: option.source || (option.favoriteId ? 'favorite' : 'known')
   })
   setChoosing(false)
@@ -166,9 +173,10 @@ async function lookup(point) {
     const result = await timelineStore.lookupLocation(point.latitude, point.longitude, { redirectOnServerError: false })
     if (token !== lookupToken) return
     lookupOptions.value = [
-      ...(result?.favoriteMatches || []).map(favorite => ({ favoriteId: favorite.id, locationName: favorite.name,
+      ...(result?.favoriteMatches || []).map(favorite => ({ validFrom: favorite.validFrom, validUntil: favorite.validUntil, favoriteId: favorite.id, locationName: favorite.name,
         latitude: favorite.latitude ?? point.latitude, longitude: favorite.longitude ?? point.longitude })),
-      ...(result?.visitMatches || []).map(match => ({ favoriteId: match.favoriteId, geocodingId: match.geocodingId,
+      ...(result?.visitMatches || []).map(match => ({
+        ...result?.favoriteMatches?.find(favorite => favorite.id === match.favoriteId), favoriteId: match.favoriteId, geocodingId: match.geocodingId,
         locationName: match.name, latitude: match.visits?.[0]?.latitude ?? point.latitude, longitude: match.visits?.[0]?.longitude ?? point.longitude }))
     ]
   } catch (problem) {
@@ -181,7 +189,7 @@ async function search(event) {
   if (text.length < 2) { searchLoading.value = false; return }
   searchLoading.value = true
   try {
-    const results = await locationAnalyticsStore.searchLocations(text, 'place', { redirectOnServerError: false })
+    const results = await locationAnalyticsStore.searchLocations(text, 'place', { redirectOnServerError: false, ...(props.visitAt ? { at: props.visitAt } : {}) })
     if (token !== searchToken) return
     searchResults.value = (results || []).filter(result => ['favorite', 'geocoding'].includes(result?.category))
       .map(result => ({ ...result, favoriteId: result.category === 'favorite' ? result.id : null,

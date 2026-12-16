@@ -32,7 +32,7 @@
           </label>
           <template v-if="activity.segmentType === 'STAY'">
             <TimelinePlacePicker v-model="activity.place" :allow-map="false" external-map :point="activity.pickedPoint"
-              :lookup-at="locationSuggestion || boundaryPlaces.before" @preview="previewPlace(activity, 'previewPlace', $event)"
+              :visit-at="timelinePickerToUtc(activity.start, timezone, activity.originalStart)" :lookup-at="locationSuggestion || boundaryPlaces.before" @preview="previewPlace(activity, 'previewPlace', $event)"
               @request-map="requestMap('stay', $event)" @update:expanded="value => { if (!value && mapTarget === 'stay') mapTarget = null }" :map-id="`missing-stay-${activity.id}`" />
             <Button v-if="!activity.showVisitLabel && !activity.visitName" :label="t('missingActivity.addVisitLabel')" text size="small" @click="activity.showVisitLabel = true" />
             <label v-else>{{ t('missingActivity.visitName') }}<InputText v-model="activity.visitName" maxlength="500" /></label>
@@ -45,12 +45,12 @@
             <TimelinePlacePicker v-model="activity.startPlace" :label="t('missingActivity.origin')" :allow-map="false" external-map :point="activity.startPoint"
               :expanded="activeId === activity.id && activity.choosingPlace === 'start'"
               @update:expanded="expandPlace(activity, 'start', $event)" @request-map="requestMap('start', $event)"
-              :lookup-at="boundaryPlaces.before" @preview="previewPlace(activity, 'previewStart', $event)" />
+              :visit-at="timelinePickerToUtc(activity.start, timezone, activity.originalStart)" :lookup-at="boundaryPlaces.before" @preview="previewPlace(activity, 'previewStart', $event)" />
             <h4 class="endpoint-heading"><b class="marker-end">B</b> {{ t('missingActivity.destination') }}</h4>
             <TimelinePlacePicker v-model="activity.endPlace" :label="t('missingActivity.destination')" :allow-map="false" external-map :point="activity.endPoint"
               :expanded="activeId === activity.id && activity.choosingPlace === 'end'"
               @update:expanded="expandPlace(activity, 'end', $event)" @request-map="requestMap('end', $event)"
-              :lookup-at="boundaryPlaces.after" @preview="previewPlace(activity, 'previewEnd', $event)" />
+              :visit-at="timelinePickerToUtc(activity.end, timezone, activity.originalEnd)" :lookup-at="boundaryPlaces.after" @preview="previewPlace(activity, 'previewEnd', $event)" />
             <Button :label="t('missingActivity.addRoutePoints')" icon="pi pi-plus" outlined size="small"
               :disabled="!activity.startPlace || !activity.endPlace" :aria-pressed="mapTarget === 'via' && activeId === activity.id"
               @click="requestMap('via', $event?.currentTarget)" />

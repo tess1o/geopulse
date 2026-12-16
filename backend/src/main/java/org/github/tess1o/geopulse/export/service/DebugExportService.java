@@ -651,11 +651,29 @@ public class DebugExportService {
                     shifted.put("type", location.getType());
                     shifted.put("latitude", shift.latitude(location.getLatitude()));
                     shifted.put("longitude", shift.longitude(location.getLongitude()));
+                    putValidity(shifted, location.getValidFrom(), location.getValidUntil(), location.getHistoryId());
                     return shifted;
                 })
                 .toList();
 
         return writeJson(anonymizedLocations);
+    }
+
+    /**
+     * The period a favorite applies to, unshifted like every other time in the export (absent when unbounded), and the
+     * history it is a version of.
+     */
+    private static void putValidity(Map<String, Object> favorite, Instant validFrom, Instant validUntil,
+                                    java.util.UUID historyId) {
+        if (historyId != null) {
+            favorite.put("historyId", historyId.toString());
+        }
+        if (validFrom != null) {
+            favorite.put("validFrom", validFrom.toString());
+        }
+        if (validUntil != null) {
+            favorite.put("validUntil", validUntil.toString());
+        }
     }
 
     /**
@@ -692,6 +710,7 @@ public class DebugExportService {
                     // City/country will be wrong due to shift - set to null
                     shifted.put("city", null);
                     shifted.put("country", null);
+                    putValidity(shifted, area.getValidFrom(), area.getValidUntil(), area.getHistoryId());
 
                     return shifted;
                 })

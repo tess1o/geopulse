@@ -143,7 +143,7 @@ export default {
         updating: 'Оновлення...',
         updateButton: 'Оновити {count} елементів',
         toasts: {
-            queuedDetail: 'Редагування додано до черги: {count}. Натисніть «Зберегти все», щоб застосувати їх.',
+            queuedDetail: "Додано до черги {count} змін. Натисніть Застосувати всі.",
             completeSummary: 'Масове оновлення завершено',
             partialDetail: 'Оновлено {success} з {total} елементів ({failed} не вдалося)',
             successDetail: 'Успішно оновлено {count} {itemType}',

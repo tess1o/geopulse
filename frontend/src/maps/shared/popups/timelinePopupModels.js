@@ -63,14 +63,16 @@ export const buildStayPopupModel = (stay, deps = {}) => {
     title: locationName,
     subtitle: dateText,
     iconClass: 'pi pi-map-marker',
-    rows: durationText
-      ? [
+    rows: [
+      ...(durationText ? [
           {
             label: t('maps.popups.common.duration'),
             value: durationText
           }
-        ]
-      : [],
+        ] : []),
+      ...(stay?.favoriteOutsidePeriod ? [{ label: t('maps.popups.favorite.applies'),
+        value: t('favoriteHistory.picker.visitOutsidePeriod') }] : [])
+    ],
     sections: buildTelemetrySection(stay?.telemetryCurrentPopup),
     variant: 'compact'
   }

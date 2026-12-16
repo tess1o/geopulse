@@ -19,4 +19,10 @@ public class PlanSearchResultDto {
     private String favoriteType;
     private Long geocodingId;
     private String providerName;
+    /** For a favorite: start of the period it applies to, inclusive; absent when unbounded. */
+    private java.time.Instant validFrom;
+    /** For a favorite: end of the period it applies to, exclusive; absent when unbounded. */
+    private java.time.Instant validUntil;
+    /** For a favorite: whether it applies at the searched time (ACTIVE), applied before (PAST) or applies later. */
+    private String favoriteStatus;
 }

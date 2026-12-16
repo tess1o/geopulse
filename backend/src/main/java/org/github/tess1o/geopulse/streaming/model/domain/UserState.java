@@ -7,6 +7,7 @@ import org.github.tess1o.geopulse.favorites.model.FavoriteAreaDto;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.shared.geo.LongitudeMean;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,7 +36,36 @@ public class UserState {
     private TimelineExplanation activeExplanation = new TimelineExplanation();
 
     /** The user's favorite areas: stay detection keeps points in the same area as the stay together. */
+    @Setter(AccessLevel.NONE)
     private List<FavoriteAreaDto> favoriteAreas = List.of();
+
+    /** When {@link #validFavoriteAreas} apply: the start of the stay last asked about. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Instant validFavoriteAreasAt;
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private List<FavoriteAreaDto> validFavoriteAreas = List.of();
+
+    public void setFavoriteAreas(List<FavoriteAreaDto> favoriteAreas) {
+        this.favoriteAreas = favoriteAreas;
+        validFavoriteAreasAt = null;
+    }
+
+    /**
+     * The favorite areas valid at {@code at}, in their order; all of them for a null {@code at}. Every point of a stay
+     * asks for the areas valid when the stay started, so they are worked out once per stay, not once per point.
+     */
+    public List<FavoriteAreaDto> favoriteAreasValidAt(Instant at) {
+        if (at == null) {
+            return favoriteAreas;
+        }
+        if (!at.equals(validFavoriteAreasAt)) {
+            validFavoriteAreas = favoriteAreas.stream().filter(area -> area.appliesAt(at)).toList();
+            validFavoriteAreasAt = at;
+        }
+        return validFavoriteAreas;
+    }
 
     /** The last reason passed to {@link #reuse}. */
     @Getter(AccessLevel.NONE)

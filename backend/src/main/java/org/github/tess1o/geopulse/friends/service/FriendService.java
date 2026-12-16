@@ -144,7 +144,10 @@ public class FriendService {
                 f.setLastLocation("N/A");
             } else {
                 Point lastLocation = GeoUtils.createPoint(f.getLastLongitude(), f.getLastLatitude());
-                f.setLastLocation(locationPointResolver.resolveLocationWithReferences(f.getUserId(), lastLocation).getLocationName());
+                // Named as it was when the friend was last seen there, which may be long ago.
+                Instant lastSeen = f.getLastSeen() != null ? Instant.parse(f.getLastSeen()) : Instant.now();
+                f.setLastLocation(locationPointResolver.resolveLocationWithReferences(f.getUserId(), lastLocation,
+                        lastSeen).getLocationName());
             }
         });
         return friends;

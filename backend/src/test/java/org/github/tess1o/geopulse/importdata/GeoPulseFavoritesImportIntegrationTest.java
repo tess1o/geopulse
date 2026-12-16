@@ -57,6 +57,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -176,6 +177,84 @@ class GeoPulseFavoritesImportIntegrationTest {
 
         assertEquals(Set.of("Keep A", "Local Only C", "New N"), favoriteNames());
         verify(asyncTimelineGenerationService, never()).requestFullRegeneration(any(UUID.class));
+    }
+
+    @Test
+    void replacedFavoriteAndItsReplacementImportWithTheirPeriodsAndOnlyOnce() throws Exception {
+        Instant replacedAt = Instant.parse("2026-11-06T00:00:00Z");
+        UUID exportedHistory = UUID.randomUUID();
+        FavoritesDataDto.FavoritePointDto old = pointDto(1L, "Dark Horse Coffee", 48.85, 2.35);
+        old.setValidUntil(replacedAt);
+        old.setHistoryId(exportedHistory);
+        FavoritesDataDto.FavoritePointDto replacement = pointDto(2L, "Vanilla Hair & Beauty", 48.85, 2.35);
+        replacement.setValidFrom(replacedAt);
+        replacement.setHistoryId(exportedHistory);
+        // The same name at the same place, but always valid: a different favorite from the replaced one
+        FavoritesDataDto.FavoritePointDto timeless = pointDto(3L, "Dark Horse Coffee", 48.85, 2.35);
+        byte[] archive = zip(Map.of(
+                ExportImportConstants.FileNames.METADATA,
+                metadataBytes(List.of(ExportImportConstants.DataTypes.FAVORITES)),
+                ExportImportConstants.FileNames.FAVORITES,
+                favoritesBytes(List.of(old, replacement, timeless), List.of())));
+
+        ImportOptions options = geoPulseOptions(ExportImportConstants.DataTypes.FAVORITES);
+        importDataService.processImportData(new ImportJob(testUserId, options, "favorites-periods.zip", archive));
+        importDataService.processImportData(new ImportJob(testUserId, options, "favorites-periods-again.zip", archive));
+
+        List<String> periods = QuarkusTransaction.requiringNew().call(() -> favoritesRepository.findByUserId(testUserId)
+                .stream()
+                .map(favorite -> favorite.getName() + " " + favorite.getValidFrom() + ".." + favorite.getValidUntil())
+                .sorted()
+                .toList());
+        assertEquals(List.of(
+                "Dark Horse Coffee null..2026-11-06T00:00:00Z",
+                "Dark Horse Coffee null..null",
+                "Vanilla Hair & Beauty 2026-11-06T00:00:00Z..null"), periods);
+        // The two versions of the exported history are again versions of one place; the timeless one is its own
+        Map<String, UUID> histories = QuarkusTransaction.requiringNew().call(() -> favoritesRepository
+                .findByUserId(testUserId).stream()
+                .collect(Collectors.toMap(f -> f.getName() + " " + f.getValidUntil(), FavoritesEntity::getHistoryId)));
+        assertEquals(histories.get("Dark Horse Coffee 2026-11-06T00:00:00Z"), histories.get("Vanilla Hair & Beauty null"));
+        assertNotEquals(histories.get("Dark Horse Coffee null"), histories.get("Vanilla Hair & Beauty null"));
+    }
+
+    @Test
+    void mergingANewVersionIntoAnExistingPlaceChangesItsRevision() throws Exception {
+        Instant replacedAt = Instant.parse("2026-11-06T00:00:00Z");
+        Point cafe = point(48.85, 2.35);
+        long existing = seedFavorite("Dark Horse Coffee", FavoriteLocationType.POINT, cafe);
+        QuarkusTransaction.requiringNew().run(() -> favoritesRepository.findById(existing).setValidUntil(replacedAt));
+        UUID historyId = QuarkusTransaction.requiringNew().call(() -> favoritesRepository.findById(existing).getHistoryId());
+        long before = historyRevision(historyId);
+
+        // The export knows the place as the café and the salon that replaced it; the café is here already
+        UUID exportedHistory = UUID.randomUUID();
+        FavoritesDataDto.FavoritePointDto old = pointDto(1L, "Dark Horse Coffee", cafe.getY(), cafe.getX());
+        old.setValidUntil(replacedAt);
+        old.setHistoryId(exportedHistory);
+        FavoritesDataDto.FavoritePointDto replacement =
+                pointDto(2L, "Vanilla Hair & Beauty", cafe.getY(), cafe.getX());
+        replacement.setValidFrom(replacedAt);
+        replacement.setHistoryId(exportedHistory);
+        importDataService.processImportData(new ImportJob(testUserId,
+                geoPulseOptions(ExportImportConstants.DataTypes.FAVORITES), "favorites-merge-history.zip", zip(Map.of(
+                        ExportImportConstants.FileNames.METADATA,
+                        metadataBytes(List.of(ExportImportConstants.DataTypes.FAVORITES)),
+                        ExportImportConstants.FileNames.FAVORITES,
+                        favoritesBytes(List.of(old, replacement), List.of())))));
+
+        Map<String, UUID> histories = QuarkusTransaction.requiringNew().call(() -> favoritesRepository
+                .findByUserId(testUserId).stream()
+                .collect(Collectors.toMap(FavoritesEntity::getName, FavoritesEntity::getHistoryId)));
+        assertEquals(historyId, histories.get("Vanilla Hair & Beauty"), "the salon continues the existing place");
+        // A copy of the place loaded before the import is stale: it does not show the salon
+        assertNotEquals(before, historyRevision(historyId));
+    }
+
+    private long historyRevision(UUID historyId) {
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager
+                .createNativeQuery("SELECT revision FROM favorite_history WHERE id = ?1")
+                .setParameter(1, historyId).getSingleResult()).longValue());
     }
 
     @Test

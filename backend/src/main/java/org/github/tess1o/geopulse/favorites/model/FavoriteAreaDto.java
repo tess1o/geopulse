@@ -8,6 +8,7 @@ import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @AllArgsConstructor
@@ -28,6 +29,20 @@ public class FavoriteAreaDto {
     private AreaGeometry geometry;
     private Double latitude;
     private Double longitude;
+    /** Start of the period the favorite applies to, inclusive; null when unbounded. */
+    private Instant validFrom;
+    /** End of the period the favorite applies to, exclusive; null while it still applies. */
+    private Instant validUntil;
+    /** The history this favorite is a version of: the versions of one place over time. */
+    private UUID historyId;
+    /** Changes with every edit of the history; pass it as expectedRevision. */
+    private Long historyRevision;
+    /** Whether the favorite applies now, applied before or applies later. */
+    private FavoriteVersionStatus status;
+    /** The version of the same place that ends where this one starts, if any. */
+    private Long predecessorId;
+    /** The version of the same place that starts where this one ends, if any. */
+    private Long successorId;
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     @lombok.Getter(lombok.AccessLevel.NONE)
@@ -45,6 +60,12 @@ public class FavoriteAreaDto {
     @lombok.ToString.Exclude
     @lombok.EqualsAndHashCode.Exclude
     private transient Envelope bounds;
+
+    /** Whether the area applies at {@code instant}; always when {@code instant} is null. */
+    public boolean appliesAt(Instant instant) {
+        return instant == null || ((validFrom == null || !instant.isBefore(validFrom))
+                && (validUntil == null || instant.isBefore(validUntil)));
+    }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     public PreparedGeometry preparedGeometry() {

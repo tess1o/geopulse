@@ -137,7 +137,7 @@ export default {
         updating: "正在更新…",
         updateButton: "更新 {count} 项",
         toasts: {
-            queuedDetail: "已将 {count} 项更改加入待处理列表。选择「保存全部」即可应用。",
+            queuedDetail: "已加入 {count} 项编辑。请选择“全部应用”。",
             completeSummary: "批量更新完成",
             partialDetail: "共 {total} 项，更新了 {success} 项（{failed} 项失败）",
             successDetail: "已成功更新 {count} 个{itemType}",

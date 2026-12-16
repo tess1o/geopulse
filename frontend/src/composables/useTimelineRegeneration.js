@@ -159,7 +159,7 @@ export function useTimelineRegeneration() {
     try {
       // 1. Check for existing active jobs
       const activeJobCheck = await checkActiveJob()
-      if (activeJobCheck.hasActiveJob) {
+      if (activeJobCheck.hasActiveJob && !options.modalType?.startsWith('favorite')) {
         confirm.require({
           message: t('timelineJobs.regeneration.alreadyRunning.message', { progress: activeJobCheck.progress || 0 }),
           header: t('timelineJobs.regeneration.alreadyRunning.header'),
@@ -179,20 +179,26 @@ export function useTimelineRegeneration() {
       showTimelineRegenerationModal(options.modalType)
 
       // 3. Execute the action
-      const jobId = await action()
+      const result = await action()
+      const jobId = typeof result === 'object' ? result?.jobId : result
+      const queued = result == null || (typeof result === 'object' && (result.queued || result.rebuildFrom))
 
       // 4. Start tracking the job
       if (jobId) {
         currentJobId.value = jobId
-        toast.add({ severity: 'success', summary: t('common.success'), detail: options.successMessage, life: 3000 })
+        toast.add({ severity: result?.queued ? 'info' : 'success', summary: t('common.success'),
+          detail: result?.queued ? t('timelineJobs.regeneration.queuedDetail') : options.successMessage, life: 3000 })
       } else {
-        // The change is saved; the timeline catches up in the background without a job to follow
+        // A mutation says whether a rebuild was queued; older callers only returned a job ID.
         closeTrackingModal({ clearJob: true })
         clearTrackingCallbacks()
+        let detail = options.noJobMessage || options.successMessage
+        if (queued) detail = result == null && options.noJobMessage
+          ? options.noJobMessage : t('timelineJobs.regeneration.queuedDetail')
         toast.add({
-          severity: 'info',
+          severity: queued ? 'info' : 'success',
           summary: t('timelineJobs.regeneration.savedSummary'),
-          detail: options.noJobMessage || t('timelineJobs.regeneration.queuedDetail'),
+          detail,
           life: 5000
         })
       }
@@ -201,7 +207,9 @@ export function useTimelineRegeneration() {
       }
     } catch (error) {
       console.error(`Timeline regeneration action failed: ${options.errorMessage}`, error)
-      toast.add({ severity: 'error', summary: t('common.error'), detail: formatApiErrorDetail(error, options.errorMessage), life: 5000 })
+      await options.onError?.(error)
+      toast.add({ severity: 'error', summary: t('common.error'),
+        detail: options.errorFormatter?.(error) || formatApiErrorDetail(error, options.errorMessage), life: 5000 })
 
       // Close modal immediately on error
       closeTrackingModal({ clearJob: true })

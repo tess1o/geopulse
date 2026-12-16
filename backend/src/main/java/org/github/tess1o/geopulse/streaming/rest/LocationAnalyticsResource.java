@@ -83,11 +83,19 @@ public class LocationAnalyticsResource {
             @Parameter(description = "Search text, at least 2 characters.", example = "Lisb")
             @QueryParam("q") String query,
             @Parameter(description = "Limit results to `place`, `city`, or `country`. Defaults to all.")
-            @QueryParam("type") String type) {
+            @QueryParam("type") String type,
+            @Parameter(description = "Visit time as an ISO-8601 instant; favorite versions that apply then come first.")
+            @QueryParam("at") String at) {
         if (query == null || query.trim().length() < 2) {
             throw new GeoPulseException(INVALID_LOCATION_SEARCH, "Search query must be at least 2 characters");
         }
-        return analyticsService.search(currentUserService.getCurrentUserId(), query.trim(), type);
+        if (at == null) return analyticsService.search(currentUserService.getCurrentUserId(), query.trim(), type);
+        try {
+            return analyticsService.search(currentUserService.getCurrentUserId(), query.trim(), type,
+                    java.time.Instant.parse(at));
+        } catch (java.time.format.DateTimeParseException exception) {
+            throw new GeoPulseException(INVALID_LOCATION_SEARCH, "at must be an ISO-8601 instant", exception);
+        }
     }
 
     @GET

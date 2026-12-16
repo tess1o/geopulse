@@ -5,7 +5,6 @@ import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.github.tess1o.geopulse.favorites.model.AddPointToFavoritesDto;
-import org.github.tess1o.geopulse.favorites.model.EditFavoriteDto;
 import org.github.tess1o.geopulse.favorites.model.FavoriteAreaDto;
 import org.github.tess1o.geopulse.favorites.model.FavoriteLocationsDto;
 import org.github.tess1o.geopulse.favorites.model.FavoritePointDto;
@@ -75,11 +74,7 @@ public class OwnTracksPoiService {
             if (!existingFavorite.getPoints().isEmpty()) {
                 FavoritePointDto existingPoint = existingFavorite.getPoints().get(0);
                 if (!poiName.equals(existingPoint.getName())) {
-                    EditFavoriteDto dto = new EditFavoriteDto();
-                    dto.setName(poiName);
-                    dto.setCity(existingPoint.getCity());
-                    dto.setCountry(existingPoint.getCountry());
-                    favoriteLocationService.updateFavorite(userId, existingPoint.getId(), dto);
+                    favoriteLocationService.renameFavorite(userId, existingPoint.getId(), poiName, null);
                     log.info("Updated favorite point based on OwnTracks POI");
                 } else {
                     log.debug("OwnTracks POI favorite point already exists");
@@ -87,11 +82,7 @@ public class OwnTracksPoiService {
             } else if (!existingFavorite.getAreas().isEmpty()) {
                 FavoriteAreaDto existingArea = existingFavorite.getAreas().getFirst();
                 if (!poiName.equals(existingArea.getName())) {
-                    EditFavoriteDto dto = new EditFavoriteDto();
-                    dto.setName(poiName);
-                    dto.setCity(existingArea.getCity());
-                    dto.setCountry(existingArea.getCountry());
-                    favoriteLocationService.updateFavorite(userId, existingArea.getId(), dto);
+                    favoriteLocationService.renameFavorite(userId, existingArea.getId(), poiName, null);
                     log.info("Updated favorite area based on OwnTracks POI");
                 } else {
                     log.debug("OwnTracks POI favorite area already exists");

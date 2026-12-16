@@ -153,6 +153,9 @@ public class ExportDataMapper {
                 .country(favorite.getCountry())
                 .latitude(point.getY())
                 .longitude(point.getX())
+                .validFrom(favorite.getValidFrom())
+                .validUntil(favorite.getValidUntil())
+                .historyId(favorite.getHistoryId())
                 .build();
     }
 
@@ -172,6 +175,9 @@ public class ExportDataMapper {
                 .northEastLongitude(env.getMaxX())
                 .southWestLatitude(env.getMinY())
                 .southWestLongitude(env.getMinX())
+                .validFrom(favorite.getValidFrom())
+                .validUntil(favorite.getValidUntil())
+                .historyId(favorite.getHistoryId())
                 .build();
     }
 

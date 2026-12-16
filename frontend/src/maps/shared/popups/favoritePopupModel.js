@@ -36,6 +36,19 @@ export const buildFavoriteManagementPopupModel = (
           label: t('maps.popups.favorite.address'),
           value: favorite.address
         }
+      : null,
+    // A favorite of a place that changed over time: when this version applies, worded by the page
+    favorite?.periodText
+      ? {
+          label: t('maps.popups.favorite.applies'),
+          value: favorite.periodText
+        }
+      : null,
+    favorite?.statusText
+      ? {
+          label: t('maps.popups.favorite.status'),
+          value: favorite.statusText
+        }
       : null
   ].filter(Boolean)
 

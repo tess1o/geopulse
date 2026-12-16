@@ -18,4 +18,10 @@ public class LocationLookupFavoriteDTO {
     private String type;
     private String relation;
     private Double distanceMeters;
+    /** Start of the period the favorite applies to, inclusive; absent when unbounded. */
+    private java.time.Instant validFrom;
+    /** End of the period the favorite applies to, exclusive; absent when unbounded. */
+    private java.time.Instant validUntil;
+    /** The history the favorite is a version of. */
+    private java.util.UUID historyId;
 }

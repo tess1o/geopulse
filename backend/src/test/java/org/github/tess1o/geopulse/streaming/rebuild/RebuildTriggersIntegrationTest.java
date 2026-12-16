@@ -133,10 +133,10 @@ class RebuildTriggersIntegrationTest {
         harness.process(userId);
         UUID otherJob = jobProgressService.createJob(userId);
 
-        favoriteLocationService.addFavorite(userId, area("Gym", day.gym));
+        var change = favoriteLocationService.addFavorite(userId, area("Gym", day.gym));
         // Before rebuild requests this regeneration was only logged as "could not create" and never happened.
         // The caller gets the running job to follow; the regeneration itself waits for the request below.
-        assertThat(favoriteLocationService.createTimelineRegenerationJob(userId)).isEqualTo(otherJob);
+        assertThat(favoriteLocationService.afterCommit(userId, change).jobId()).isEqualTo(otherJob);
         assertThat(harness.pendingRebuild(userId).orElseThrow().rebuildFrom())
                 .isEqualTo(StreamingTimelineGenerationService.DEFAULT_START_DATE);
 
@@ -240,8 +240,8 @@ class RebuildTriggersIntegrationTest {
         harness.ingest(userId, day.all());
         harness.process(userId);
 
-        favoriteLocationService.addFavorite(userId, area("Gym", day.gym));
-        UUID jobId = favoriteLocationService.createTimelineRegenerationJob(userId);
+        var added = favoriteLocationService.addFavorite(userId, area("Gym", day.gym));
+        UUID jobId = favoriteLocationService.afterCommit(userId, added).jobId();
         assertThat(jobId).isNotNull();
         awaitJob(jobId);
 
