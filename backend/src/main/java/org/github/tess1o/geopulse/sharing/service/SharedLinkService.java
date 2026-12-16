@@ -525,11 +525,23 @@ public class SharedLinkService {
         }
 
         UUID ownerId = entity.getUser().getId();
-        return switch (variant) {
-            case THUMBNAIL -> immichService.getPhotoThumbnail(ownerId, photoId);
-            case PREVIEW -> immichService.getPhotoPreview(ownerId, photoId);
-            case ORIGINAL -> immichService.getPhotoOriginal(ownerId, photoId);
-        };
+        TimelineRange shareRange = resolveRequestedTimelineRange(entity, null, null);
+        ImmichPhotoSearchRequest request = new ImmichPhotoSearchRequest();
+        request.setStartDate(shareRange.start().atOffset(ZoneOffset.UTC));
+        request.setEndDate(shareRange.end().atOffset(ZoneOffset.UTC));
+        request.setAlbumId(entity.getImmichAlbumId());
+
+        return immichService.isPhotoInSearch(ownerId, request, photoId).thenCompose(allowed -> {
+            if (!Boolean.TRUE.equals(allowed)) {
+                return CompletableFuture.<byte[]>failedFuture(
+                        new GeoPulseException(SHARED_LINK_ACCESS_DENIED, "Photo is not part of this share"));
+            }
+            return switch (variant) {
+                case THUMBNAIL -> immichService.getPhotoThumbnail(ownerId, photoId);
+                case PREVIEW -> immichService.getPhotoPreview(ownerId, photoId);
+                case ORIGINAL -> immichService.getPhotoOriginal(ownerId, photoId);
+            };
+        });
     }
 
     public enum SharedPhotoVariant {
