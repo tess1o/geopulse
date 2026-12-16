@@ -38,10 +38,12 @@ import {
   HIGHLIGHTED_TRIP_END_Z_INDEX,
   HIGHLIGHTED_TRIP_START_Z_INDEX,
   buildHighlightedTripData,
-  buildReplayEmission
+  buildReplayEmission,
+  getHighlightedTripKey
 } from '@/maps/shared/highlightedTripData'
 import { createRasterPathReplayController } from '@/maps/raster/layers/rasterPathLayer/replayController'
 import { MUTED_DAY_OPACITY } from '@/maps/shared/pathDayColoring'
+import { getMapCameraPadding, toLeafletCameraPadding } from '@/maps/shared/mapCameraPadding'
 import { buildAntimeridianReplayBounds } from '@/maps/shared/tripReplayMath'
 import {
   PATH_OUTLINE_EXTRA_WIDTH,
@@ -113,6 +115,10 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
+  fitHighlightedTrip: {
+    type: Boolean,
+    default: true
+  },
   inspectionEnabled: {
     type: Boolean,
     default: true
@@ -155,6 +161,7 @@ const emit = defineEmits([
 
 // State
 const baseLayerRef = ref(null)
+let focusedTripKey = ''
 const pathLayers = ref([])
 // Casings live apart from pathLayers, whose indices match pathData groups for highlightPath().
 const pathCasingLayers = ref([])
@@ -675,6 +682,10 @@ const registerTripContainerTouchInspection = (trip) => {
 const renderHighlightedTrip = (newTrip) => {
   clearHighlightedTripLayers()
 
+  if (newTrip?.type !== 'trip' || !props.fitHighlightedTrip || props.replayState?.suppressTripPopup) {
+    focusedTripKey = ''
+  }
+
   if (!baseLayerRef.value?.isReady) {
     return
   }
@@ -687,6 +698,7 @@ const renderHighlightedTrip = (newTrip) => {
     })
     const tripPath = highlightedData.renderedTripPoints
     if (!tripPath || tripPath.length < 2) {
+      focusedTripKey = ''
       console.warn('Could not reconstruct trip path - insufficient GPS points')
       emitReplayPathData([])
       return
@@ -908,9 +920,11 @@ const renderHighlightedTrip = (newTrip) => {
         [replayBounds[0][1], replayBounds[0][0]],
         [replayBounds[1][1], replayBounds[1][0]]
       )
-      if (bounds) {
+      const tripKey = getHighlightedTripKey(newTrip)
+      if (bounds && props.fitHighlightedTrip && !props.replayState?.suppressTripPopup && tripKey !== focusedTripKey) {
+        focusedTripKey = tripKey
         props.map.fitBounds(bounds, {
-          padding: [20, 20],
+          ...toLeafletCameraPadding(getMapCameraPadding(props.map, [20, 20])),
           // Animated zoom can race with trip layer replacement when users click
           // multiple trips in quick succession, leaving detached markers in the
           // zoom animation callback queue.
@@ -958,6 +972,7 @@ watch(
     props.highlightedTrip,
     props.pathOptions,
     props.focusHighlightedTrip,
+    props.fitHighlightedTrip,
     props.allowPathDataTripFallback,
     props.showHighlightedTripPopup,
     props.highlightedPathColor,

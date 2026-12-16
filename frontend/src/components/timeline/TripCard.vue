@@ -1,7 +1,11 @@
 <template>
   <Card
     class="timeline-card timeline-card--trip"
-    :class="{ 'timeline-card--unrecorded': isUnrecordedTransition }"
+    :class="{ 'timeline-card--selected': isSelected, 'timeline-card--unrecorded': isUnrecordedTransition }"
+    role="button"
+    tabindex="0"
+    :aria-pressed="isSelected"
+    @keydown="handleCardKeydown"
     v-bind="longPressBindings"
     @click="handleClick"
     @contextmenu="showContextMenu"
@@ -97,6 +101,7 @@
 </template>
 
 <script setup>
+import { useTimelineCardInteraction, isNestedCardControl } from './useTimelineCardInteraction'
 import TimelineExplanationTrigger from './TimelineExplanationTrigger.vue'
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -306,9 +311,12 @@ const transitionDestinationName = computed(() => {
 })
 
 const handleClick = (event) => {
+  if (isNestedCardControl(event)) return
   if (shouldSuppressClick(event)) return
   emit('click', props.tripItem)
 }
+
+const { isSelected, handleCardKeydown } = useTimelineCardInteraction(computed(() => props.tripItem), handleClick)
 
 const handlePhotoShowOnMap = (photo) => {
   emit('photo-show-on-map', photo)

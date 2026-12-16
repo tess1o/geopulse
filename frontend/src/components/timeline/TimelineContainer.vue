@@ -3,6 +3,11 @@
     <div class="timeline-header">
       <div class="timeline-header-top">
         <div class="timeline-title">{{ t('timeline.splitLayout.defaultExpandedLabel') }}</div>
+        <!-- In the row the title leaves empty inside the split layout, so the totals add no height. -->
+        <div v-if="showSummary" class="timeline-toolbar">
+          <TimelineSummary :summary="rangeSummary" />
+          <TimelineFilters v-if="!isPublicView" />
+        </div>
         <Button v-if="!effectiveReadOnly && historyEdits.length" class="timeline-history-button" text
           :aria-label="t('timeline.edit.history')" :title="t('timeline.edit.history')" @click="openEditHistory(null)">
           <i class="pi pi-history" />
@@ -29,6 +34,7 @@
           class="date-nav-button"
           :title="t('timeline.splitLayout.nextDay')"
           :aria-label="t('timeline.splitLayout.nextDay')"
+          :disabled="!canNavigateNext"
           @click="navigateDay(1)"
         >
           <i class="pi pi-chevron-right"></i>
@@ -40,11 +46,21 @@
       <ProgressSpinner />
     </div>
 
-    <div v-show="timelineNoData && !timelineDataLoading && !onlyHiddenGaps" class="loading-messages timeline-no-data">
+    <div v-if="loadError && !timelineDataLoading" role="alert" class="loading-messages timeline-error">
+      <div>{{ loadError }}</div>
+      <Button data-testid="timeline-retry" :label="t('timeline.container.retry')" icon="pi pi-refresh" @click="emit('retry')" />
+    </div>
+
+    <div v-if="!loadError && !timelineDataLoading && noFilterMatches" class="loading-messages timeline-filter-empty">
+      <div>{{ t('timeline.filters.noMatches') }}</div>
+      <Button :label="t('timeline.filters.clear')" @click="filters.clear()" />
+    </div>
+
+    <div v-if="timelineNoData && !timelineDataLoading && !onlyHiddenGaps && !loadError && !noFilterMatches" class="loading-messages timeline-no-data">
       <div>{{ t('timeline.container.noData') }}</div>
     </div>
 
-    <div v-if="!timelineDataLoading && onlyHiddenGaps" class="loading-messages timeline-no-data">
+    <div v-if="!timelineDataLoading && onlyHiddenGaps && !loadError" class="loading-messages timeline-no-data">
       <div>{{ t('timeline.container.unknownActivityHidden') }}</div>
       <Button
         as="router-link"
@@ -66,11 +82,11 @@
         size="small"
         class="load-more-button"
       />
-      <router-link to="/app/timeline-reports" class="reports-link">{{ t('timeline.container.viewAllInReports') }}</router-link>
+      <router-link :to="{ path: '/app/timeline-reports', query: route?.query }" class="reports-link">{{ t('timeline.container.viewAllInReports') }}</router-link>
     </div>
 
     <div v-show="!timelineNoData && !timelineDataLoading" class="timeline-content">
-      <div v-for="dateGroup in groupedTimelineData" :key="dateGroup.date" class="date-group">
+      <div v-for="dateGroup in groupedTimelineData" :key="dateGroup.date" class="date-group" :data-timeline-date="dateGroup.date">
         <!-- Date Header Separator -->
         <div v-if="!isSingleDaySelected" class="date-separator">
           <div class="date-separator-line"></div>
@@ -128,6 +144,7 @@
             <div
               class="timeline-item-content"
               :data-timeline-item-id="slotProps.item.id ?? ''"
+              :data-timeline-item-type="slotProps.item.type"
               :data-timeline-item-timestamp="slotProps.item.timestamp || slotProps.item.startTime || ''"
             >
             <!-- Stay Cards -->
@@ -339,7 +356,8 @@
 </template>
 
 <script setup>
-import { computed, ref, defineAsyncComponent, watch } from 'vue'
+import { computed, ref, defineAsyncComponent, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Timeline from 'primevue/timeline'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -351,6 +369,10 @@ import { useImmichStore } from '@/stores/immich'
 import { useTimelineStore } from '@/stores/timeline'
 import { useNotesStore } from '@/stores/notes'
 import { useHighlightStore } from '@/stores/highlight'
+import { useTimelineFiltersStore } from '@/stores/timelineFilters'
+import TimelineFilters from './TimelineFilters.vue'
+import TimelineSummary from './TimelineSummary.vue'
+import { computeTimelineSummary } from './timelineSummary'
 import StayCard from './StayCard.vue'
 import TripCard from './TripCard.vue'
 import DataGapCard from './DataGapCard.vue'
@@ -389,6 +411,8 @@ const timelineLabelsStore = useTimelineLabelsStore()
 const immichStore = useImmichStore()
 const notesStore = useNotesStore()
 const timelineStore = useTimelineStore()
+const route = useRoute()
+const filters = useTimelineFiltersStore()
 
 // Display limit for progressive loading
 const displayLimit = ref(50)
@@ -411,6 +435,8 @@ const selectedItemForHistory = ref(null)
 
 // Props
 const props = defineProps({
+  loadError: { type: String, default: '' },
+  canNavigateNext: { type: Boolean, default: true },
   showUnknownActivity: {
     type: Boolean,
     default: true
@@ -485,6 +511,7 @@ const props = defineProps({
 
 // Emits
 const emit = defineEmits([
+  'retry',
   'reconstruct-gap',
   'timeline-item-click',
   'tag-clicked',
@@ -502,7 +529,6 @@ const effectiveReadOnly = computed(() => props.readOnly || props.isPublicView)
 // Composables
 const timezone = useTimezone()
 const highlightStore = useHighlightStore()
-
 const toggleFocusedDay = (dateKey) => {
   highlightStore.toggleFocusedDay(dateKey)
   emit('day-focus-change', highlightStore.focusedDay)
@@ -562,7 +588,16 @@ const displayedTimelineData = computed(() => props.showUnknownActivity
   ? props.timelineData
   : props.timelineData.filter(item => item.type !== 'dataGap'))
 const onlyHiddenGaps = computed(() => props.timelineData.length > 0 && displayedTimelineData.value.length === 0)
-
+const noFilterMatches = computed(() => !props.isPublicView && filters.isActive && props.timelineData.length === 0)
+const showSummary = computed(() => displayedTimelineData.value.length > 0
+  && !props.timelineNoData && !props.timelineDataLoading && !props.loadError && !noFilterMatches.value)
+const rangeSummary = computed(() => {
+  const range = props.dataWindow || props.dateRange
+  const start = Date.parse(range?.[0])
+  const end = Date.parse(range?.[1]) + 1
+  return computeTimelineSummary(displayedTimelineData.value,
+    Number.isFinite(start) && Number.isFinite(end) ? () => ({ start, end }) : undefined)
+})
 // Group timeline data by date with proper overnight stay handling
 const groupedTimelineData = computed(() => {
   if (!displayedTimelineData.value || displayedTimelineData.value.length === 0) {
@@ -825,6 +860,7 @@ const getWeatherSamplesForItem = (item) => {
 
 // Methods
 const navigateDay = (offset) => {
+  if (offset > 0 && !props.canNavigateNext) return
   if (!selectedSingleDayDate.value) {
     return
   }
@@ -857,15 +893,23 @@ const handleNoteSaved = async () => {
   await loadNotesForCards(true)
 }
 
-const scrollToTimelineItem = (item) => {
+const scrollToTimelineItem = async (item) => {
   if (!item || !timelineContainerRef.value) {
     return false
   }
 
+  const index = displayedTimelineData.value.findIndex(candidate => (!item.type || candidate.type === item.type) && (
+    (item.id != null && candidate.id === item.id) ||
+    (candidate.timestamp || candidate.startTime) === (item.timestamp || item.startTime)
+  ))
+  if (index < 0) return false
+  if (index >= displayLimit.value) displayLimit.value = index + 1
+  await nextTick()
+
   const itemId = item.id !== undefined && item.id !== null ? String(item.id) : ''
   const itemTimestamp = item.timestamp || item.startTime || ''
   const items = Array.from(timelineContainerRef.value.querySelectorAll('.timeline-item-content'))
-  const target = items.find((element) => (
+  const target = items.find((element) => (!item.type || element.dataset.timelineItemType === item.type) && (
     (itemId && element.dataset.timelineItemId === itemId) ||
     (itemTimestamp && element.dataset.timelineItemTimestamp === itemTimestamp)
   ))
@@ -874,7 +918,7 @@ const scrollToTimelineItem = (item) => {
     return false
   }
 
-  target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  target.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   target.animate?.([{ backgroundColor: 'var(--gp-primary-soft)' }, { backgroundColor: 'transparent' }], { duration: 1800 })
   return true
 }
@@ -1134,6 +1178,10 @@ defineExpose({
 </script>
 
 <style scoped>
+.timeline-toolbar { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 0; max-width: 100%; }
+.date-nav-button:disabled { opacity: .4; cursor: not-allowed; }
+.timeline-error, .timeline-filter-empty { flex-direction: column; gap: .75rem; color: var(--gp-text-primary); }
+
 .timeline-container {
   width: 100%;
   height: 100%;
@@ -1183,8 +1231,10 @@ defineExpose({
   width: 100%;
   min-height: 2rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  column-gap: var(--gp-spacing-md);
   padding: 0 2.4rem;
 }
 

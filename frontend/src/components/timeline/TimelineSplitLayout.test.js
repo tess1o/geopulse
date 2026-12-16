@@ -147,4 +147,83 @@ describe('TimelineSplitLayout', () => {
 
     wrapper.unmount()
   })
+
+  it('names the next sheet state on the phone toggle as it steps through the heights', async () => {
+    setMatchMedia(true)
+    const wrapper = mount(TimelineSplitLayout, {
+      slots: { map: '<div>Map</div>', side: '<div>Timeline content</div>' }
+    })
+
+    const toggle = () => wrapper.find('.timeline-sheet-toggle-button')
+    expect(toggle().attributes('aria-label')).toBe('Show list')
+    await toggle().trigger('click')
+    expect(wrapper.find('.timeline-sheet--expanded').exists()).toBe(true)
+    expect(toggle().attributes('aria-label')).toBe('Show map')
+    await toggle().trigger('click')
+    expect(wrapper.find('.timeline-sheet--collapsed').exists()).toBe(true)
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    expect(toggle().attributes('aria-label')).toBe('Show map and list')
+  })
+
+  it('restores the list scroll after the sheet was folded away for the map', async () => {
+    setMatchMedia(true)
+    const wrapper = mount(TimelineSplitLayout, {
+      slots: { map: '<div>Map</div>', side: '<div class="timeline-content">Timeline content</div>' }
+    })
+
+    const list = wrapper.find('.timeline-content').element
+    list.scrollTop = 240
+    wrapper.vm.setSheetState('collapsed')
+    await nextTick()
+    list.scrollTop = 0
+    wrapper.vm.setSheetState('half')
+    await nextTick()
+    await nextTick()
+
+    expect(list.scrollTop).toBe(240)
+  })
+
+  it('disables the next button when the range cannot move forward', () => {
+    setMatchMedia(false)
+    const wrapper = mount(TimelineSplitLayout, {
+      props: { showDateNavigation: true, dateLabel: 'Thursday, December 10, 2026', canNavigateNext: false },
+      slots: { map: '<div>Map</div>', side: '<div>Timeline content</div>' }
+    })
+
+    const [previous, next] = wrapper.findAll('.timeline-sheet-date-nav-button')
+    expect(previous.attributes('disabled')).toBeUndefined()
+    expect(next.attributes('disabled')).toBeDefined()
+  })
+
+  it('resizes the desktop pane from the keyboard and remembers the width', async () => {
+    setMatchMedia(false)
+    window.localStorage.removeItem('gp.timeline.sideWidth')
+    const wrapper = mount(TimelineSplitLayout, {
+      props: { resizable: true },
+      slots: { map: '<div>Map</div>', side: '<div>Timeline content</div>' }
+    })
+    vi.spyOn(wrapper.find('.timeline-split-layout').element, 'getBoundingClientRect').mockReturnValue({ width: 1400, right: 1400 })
+
+    const resizer = wrapper.find('[role="separator"]')
+    await resizer.trigger('keydown', { key: 'Home' })
+
+    expect(wrapper.find('.timeline-split-layout').attributes('style')).toContain('--timeline-split-side-width: 760px')
+    expect(window.localStorage.getItem('gp.timeline.sideWidth')).toBe('760')
+  })
+
+  it('steps the date on a horizontal swipe on phones', async () => {
+    setMatchMedia(true)
+    const wrapper = mount(TimelineSplitLayout, {
+      props: { swipeNavigation: true, showDateNavigation: true, dateLabel: 'Thursday', canNavigateNext: true },
+      slots: { map: '<div>Map</div>', side: '<div class="timeline-content">Timeline content</div>' }
+    })
+
+    const pane = wrapper.find('.timeline-split-side-pane')
+    await pane.trigger('touchstart', { touches: [{ clientX: 300, clientY: 400 }] })
+    await pane.trigger('touchend', { changedTouches: [{ clientX: 150, clientY: 410 }] })
+    await pane.trigger('touchstart', { touches: [{ clientX: 100, clientY: 400 }] })
+    await pane.trigger('touchend', { changedTouches: [{ clientX: 120, clientY: 600 }] })
+
+    expect(wrapper.emitted('navigate-date')).toEqual([[1]])
+  })
 })

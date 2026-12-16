@@ -14,6 +14,7 @@
     :outline="resolvedOutline"
     :replay-state="replayState"
     :focus-highlighted-trip="focusHighlightedTrip"
+    :fit-highlighted-trip="fitHighlightedTrip"
     :inspection-enabled="inspectionEnabled"
     :allow-path-data-trip-fallback="allowPathDataTripFallback"
     :show-highlighted-trip-popup="showHighlightedTripPopup"
@@ -72,6 +73,10 @@ const props = defineProps({
     default: null
   },
   focusHighlightedTrip: {
+    type: Boolean,
+    default: true
+  },
+  fitHighlightedTrip: {
     type: Boolean,
     default: true
   },

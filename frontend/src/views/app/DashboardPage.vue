@@ -89,7 +89,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useToast } from "primevue/usetoast"
@@ -134,6 +134,7 @@ const toast = useToast()
 const selectedDateRangeLoading = ref(false)
 const sevenDaysLoading = ref(false)
 const thirtyDaysLoading = ref(false)
+const fixedStatisticsDay = ref('')
 
 // Computed properties
 const isAnyLoading = computed(() => {
@@ -171,12 +172,12 @@ const formattedSelectedPeriodRange = computed(() => {
 
 const formattedLastWeekRange = computed(() => {
   const range = timezone.getLastWeekRange()
-  return formatRange([range.start, range.end])
+  return fixedStatisticsDay.value ? formatRange([range.start, range.end]) : ''
 })
 
 const formattedLastMonthRange = computed(() => {
   const range = timezone.getLastMonthRange()
-  return formatRange([range.start, range.end])
+  return fixedStatisticsDay.value ? formatRange([range.start, range.end]) : ''
 })
 
 // Methods
@@ -243,29 +244,26 @@ const getStatsThirtyDays = async () => {
   }
 }
 
-const initializeComponent = async () => {
-  await Promise.all([
-    getStatsUserRange(),
-    getStatsSevenDays(),
-    getStatsThirtyDays()
-  ])
+let dayRefreshTimer
+
+const refreshFixedStatistics = () => {
+  const today = timezone.now().format('YYYY-MM-DD')
+  if (fixedStatisticsDay.value !== today) {
+    fixedStatisticsDay.value = today
+    void Promise.all([getStatsSevenDays(), getStatsThirtyDays()])
+  }
+  const nextDay = timezone.create(`${timezone.now().add(1, 'day').format('YYYY-MM-DD')}T00:00:00`)
+  dayRefreshTimer = setTimeout(refreshFixedStatistics, Math.max(1, nextDay.valueOf() - Date.now()))
 }
 
-// Watchers
-watch(
-    dateRange,
-    async (newValue) => {
-      if (newValue && isValidRange.value) {
-        await initializeComponent()
-      }
-    },
-    { immediate: true }
-)
+watch(dateRange, (newValue) => {
+  if (newValue && isValidRange.value) {
+    void getStatsUserRange()
+  }
+}, { immediate: true })
 
-// Lifecycle
-onMounted(() => {
-  // Any additional initialization if needed
-})
+onMounted(refreshFixedStatistics)
+onUnmounted(() => clearTimeout(dayRefreshTimer))
 </script>
 
 <style scoped>

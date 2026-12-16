@@ -5,6 +5,7 @@
  */
 export default {
     controls: {
+        toggleAttribution: 'Показати або приховати авторство карти',
         hideFavorites: 'Приховати обране',
         showFavorites: 'Показати обране',
         hideTimeline: 'Приховати хронологію',

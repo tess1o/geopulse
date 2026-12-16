@@ -2,30 +2,38 @@
   <div class="gp-tab-container" :class="containerClasses">
     <!-- Custom Tab Navigation -->
     <div class="p-tabmenu p-component gp-tab-menu" :class="tabMenuClasses" v-if="tabs && tabs.length > 0">
-      <div class="p-tabmenu-tablist">
-        <div 
+      <div class="p-tabmenu-tablist" role="tablist" :aria-label="$t('ui.tabContainer.navigation')">
+        <button
           v-for="(tab, index) in tabs" 
           :key="tab.key || index"
           class="p-tabmenu-item"
           :class="{ 'p-tabmenu-item-active': index === activeIndex }"
+          type="button"
+          role="tab"
+          :id="`${tabId}-${index}`"
+          :aria-controls="`${tabId}-panel`"
+          :aria-selected="index === activeIndex"
+          :tabindex="index === focusedIndex ? 0 : -1"
+          @focus="focusedIndex = index"
+          @keydown="handleTabKeydown($event, index)"
           @click="handleTabClick(index)"
         >
-          <div class="p-tabmenu-item-link">
+          <span class="p-tabmenu-item-link">
             <i v-if="tab.icon" :class="['p-tabmenu-item-icon', tab.icon]"></i>
             <span class="p-tabmenu-item-label">{{ tab.label }}</span>
             <Badge v-if="tab.badge" :value="tab.badge" :severity="tab.badgeType || 'info'" class="p-tabmenu-item-badge"></Badge>
-          </div>
-        </div>
+          </span>
+        </button>
       </div>
     </div>
-    <div class="gp-tab-content" :class="contentClasses">
+    <div class="gp-tab-content" :class="contentClasses" role="tabpanel" :id="`${tabId}-panel`" :aria-labelledby="`${tabId}-${activeIndex}`">
       <slot />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch, useId } from 'vue'
 import Badge from 'primevue/badge'
 
 const props = defineProps({
@@ -58,6 +66,22 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['tab-change'])
+const tabId = useId()
+const focusedIndex = ref(props.activeIndex)
+watch(() => props.activeIndex, index => { focusedIndex.value = index })
+
+const handleTabKeydown = (event, index) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    handleTabClick(index)
+    return
+  }
+  const offsets = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: props.tabs.length - 1 - index }
+  if (!(event.key in offsets)) return
+  event.preventDefault()
+  focusedIndex.value = (index + offsets[event.key] + props.tabs.length) % props.tabs.length
+  event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[focusedIndex.value]?.focus()
+}
 
 const containerClasses = computed(() => ({
   [`gp-tab-container--${props.variant}`]: props.variant !== 'default',
@@ -198,6 +222,11 @@ const handleTabClick = (index) => {
 }
 
 .gp-tab-menu .p-tabmenu-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
   margin: 0;
   flex-shrink: 0;
 }
@@ -475,7 +504,11 @@ const handleTabClick = (index) => {
 }
 
 /* Focus states */
-.gp-tab-menu .p-tabmenu-item .p-tabmenu-item-link:focus {
-  outline: none;
+.gp-tab-menu .p-tabmenu-item:focus-visible {
+  outline: 2px solid var(--gp-primary);
+  outline-offset: -3px;
+}
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  .gp-tab-menu .p-tabmenu-item .p-tabmenu-item-link { min-height: 44px; }
 }
 </style>

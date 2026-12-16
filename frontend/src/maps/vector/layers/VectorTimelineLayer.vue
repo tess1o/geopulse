@@ -1,6 +1,7 @@
 <template></template>
 
 <script setup>
+import { getMapCameraPadding } from '@/maps/shared/mapCameraPadding'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -418,6 +419,8 @@ const syncHighlightedStayFocus = () => {
   props.map.easeTo({
     center: [longitude, latitude],
     zoom: targetZoom,
+    padding: getMapCameraPadding(props.map, 0),
+    retainPadding: false,
     duration: 450
   })
 

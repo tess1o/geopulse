@@ -6,6 +6,7 @@
  */
 export default {
     controls: {
+        toggleAttribution: 'Kaartvermelding tonen of verbergen',
         hideFavorites: 'Favorieten verbergen',
         showFavorites: 'Favorieten tonen',
         hideTimeline: 'Tijdlijn verbergen',

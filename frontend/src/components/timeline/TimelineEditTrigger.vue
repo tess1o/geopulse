@@ -68,4 +68,17 @@ defineEmits(['edit', 'history'])
   outline-offset: 2px;
 }
 .timeline-edit-count:hover { background: var(--gp-surface-hover); text-decoration: underline; }
+
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  .timeline-edit-button, .timeline-edit-count { position: relative; }
+  .timeline-edit-button::after, .timeline-edit-count::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
 </style>

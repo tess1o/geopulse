@@ -1,10 +1,19 @@
 <template>
-  <AppLayout variant="app" padding="none">
+  <AppLayout variant="app" padding="none" class="main-app-layout" :class="{ 'main-app-layout--timeline': isTimelinePage }">
     <template #navbar>
       <AppNavbarWithDatePicker @date-change="handleDateChange" @navigate="handleNavigate">
         <template #end-before>
           <!-- Location Search Bar -->
           <LocationSearchBar v-if="shouldShowSearch" class="navbar-search" />
+
+          <Button
+            v-if="shouldShowSearch"
+            icon="pi pi-search"
+            :aria-label="t('ui.mainApp.searchAria')"
+            class="mobile-search-btn"
+            outlined
+            @click="mobileSearchVisible = true"
+          />
 
           <!-- Share button - only show on Timeline page -->
           <Button
@@ -32,17 +41,16 @@
       </AppNavbarWithDatePicker>
     </template>
 
-    <TabContainer
-      :tabs="tabItems"
-      :activeIndex="activeIndex"
-      @tab-change="onTabChange"
-    >
-      <router-view v-slot="{ Component }">
-        <keep-alive>
-          <component :is="Component" :key="route.path" />
-        </keep-alive>
-      </router-view>
-    </TabContainer>
+    <router-view v-slot="{ Component }">
+      <keep-alive include="TimelinePage">
+        <component :is="Component" :key="route.path" />
+      </keep-alive>
+    </router-view>
+
+    <Dialog v-model:visible="mobileSearchVisible" modal :header="t('ui.mainApp.searchAria')"
+      :style="{ width: '36rem', maxWidth: 'calc(100vw - 2rem)' }" :draggable="false">
+      <LocationSearchBar v-if="mobileSearchVisible" @select="mobileSearchVisible = false" />
+    </Dialog>
 
   </AppLayout>
 </template>
@@ -57,7 +65,7 @@ import { useTimezone } from '@/composables/useTimezone'
 // New Layout Components
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import AppNavbarWithDatePicker from '@/components/ui/layout/AppNavbarWithDatePicker.vue'
-import TabContainer from '@/components/ui/layout/TabContainer.vue'
+import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import LocationSearchBar from '@/components/search/LocationSearchBar.vue'
 
@@ -79,32 +87,10 @@ const { dateRange: dates } = storeToRefs(dateRangeStore)
 const { defaultDateRangePreset } = storeToRefs(authStore)
 
 // Reactive state
-const activeIndex = ref(0)
+const mobileSearchVisible = ref(false)
 const shareDialogVisible = ref(false)
 const timelineReconstructionRequestToken = ref(0)
 const isUpdatingUrl = ref(false)
-
-const tabItems = computed(() => [
-  {
-    label: t('nav.items.timeline'),
-    icon: 'pi pi-calendar',
-    to: '/app/timeline',
-    class: 'timeline-tab',
-    'data-tour': 'timeline-tab'
-  },
-  {
-    label: t('ui.mainApp.timelineReportsTab'),
-    icon: 'pi pi-table',
-    to: '/app/timeline-reports',
-    class: 'data-tables-tab'
-  },
-  {
-    label: t('nav.items.dashboard'),
-    icon: 'pi pi-home',
-    to: '/app/dashboard',
-    class: 'dashboard-tab'
-  },
-])
 
 // Computed
 const isTimelinePage = computed(() => route.path === '/app/timeline')
@@ -115,16 +101,6 @@ provide('shareDialogVisible', shareDialogVisible)
 provide('timelineReconstructionRequestToken', timelineReconstructionRequestToken)
 
 // Methods
-const onTabChange = (e) => {
-  const selectedRoute = tabItems.value[e.index].to
-  router.push({
-    path: selectedRoute,
-    query: {
-      ...route.query,
-    }
-  })
-}
-
 const handleDateChange = (dateRange) => {
   // Additional logic if needed
 }
@@ -175,11 +151,9 @@ onMounted(() => {
 })
 
 // Watchers
-// Watch for route changes to update active tab
-watch(() => route.path, (path) => {
-  const index = tabItems.value.findIndex(tab => tab.to === path)
-  activeIndex.value = index !== -1 ? index : 0
-}, { immediate: true })
+watch(() => route.fullPath, () => {
+  mobileSearchVisible.value = false
+})
 
 // Watch for query parameter changes to update date range
 watch(() => route.query, (newQuery, oldQuery) => {
@@ -230,6 +204,27 @@ watch(dates, (newValue) => {
 </script>
 
 <style scoped>
+.main-app-layout.main-app-layout--timeline {
+  height: 100dvh;
+  min-height: 0;
+  box-sizing: border-box;
+  /* The map runs to the screen edge; the timeline sheet keeps its own content clear of the home indicator. */
+  padding-bottom: 0;
+}
+
+.main-app-layout :deep(.gp-app-main) {
+  min-height: 0;
+}
+
+.main-app-layout.main-app-layout--timeline.gp-app-layout--padding-none :deep(.gp-app-main) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.mobile-search-btn {
+  display: none;
+}
+
 /* Navbar search styling */
 .navbar-search {
   max-width: 400px;
@@ -299,30 +294,18 @@ watch(dates, (newValue) => {
 
 /* Mobile and phone landscape - keep the navbar to one row */
 @media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  .navbar-search {
-    display: none;
-  }
-
-  .share-btn :deep(.p-button-label) {
-    display: none;
-  }
-
-  .share-btn {
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    flex: 0 0 2rem;
-  }
-
+  .navbar-search,
   .timeline-reconstruct-btn,
   .timeline-share-btn {
-    min-width: 2rem;
-  }
-}
-
-@media (max-width: 380px), (max-height: 420px) and (pointer: coarse) {
-  .timeline-share-btn {
     display: none;
+  }
+
+  .mobile-search-btn {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    flex: 0 0 44px;
   }
 }
 </style>

@@ -143,3 +143,14 @@
         white-space: normal;
     }
 }
+
+.timeline-card--selected {
+    outline: 2px solid var(--gp-primary);
+    outline-offset: -2px;
+    box-shadow: var(--gp-shadow-medium);
+}
+
+.timeline-card:focus-visible {
+    outline: 3px solid var(--gp-primary);
+    outline-offset: 2px;
+}

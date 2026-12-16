@@ -7,6 +7,7 @@ import OvernightStayCard from './OvernightStayCard.vue'
 import StayCard from './StayCard.vue'
 import TripCard from './TripCard.vue'
 import OvernightTripCard from './OvernightTripCard.vue'
+import { useHighlightStore } from '@/stores/highlight'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
@@ -23,6 +24,67 @@ const mountCard = (component, props) => shallowMount(component, {
 })
 const editEntries = wrapper => wrapper.findComponent({ name: 'ContextMenu' }).props('model')
   .filter(item => item.icon === 'pi pi-pencil')
+
+it.each([
+  [StayCard, { stayItem: stay }, stay, '.location-name'],
+  [TripCard, { tripItem: trip }, trip, '.timeline-timestamp']
+])('selects a card from its text but ignores nested buttons', async (component, props, item, selector) => {
+  const wrapper = mountCard(component, props)
+  await wrapper.find(selector).trigger('click')
+  expect(wrapper.emitted('click')).toEqual([[item]])
+  const button = document.createElement('button')
+  button.textContent = 'Nested action'
+  wrapper.find('.timeline-card').element.appendChild(button)
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect(wrapper.emitted('click')).toEqual([[item]])
+})
+
+describe.each([
+  [StayCard, { stayItem: stay }, stay], [TripCard, { tripItem: trip }, trip],
+  [DataGapCard, { dataGapItem: gap }, gap],
+  [OvernightStayCard, { stayItem: stay, currentDate: '2026-10-09' }, stay],
+  [OvernightTripCard, { tripItem: trip, currentDate: '2026-10-09' }, trip],
+  [OvernightDataGapCard, { dataGapItem: gap, currentDate: '2026-10-09' }, gap]
+])('card interaction', (component, props, item) => {
+  it('selects with Enter and Space and keeps a persistent selected state', async () => {
+    const wrapper = mountCard(component, props)
+    const card = wrapper.find('[role="button"]')
+    expect(card.attributes('tabindex')).toBe('0')
+    expect(card.attributes('aria-pressed')).toBe('false')
+    await card.trigger('keydown', { key: 'Enter' })
+    await card.trigger('keydown', { key: ' ' })
+    expect(wrapper.emitted('click')).toEqual([[item], [item]])
+    const store = useHighlightStore()
+    store.setHighlightedItem(item)
+    await wrapper.vm.$nextTick()
+    expect(card.attributes('aria-pressed')).toBe('true')
+    expect(card.classes()).toContain('timeline-card--selected')
+    store.clearAllHighlights()
+    await wrapper.vm.$nextTick()
+    expect(card.classes()).not.toContain('timeline-card--selected')
+  })
+
+})
+
+it.each([
+  [OvernightStayCard, { stayItem: { ...stay, stayDuration: 12 * 3600 }, currentDate: '2026-10-09' }],
+  [OvernightTripCard, { tripItem: { ...trip, tripDuration: 12 * 3600 }, currentDate: '2026-10-09' }],
+  [OvernightDataGapCard, { dataGapItem: gap, currentDate: '2026-10-09' }]
+])('keeps total and daily duration details visible on overnight cards', (component, props) => {
+  const wrapper = mountCard(component, props)
+  expect(wrapper.find('.timeline-timestamp').exists()).toBe(true)
+  expect(wrapper.find('.duration-detail, .trip-detail').exists()).toBe(true)
+  expect(wrapper.text()).toContain('On this day:')
+})
+
+it('keeps the fill-gap action reachable on an overnight gap card', async () => {
+  const wrapper = mountCard(OvernightDataGapCard, { dataGapItem: gap, currentDate: '2026-10-09' })
+  const fill = wrapper.find('[data-testid="add-missing-data"]')
+  expect(fill.exists()).toBe(true)
+  await fill.trigger('click')
+  expect(wrapper.emitted('reconstruct')).toEqual([[gap]])
+  expect(wrapper.emitted('click')).toBeUndefined()
+})
 
 describe.each([
   ['stay', StayCard, { stayItem: stay }, 'Edit visit…'],

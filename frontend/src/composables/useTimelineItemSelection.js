@@ -37,12 +37,20 @@ export function useTimelineItemSelection(options = {}) {
     return item
   }
 
+  const selectFromMap = (itemOrEvent) => {
+    const item = selectTimelineItem(itemOrEvent)
+    if (item && highlightStore.isItemHighlighted(item)) {
+      options.revealTimelineItem?.(item)
+    }
+    return item
+  }
+
   return {
     clearTimelineSelection,
     normalizeTimelineItem,
     selectTimelineItem,
     handleTimelineItemClick: selectTimelineItem,
-    handleTimelineMarkerClick: selectTimelineItem,
-    handleHighlightedPathClick: selectTimelineItem
+    handleTimelineMarkerClick: selectFromMap,
+    handleHighlightedPathClick: selectFromMap
   }
 }

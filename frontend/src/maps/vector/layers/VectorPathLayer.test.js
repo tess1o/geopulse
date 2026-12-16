@@ -31,7 +31,7 @@ vi.mock('@/maps/vector/layers/vectorPathLayer/dataBuilders', () => ({
   buildPathCollection: () => ({ type: 'FeatureCollection', features: [] }),
   buildHighlightedData: () => ({
     lineCollection: { type: 'FeatureCollection', features: [] },
-    fullLineCoordinates: [],
+    fullLineCoordinates: [[30.52, 50.45], [30.53, 50.46]],
     endpointMarkers: [],
     hoverPathPoints: [],
     replayPathPoints: [
@@ -48,6 +48,7 @@ const trip = { id: 7, type: 'trip', tripDuration: 120 }
 const createMap = () => ({
   on: vi.fn(),
   off: vi.fn(),
+  fitBounds: vi.fn(),
   getCanvas: () => ({ style: {} })
 })
 
@@ -56,6 +57,29 @@ const replayEmissions = (wrapper) => (wrapper.emitted('highlighted-trip-replay-d
 describe('VectorPathLayer replay data', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+  })
+
+  it.each([
+    [{ showHighlightedTripPopup: false }, 1],
+    [{ focusHighlightedTrip: false, fitHighlightedTrip: true }, 1],
+    [{ fitHighlightedTrip: false }, 0],
+    [{ replayState: { suppressTripPopup: true } }, 0]
+  ])('fits independently of popup and styling flags: %j', (props, count) => {
+    const map = createMap()
+    const wrapper = mount(VectorPathLayer, { props: { map, highlightedTrip: trip, ...props } })
+    expect(map.fitBounds).toHaveBeenCalledTimes(count)
+    wrapper.unmount()
+  })
+
+  it('fits once per selection, including selecting the same trip after clearing it', async () => {
+    const map = createMap()
+    const wrapper = mount(VectorPathLayer, { props: { map, highlightedTrip: trip, showHighlightedTripPopup: false } })
+    await wrapper.setProps({ highlightedPathColor: '#00ff00' })
+    expect(map.fitBounds).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({ highlightedTrip: null })
+    await wrapper.setProps({ highlightedTrip: trip })
+    expect(map.fitBounds).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
   })
 
   it('re-sends the replay path when the same trip is selected again', async () => {

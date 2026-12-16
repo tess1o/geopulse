@@ -1,4 +1,21 @@
 export default {
+    summary: {
+        label: "时间线摘要",
+        distance: "距离",
+        movingTime: "移动时间",
+        stays: "{count} 次停留",
+        places: "{count} 个地点",
+    },
+    filters: {
+        label: "筛选时间线",
+        stays: "停留",
+        trips: "行程",
+        dataGaps: "未知活动",
+        search: "搜索地点或出行方式",
+        placeholder: "地点或出行方式",
+        clear: "清除筛选",
+        noMatches: "没有符合筛选条件的项目。",
+    },
     edit: {
         previewChanged: "时间线已更新。请查看最新预览后再保存。",
         dismissTransitionHint: "移除此过渡标记，同时保留两段停留。你可以在「时间线更改」中撤销。",
@@ -462,6 +479,7 @@ export default {
         minutes: "{value} 分钟"
     },
     container: {
+        retry: "重试",
         unknownActivityHidden: "此时段没有停留或行程记录。未知活动已隐藏。",
         displaySettings: "时间线显示设置",
         noData: "所选日期范围内没有时间线记录。",
@@ -483,6 +501,12 @@ export default {
         showAll: "地图上显示所有日期"
     },
     splitLayout: {
+        resize: '调整时间线面板宽度',
+        modes: {
+            map: '显示地图',
+            split: '显示地图和列表',
+            list: '显示列表'
+        },
         defaultCollapsedLabel: "时间线",
         defaultExpandedLabel: "活动时间线",
         dayNavigationAriaLabel: "时间线日期导航",
@@ -647,6 +671,17 @@ export default {
         }
     },
     page: {
+        retry: '重试',
+        mapLoadFailed: '无法加载地图路线。',
+        actions: {
+            tableAndExport: '表格与导出',
+            menu: '时间线操作'
+        },
+        progressiveLoad: {
+            loaded: '已显示 {loaded}（共 {total}）',
+            loadNext: '加载后 {count} 天',
+            loadAll: '全部加载'
+        },
         workspaceBanner: {
             lead: "所选日期范围与此旅行计划一致：",
             openPlanner: "打开规划工具"

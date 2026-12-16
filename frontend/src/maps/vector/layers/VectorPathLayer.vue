@@ -31,6 +31,7 @@ import {
 import { createVectorPathHoverController } from '@/maps/vector/layers/vectorPathLayer/hoverController'
 import { createVectorPathReplayController } from '@/maps/vector/layers/vectorPathLayer/replayController'
 import { MUTED_DAY_OPACITY } from '@/maps/shared/pathDayColoring'
+import { getMapCameraPadding } from '@/maps/shared/mapCameraPadding'
 import { buildAntimeridianReplayBounds } from '@/maps/shared/tripReplayMath'
 import {
   HIGHLIGHTED_TRIP_BACKGROUND_OPACITY,
@@ -86,6 +87,10 @@ const props = defineProps({
     default: null
   },
   focusHighlightedTrip: {
+    type: Boolean,
+    default: true
+  },
+  fitHighlightedTrip: {
     type: Boolean,
     default: true
   },
@@ -353,21 +358,16 @@ const fitHighlightedTripBounds = (lineCoordinates) => {
   if (!bounds) return
 
   props.map.fitBounds(bounds, {
-    // Extra room at the bottom keeps the route clear of the docked trip summary
-    // and the replay bar (this fit only runs on desktop).
-    padding: { top: 40, right: 40, bottom: 150, left: 40 },
+    padding: getMapCameraPadding(props.map, { top: 40, right: 40, bottom: 150, left: 40 }),
+    retainPadding: false,
     maxZoom: 16,
     animate: false
   })
 }
 
-// The trip's details live in TimelineMap's docked trip summary, not in a popup
-// on the route (it covered the very route it asked you to hover). What remains
-// is fitting the camera once per newly highlighted trip. On vector,
-// `showHighlightedTripPopup` now only gates that fit (it is false on mobile,
-// which never fitted here); the prop keeps its name because raster shares it.
+// Camera ownership is independent of popup presentation and path styling.
 const syncHighlightedTripFocus = (lineCoordinates) => {
-  if (!props.showHighlightedTripPopup || props.replayState?.suppressTripPopup) {
+  if (!props.fitHighlightedTrip || props.replayState?.suppressTripPopup) {
     resetHighlightedTripFocus()
     return
   }
@@ -865,6 +865,7 @@ watch(
     props.pathOptions,
     props.visible,
     props.focusHighlightedTrip,
+    props.fitHighlightedTrip,
     props.inspectionEnabled,
     props.allowPathDataTripFallback,
     props.showHighlightedTripPopup,

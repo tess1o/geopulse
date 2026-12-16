@@ -8,6 +8,7 @@ export default {
     },
     items: {
         timeline: "时间线",
+        'timeline-reports': "时间线报告",
         dashboard: "数据概览",
         "timeline-labels": "时间线标签",
         trips: "旅行计划",

@@ -18,6 +18,7 @@ export default {
     },
     items: {
         timeline: 'Tijdlijn',
+        'timeline-reports': 'Tijdlijnrapporten',
         dashboard: 'Dashboard',
         'timeline-labels': 'Tijdlijnlabels',
         trips: 'Reisplannen',

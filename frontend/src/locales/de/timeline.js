@@ -1,4 +1,21 @@
 export default {
+    summary: {
+        label: "Zusammenfassung der Zeitleiste",
+        distance: "Entfernung",
+        movingTime: "Bewegungszeit",
+        stays: "{count} Aufenthalte",
+        places: "{count} Orte",
+    },
+    filters: {
+        label: "Zeitleiste filtern",
+        stays: "Aufenthalte",
+        trips: "Fahrten",
+        dataGaps: "Unbekannte Aktivität",
+        search: "Orte oder Fortbewegung suchen",
+        placeholder: "Ort oder Fortbewegungsart",
+        clear: "Filter zurücksetzen",
+        noMatches: "Keine Einträge entsprechen den Filtern.",
+    },
     "edit": {
         previewChanged: "Die Zeitleiste hat sich geändert. Prüfe die aktualisierte Vorschau vor dem Speichern.",
         "dismissTransitionHint": "Entfernt diesen Übergang, ohne einen der Aufenthalte zu ändern. Dies lässt sich im Änderungsverlauf rückgängig machen.",
@@ -455,6 +472,7 @@ export default {
         "minutes": "{value} Min."
     },
     "container": {
+        retry: 'Erneut versuchen',
         "unknownActivityHidden": "Keine aufgezeichneten Aufenthalte oder Strecken in diesem Zeitraum. Unbekannte Aktivität ist ausgeblendet.",
         "displaySettings": "Einstellungen zur Zeitleistenanzeige",
         "noData": "Für diesen Zeitraum gibt es keine Zeitleiste.",
@@ -476,6 +494,12 @@ export default {
         "showAll": "Alle Tage auf der Karte zeigen"
     },
     "splitLayout": {
+        "resize": "Breite der Zeitleiste ändern",
+        "modes": {
+            "map": "Karte anzeigen",
+            "split": "Karte und Liste anzeigen",
+            "list": "Liste anzeigen"
+        },
         "defaultCollapsedLabel": "Zeitleiste",
         "defaultExpandedLabel": "Bewegungszeitleiste",
         "dayNavigationAriaLabel": "Tagesnavigation der Zeitleiste",
@@ -640,6 +664,17 @@ export default {
         }
     },
     "page": {
+        "retry": "Erneut versuchen",
+        "mapLoadFailed": "Die Route für die Karte konnte nicht geladen werden.",
+        "actions": {
+            "tableAndExport": "Tabelle & Export",
+            "menu": "Zeitleistenaktionen"
+        },
+        "progressiveLoad": {
+            "loaded": "{loaded} von {total} angezeigt",
+            "loadNext": "Nächsten Tag laden | Nächste {count} Tage laden",
+            "loadAll": "Alle laden"
+        },
         "workspaceBanner": {
             "lead": "Dieser Zeitraum passt zu deinem Reiseplan:",
             "openPlanner": "Planer öffnen"

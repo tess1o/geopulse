@@ -2,7 +2,8 @@
   <div class="date-range-picker" :class="variantClass">
     <FloatLabel v-if="showLabel" variant="on">
       <DatePicker
-          :id="pickerId"
+          :inputId="pickerId"
+          :aria-label="accessibleLabel"
           v-model="dateRange"
           selectionMode="range"
           :size="size"
@@ -32,7 +33,8 @@
 
     <DatePicker
         v-else
-        :id="pickerId"
+        :inputId="pickerId"
+        :aria-label="accessibleLabel"
         v-model="dateRange"
         selectionMode="range"
         :size="size"
@@ -123,7 +125,10 @@ const props = defineProps({
       { label: translate('ui.dateRangePicker.presets.today'), value: 'today' },
       { label: translate('ui.dateRangePicker.presets.yesterday'), value: 'yesterday' },
       { label: translate('ui.dateRangePicker.presets.last7Days'), value: 'lastWeek' },
-      { label: translate('ui.dateRangePicker.presets.last30Days'), value: 'lastMonth' }
+      { label: translate('ui.dateRangePicker.presets.last30Days'), value: 'lastMonth' },
+      { label: translate('ui.dateRangePicker.presets.thisWeek'), value: 'thisWeek' },
+      { label: translate('ui.dateRangePicker.presets.thisMonth'), value: 'thisMonth' },
+      { label: translate('ui.dateRangePicker.presets.previousCalendarMonth'), value: 'previousCalendarMonth' }
     ]
   },
   maxRangeDays: {
@@ -153,6 +158,13 @@ const { dateRange: storeDateRange } = storeToRefs(dateRangeStore)
 
 const selectedPreset = ref()
 const validationMessage = ref('')
+
+const accessibleLabel = computed(() => {
+  const [start, end] = storeDateRange.value || []
+  return start && end
+    ? `${props.label}: ${timezone.formatDateDisplay(start)} – ${timezone.formatDateDisplay(end)}`
+    : props.label
+})
 
 const variantClass = computed(() => `date-range-picker--${props.variant}`)
 const primeVueDatePickerFormat = computed(() => timezone.getPrimeVueDatePickerFormat())
@@ -300,6 +312,27 @@ function setPresetByValue(presetValue) {
       dateRangeStore.setDateRange([month.start, month.end])
       emit('date-change', [month.start, month.end])
       break
+    case 'thisWeek':
+    case 'thisMonth':
+    case 'previousCalendarMonth': {
+      const now = timezone.now()
+      let start = now
+      let end = now
+      if (presetValue === 'thisWeek') {
+        const daysSinceWeekStart = (now.day() - timezone.getPrimeVueFirstDayOfWeek() + 7) % 7
+        start = now.subtract(daysSinceWeekStart, 'day')
+      } else if (presetValue === 'thisMonth') {
+        start = now.startOf('month')
+      } else {
+        start = now.subtract(1, 'month').startOf('month')
+        end = start.endOf('month')
+      }
+      // Recreate local calendar dates so a DST boundary uses each date's own UTC offset.
+      const range = timezone.createDateRangeUtc(start.format('YYYY-MM-DD'), end.format('YYYY-MM-DD'))
+      dateRangeStore.setDateRange([range.start, range.end])
+      emit('date-change', [range.start, range.end])
+      break
+    }
   }
 }
 

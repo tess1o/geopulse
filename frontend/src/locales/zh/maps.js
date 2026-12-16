@@ -1,5 +1,6 @@
 export default {
     controls: {
+        toggleAttribution: '显示或隐藏地图来源',
         hideFavorites: "隐藏收藏地点",
         showFavorites: "显示收藏地点",
         hideTimeline: "隐藏时间线",

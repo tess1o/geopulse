@@ -5,13 +5,15 @@
  * and asserts exact copy, so these files are a snapshot rather than a chance to reword.
  */
 export default {
+    tabContainer: { navigation: "Sectienavigatie" },
     mainApp: {
         shareLabel: 'Delen',
         shareAria: 'Tijdlijn delen',
         reconstructTooltip: 'Voeg een handmatige verblijfplaats of reis toe aan een lege periode van uw tijdlijn.',
         reconstructLabel: 'Ontbrekende activiteit toevoegen…',
         reconstructAria: 'Ontbrekende tijdlijndata toevoegen',
-        timelineReportsTab: 'Tijdlijnrapporten'
+        timelineReportsTab: 'Tijdlijnrapporten',
+        searchAria: 'Locaties en pagina’s zoeken'
     },
     dashboard: {
         page: {
@@ -220,7 +222,10 @@ export default {
             today: 'Vandaag',
             yesterday: 'Gisteren',
             last7Days: 'Laatste 7 dagen',
-            last30Days: 'Laatste 30 dagen'
+            last30Days: 'Laatste 30 dagen',
+            thisWeek: 'Deze week',
+            thisMonth: 'Deze maand',
+            previousCalendarMonth: 'Vorige maand'
         },
         maxRangeError: 'Maximaal bereik is {days} dagen',
         periodFallbackName: 'Periode',

@@ -30,20 +30,52 @@
     <template v-else>
       <TimelineSplitLayout
         ref="timelineSplitLayoutRef"
-        :show-date-navigation="isSingleDaySelected"
+        :show-date-navigation="selectedDayKeys.length > 0"
         :date-label="selectedDateLabel"
+        :can-navigate-next="canNavigateNext"
         :collapsed-label="t('timeline.layout.collapsedLabel')"
         :expanded-label="t('timeline.layout.expandedLabel')"
-        @navigate-date="navigateTimelineDay"
+        :resizable="true"
+        :swipe-navigation="true"
+        @navigate-date="navigateTimelineRange"
         @layout-resize="triggerMapResize"
       >
         <template #handle-extra>
           <FocusedDayChip :day-colors="dayColors" />
         </template>
 
+        <template #handle-actions>
+          <Button
+            as="router-link"
+            :to="reportsLink"
+            :label="t('timeline.page.actions.tableAndExport')"
+            icon="pi pi-table"
+            size="small"
+            text
+            class="timeline-table-action"
+          />
+          <Button
+            icon="pi pi-ellipsis-v"
+            text
+            rounded
+            class="timeline-actions-menu-button"
+            :aria-label="t('timeline.page.actions.menu')"
+            :title="t('timeline.page.actions.menu')"
+            aria-haspopup="true"
+            aria-controls="timeline-actions-menu"
+            @click="toggleTimelineActionsMenu"
+          />
+          <Menu id="timeline-actions-menu" ref="timelineActionsMenuRef" :model="timelineActionItems" popup />
+        </template>
+
         <template #map>
-          <div v-if="mapNoData && !manualTimelineGeometry" class="loading-messages">
-            {{ t('timeline.page.map.noData') }}
+          <div v-if="mapNoData && !manualTimelineGeometry && !mapDataLoading" class="loading-messages" :role="mapLoadError ? 'alert' : null">
+            <template v-if="mapLoadError">
+              <span>{{ t('timeline.page.mapLoadFailed') }}</span>
+              <span class="load-error-detail">{{ mapLoadError }}</span>
+              <Button :label="t('timeline.page.retry')" icon="pi pi-refresh" size="small" @click="handleTimelineRetry" />
+            </template>
+            <template v-else>{{ t('timeline.page.map.noData') }}</template>
           </div>
           <div v-if="mapDataLoading" class="loading-messages">
             <ProgressSpinner />
@@ -57,7 +89,7 @@
               :raw-path-data="pathData"
               :matched-trip-ids="matchedTripIds"
               :map-matching-status-text="mapMatchingStatusText"
-              :timelineData="timelineDataWithStayTelemetry"
+              :timelineData="filteredTimelineData"
               :weather-samples="weatherSamples"
               :favoritePlaces="favoritePlaces"
               :currentLocation="currentLocation"
@@ -79,9 +111,21 @@
         </template>
 
         <template #side>
+          <TimelineProgressiveLoadBanner
+              v-if="progressiveLoadLabels"
+              :loaded-label="progressiveLoadLabels.loaded"
+              :total-label="progressiveLoadLabels.total"
+              :next-days="progressiveLoadLabels.nextDays"
+              :loading="progressiveLoad?.loading"
+              @load-more="loadMoreTimelineWindows()"
+              @load-all="loadMoreTimelineWindows({ all: true })"
+          />
           <TimelineContainer
               ref="timelineContainerRef"
-              :timelineData="timelineDataWithStayTelemetry"
+              :timelineData="filteredTimelineData"
+              :load-error="timelineLoadError"
+              :can-navigate-next="canNavigateNext"
+              @retry="handleTimelineRetry"
               :show-unknown-activity="showUnknownActivity"
               :weather-samples="weatherSamples"
               :timelineNoData="timelineNoData"
@@ -154,7 +198,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, onMounted, computed, inject } from 'vue'
+import { ref, watch, nextTick, onMounted, onActivated, onDeactivated, onBeforeUnmount, computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -164,6 +208,8 @@ import { TimelineContainer, TimelineLocationEditDialogs, TimelineSplitLayout } f
 import FocusedDayChip from '@/components/timeline/FocusedDayChip.vue'
 import TimelineMap from '@/components/maps/TimelineMap.vue'
 import TimelineLargeDatasetWarning from '@/components/timeline/TimelineLargeDatasetWarning.vue'
+import TimelineProgressiveLoadBanner from '@/components/timeline/TimelineProgressiveLoadBanner.vue'
+import Menu from 'primevue/menu'
 import ProgressSpinner from 'primevue/progressspinner'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -181,6 +227,8 @@ import { getWeatherQueryRange, padWeatherBounds } from '@/utils/timelineWeatherQ
 import { showDemoModeToast } from '@/utils/demoMode'
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import { errorToastOptions } from '@/utils/errorHandler'
+import { planTimelineLoadWindows } from '@/utils/timelineLoadWindows'
+import { isTimelineNavigationKeyEvent } from '@/utils/timelineKeyboardNavigation'
 
 const timezone = useTimezone()
 import { useAuthStore } from '@/stores/auth'
@@ -190,6 +238,7 @@ import { useLocationStore } from '@/stores/location'
 import { useTimelineStore } from '@/stores/timeline'
 import { useHighlightStore } from '@/stores/highlight'
 import { useTripsStore } from '@/stores/trips'
+import { useTimelineFiltersStore, filterTimelineItems } from '@/stores/timelineFilters'
 
 const toast = useToast()
 const { t } = useI18n()
@@ -203,6 +252,7 @@ const locationStore = useLocationStore()
 const timelineStore = useTimelineStore()
 const highlightStore = useHighlightStore()
 const tripsStore = useTripsStore()
+const timelineFiltersStore = useTimelineFiltersStore()
 const confirm = useConfirm()
 
 const timelineSplitLayoutRef = ref(null)
@@ -258,7 +308,8 @@ const {
 } = useTimelineItemSelection({
   collapseForMobileSelection: () => {
     timelineSplitLayoutRef.value?.collapseForMobileSelection?.()
-  }
+  },
+  revealTimelineItem: (item) => timelineContainerRef.value?.scrollToTimelineItem?.(item)
 })
 
 const normalizeTimelineMapRenderMode = (mode) => (
@@ -311,8 +362,10 @@ const initialTimelineDisplaySettings = readTimelineDisplayFallback()
 const mapDataLoading = ref(false)
 const mapNoData = ref(false)
 const manualTimelineGeometry = computed(() => timelineDataWithStayTelemetry.value?.some(item => item.manualRoute?.length || item.explanation?.start?.code === 'MANUAL_RECONSTRUCTION'))
+const mapLoadError = ref('')
 const timelineNoData = ref(false)
 const timelineDataLoading = ref(true)
+const timelineLoadError = ref('')
 const lastFetchedRange = ref(null)
 const lastAppliedFocusKey = ref(null)
 const currentLocation = ref(null)
@@ -345,10 +398,12 @@ const {
   trackCorrectionRegeneration
 } = useTimelineRegeneration()
 
-// Large dataset warning state
+// Large dataset warning state: only a single day over the server's limit, which cannot be split, still shows it.
 const showLargeDatasetWarning = ref(false)
 const datasetCounts = ref({ totalItems: 0, stays: 0, trips: 0, dataGaps: 0, limit: 150 })
 const forceLoadLargeDataset = ref(false)
+// A range over the limit loads a window of days at a time: { rangeKey, windows, nextIndex, loading }.
+const progressiveLoad = ref(null)
 
 // Share dialog state - injected from MainAppPage
 const showShareDialog = inject('shareDialogVisible', ref(false))
@@ -401,20 +456,48 @@ const {
   rawPathData: pathData
 })
 
-const selectedSingleDayDate = computed(() => {
-  if (!dateRange.value || dateRange.value.length !== 2) {
-    return null
-  }
+const selectedDayKeys = computed(() => (
+  dateRange.value?.length === 2 && dateRange.value[0] && dateRange.value[1]
+    ? timezone.getDateRangeArray(dateRange.value[0], dateRange.value[1])
+    : []
+))
 
-  const dates = timezone.getDateRangeArray(dateRange.value[0], dateRange.value[1])
-  return dates.length === 1 ? dates[0] : null
+const todayKey = () => timezone.now().format('YYYY-MM-DD')
+
+// Stepping forward stops once the range reaches today.
+const canNavigateNext = computed(() => {
+  const days = selectedDayKeys.value
+  return days.length > 0 && days[days.length - 1] < todayKey()
 })
 
-const isSingleDaySelected = computed(() => Boolean(selectedSingleDayDate.value))
+const selectedDateLabel = computed(() => {
+  const days = selectedDayKeys.value
+  if (days.length === 0) return ''
+  if (days.length === 1) return timezone.formatDateLong(days[0])
+  return `${timezone.formatDateShort(days[0])} – ${timezone.formatDateWithYear(days[days.length - 1])}`
+})
 
-const selectedDateLabel = computed(() => (
-  selectedSingleDayDate.value ? timezone.formatDateLong(selectedSingleDayDate.value) : ''
+const filteredTimelineData = computed(() => (
+  filterTimelineItems(timelineDataWithStayTelemetry.value, timelineFiltersStore)
 ))
+
+const reportsLink = computed(() => ({
+  path: '/app/timeline-reports',
+  query: { start: route.query.start, end: route.query.end }
+}))
+
+const timelineActionsMenuRef = ref(null)
+const timelineActionItems = computed(() => [
+  { label: t('ui.mainApp.shareLabel'), icon: 'pi pi-share-alt', command: () => { showShareDialog.value = true } },
+  { label: t('ui.mainApp.reconstructLabel'), icon: 'pi pi-map', command: () => openTimelineReconstructionDialog() },
+  { label: t('timeline.page.actions.tableAndExport'), icon: 'pi pi-table', command: () => router.push(reportsLink.value) },
+  // The menu is the phone's, where the sheet can show the map, both, or the list.
+  { separator: true },
+  { label: t('timeline.splitLayout.modes.map'), icon: 'pi pi-map', command: () => timelineSplitLayoutRef.value?.setSheetState('collapsed') },
+  { label: t('timeline.splitLayout.modes.split'), icon: 'pi pi-pause', command: () => timelineSplitLayoutRef.value?.setSheetState('half') },
+  { label: t('timeline.splitLayout.modes.list'), icon: 'pi pi-list', command: () => timelineSplitLayoutRef.value?.setSheetState('expanded') }
+])
+const toggleTimelineActionsMenu = (event) => timelineActionsMenuRef.value?.toggle(event)
 
 // Methods
 const triggerMapResize = () => {
@@ -467,12 +550,13 @@ const handleFavoriteDelete = (favorite) => {
   })
 }
 
-const fetchLocationData = async (startDate, endDate) => {
+const fetchLocationData = async (startDate, endDate, { append = false } = {}) => {
   mapDataLoading.value = true
   mapNoData.value = false
+  mapLoadError.value = ''
 
   try {
-    await locationStore.fetchLocationPath(startDate, endDate)
+    await locationStore.fetchLocationPath(startDate, endDate, { append })
 
 
     if (!pathData.value || !pathData.value.points || pathData.value.points.length === 0) {
@@ -486,6 +570,7 @@ const fetchLocationData = async (startDate, endDate) => {
   } catch (error) {
     console.error('Error fetching location data:', error)
     mapNoData.value = true
+    mapLoadError.value = formatApiErrorDetail(error, t('timeline.page.toasts.locationFetchFailed'))
     toast.add({
       severity: 'error',
       summary: t('timeline.page.toasts.locationFetchFailed'),
@@ -497,9 +582,12 @@ const fetchLocationData = async (startDate, endDate) => {
   }
 }
 
-const checkDatasetSize = async (startDate, endDate) => {
+// The windows to load the range in, or null to load it whole. A failed count loads it whole (fail open).
+const planDatasetLoad = async (startDate, endDate) => {
   try {
-    const counts = await timelineStore.fetchTimelineCount(startDate, endDate)
+    // Location time mode: count everything the local days may reach (the timeline is fetched with the same padding).
+    const countRange = timezone.getLocalDayFetchRange(startDate, endDate)
+    const counts = await timelineStore.fetchTimelineCount(countRange.start, countRange.end)
     datasetCounts.value = {
       totalItems: counts.totalItems || 0,
       stays: counts.stays || 0,
@@ -507,28 +595,32 @@ const checkDatasetSize = async (startDate, endDate) => {
       dataGaps: counts.dataGaps || 0,
       limit: counts.limit || 150
     }
-
-    // Check if dataset exceeds limit
-    if (datasetCounts.value.totalItems > datasetCounts.value.limit && !forceLoadLargeDataset.value) {
-      showLargeDatasetWarning.value = true
-      return false // Don't proceed with loading
-    }
-
-    showLargeDatasetWarning.value = false
-    return true // Proceed with loading
   } catch (error) {
     console.error('Error checking dataset size:', error)
-    // On error, proceed with loading (fail open)
-    return true
+    return { windows: null, blocked: false }
   }
+
+  if (forceLoadLargeDataset.value || datasetCounts.value.totalItems <= datasetCounts.value.limit) {
+    return { windows: null, blocked: false }
+  }
+
+  const windows = planTimelineLoadWindows(timezone.getDateRangeArray(startDate, endDate), datasetCounts.value)
+  return { windows, blocked: !windows }
 }
 
-const fetchTimelineData = async (startDate, endDate) => {
+const getWindowRangeUtc = (firstWindow, lastWindow = firstWindow) => {
+  const { start } = timezone.createDateRangeUtc(firstWindow.startDay, firstWindow.startDay)
+  const { end } = timezone.createDateRangeUtc(lastWindow.endDay, lastWindow.endDay)
+  return [start, end]
+}
+
+const fetchTimelineData = async (startDate, endDate, { append = false } = {}) => {
   timelineDataLoading.value = true
   timelineNoData.value = false
+  timelineLoadError.value = ''
 
   try {
-    await timelineStore.fetchMovementTimeline(startDate, endDate)
+    await timelineStore.fetchMovementTimeline(startDate, endDate, { append })
 
     if (timelineData.value == null || timelineData.value.length === 0) {
       toast.add({
@@ -540,13 +632,16 @@ const fetchTimelineData = async (startDate, endDate) => {
     }
   } catch (error) {
     console.error('Error fetching timeline data:', error)
+    timelineLoadError.value = formatApiErrorDetail(error, t('timeline.page.toasts.timelineLoadFailed'))
     toast.add({
       severity: 'error',
       summary: t('timeline.page.toasts.timelineFetchFailed'),
-      detail: formatApiErrorDetail(error, t('timeline.page.toasts.timelineLoadFailed')),
+      detail: timelineLoadError.value,
       ...errorToastOptions(error, 8000)
     })
     timelineNoData.value = true
+    // A failed range was not fetched: picking it again must load it.
+    lastFetchedRange.value = null
   } finally {
     timelineDataLoading.value = false
   }
@@ -611,6 +706,7 @@ const refreshCurrentLocation = async () => {
 const handleForceLoad = async () => {
   forceLoadLargeDataset.value = true
   showLargeDatasetWarning.value = false
+  progressiveLoad.value = null
 
   // Re-run the fetch pipeline directly for the same range.
   // The date range store deduplicates identical values, so simply setting the
@@ -631,18 +727,23 @@ const handleShareCreated = (share) => {
 }
 
 const handleNavigateDate = (targetDate) => {
-  if (!targetDate) return
+  if (!targetDate || targetDate > todayKey()) return
   const { start, end } = timezone.createDateRangeUtc(targetDate, targetDate)
   dateRangeStore.setDateRange([start, end])
 }
 
-const navigateTimelineDay = (offset) => {
-  if (!selectedSingleDayDate.value) return
+// Steps the selected range by its own length: a day moves a day, a week a week. Never into the future.
+const navigateTimelineRange = (direction) => {
+  const days = selectedDayKeys.value
+  if (days.length === 0 || (direction > 0 && !canNavigateNext.value)) return
 
-  const targetDate = timezone.create(selectedSingleDayDate.value)
-    .add(offset, 'day')
-    .format('YYYY-MM-DD')
-  handleNavigateDate(targetDate)
+  const offset = direction * days.length
+  const shift = (day) => timezone.create(day).add(offset, 'day').format('YYYY-MM-DD')
+  const startDay = shift(days[0])
+  const endDay = shift(days[days.length - 1])
+  const today = todayKey()
+  const { start, end } = timezone.createDateRangeUtc(startDay, endDay > today ? today : endDay)
+  dateRangeStore.setDateRange([start, end])
 }
 
 const handleTagClicked = (tag) => {
@@ -836,67 +937,54 @@ const queueLatestFetchRange = (startDate, endDate, rangeKey) => {
   console.info('Fetch in progress, queued latest range:', rangeKey)
 }
 
-const executeFetchForRange = async (startDate, endDate, rangeKey) => {
-  if (isFetching.value) {
-    queueLatestFetchRange(startDate, endDate, rangeKey)
-    return
+// Loads [startDate, endDate] into the page; `append` adds it to the days already shown.
+const loadTimelineRange = async (startDate, endDate, { append = false } = {}) => {
+  if (!append) {
+    resetMapMatching()
   }
 
-  // Mark as fetching and set the range before starting async operation
+  let dataStart = startDate
+  let dataEnd = endDate
+  if (timezone.isLocationTimeMode()) {
+    // Local days start and end in each place's zone, so the GPS path and weather wait for the timeline's window.
+    // Appending, the store's window grows to cover every loaded day; the path only needs the part after the old one.
+    const loadedEnd = append ? timelineStore.localDayWindow?.end : null
+    await fetchTimelineData(startDate, endDate, { append })
+    const window = timelineStore.localDayWindow
+    if (window) {
+      dataStart = window.start
+      dataEnd = window.end
+      dateRangeStore.setDataWindow([dataStart, dataEnd])
+    }
+    resolveMapMatching()
+    await fetchLocationData(loadedEnd || dataStart, dataEnd, { append })
+  } else {
+    const locationPromise = fetchLocationData(startDate, endDate, { append })
+    const timelinePromise = fetchTimelineData(startDate, endDate, { append })
+    await timelinePromise
+    resolveMapMatching()
+    await locationPromise
+    if (append) {
+      dataStart = dateRange.value?.[0] || startDate
+    }
+  }
+  await nextTick()
+  triggerMapResize()
+  await fetchWeatherData(dataStart, dataEnd)
+  await refreshCurrentLocation()
+}
+
+// Runs one fetch at a time; a range requested meanwhile runs after it, so date changes are never lost.
+const runExclusiveFetch = async (rangeKey, task) => {
   isFetching.value = true
   pendingFetchKey.value = rangeKey
-  lastFetchedRange.value = rangeKey
 
   try {
-    // Clear stale map/timeline highlights immediately on date-range change.
-    // Otherwise the previously selected trip path can remain visible while the
-    // new range loads, which is confusing UX.
-    highlightStore.clearAllHighlights()
-
-    // Location time mode: count everything the local days may reach (the timeline is fetched with the same padding).
-    const countRange = timezone.getLocalDayFetchRange(startDate, endDate)
-    const shouldProceed = await checkDatasetSize(countRange.start, countRange.end)
-
-    if (!shouldProceed) {
-      mapDataLoading.value = false
-      timelineDataLoading.value = false
-      return
-    }
-
-    forceLoadLargeDataset.value = false
-
-    resetMapMatching()
-
-    let dataStart = startDate
-    let dataEnd = endDate
-    if (timezone.isLocationTimeMode()) {
-      // Local days start and end in each place's zone, so the GPS path and weather wait for the timeline's window.
-      await fetchTimelineData(startDate, endDate)
-      const window = timelineStore.localDayWindow
-      if (window) {
-        dataStart = window.start
-        dataEnd = window.end
-        dateRangeStore.setDataWindow([dataStart, dataEnd])
-      }
-      resolveMapMatching()
-      await fetchLocationData(dataStart, dataEnd)
-    } else {
-      const locationPromise = fetchLocationData(startDate, endDate)
-      const timelinePromise = fetchTimelineData(startDate, endDate)
-      await timelinePromise
-      resolveMapMatching()
-      await locationPromise
-    }
-    await nextTick()
-    triggerMapResize()
-    await fetchWeatherData(dataStart, dataEnd)
-    await refreshCurrentLocation()
+    await task()
   } finally {
     isFetching.value = false
     pendingFetchKey.value = null
 
-    // Always run the latest queued range (if any) after the current fetch
-    // completes so route/date changes are never lost.
     const queued = queuedFetchRange.value
     queuedFetchRange.value = null
     if (queued && queued.rangeKey !== rangeKey) {
@@ -904,6 +992,102 @@ const executeFetchForRange = async (startDate, endDate, rangeKey) => {
     }
   }
 }
+
+const executeFetchForRange = async (startDate, endDate, rangeKey) => {
+  if (isFetching.value) {
+    queueLatestFetchRange(startDate, endDate, rangeKey)
+    return
+  }
+
+  // Set the range before starting the async operation
+  lastFetchedRange.value = rangeKey
+
+  await runExclusiveFetch(rangeKey, async () => {
+    // Clear stale map/timeline highlights immediately on date-range change.
+    // Otherwise the previously selected trip path can remain visible while the
+    // new range loads, which is confusing UX.
+    highlightStore.clearAllHighlights()
+    progressiveLoad.value = null
+
+    const { windows, blocked } = await planDatasetLoad(startDate, endDate)
+    if (blocked) {
+      showLargeDatasetWarning.value = true
+      mapDataLoading.value = false
+      timelineDataLoading.value = false
+      return
+    }
+
+    showLargeDatasetWarning.value = false
+    forceLoadLargeDataset.value = false
+
+    if (!windows) {
+      await loadTimelineRange(startDate, endDate)
+      return
+    }
+
+    const [firstStart, firstEnd] = getWindowRangeUtc(windows[0])
+    await loadTimelineRange(firstStart, firstEnd)
+    progressiveLoad.value = { rangeKey, windows, nextIndex: 1, loading: false }
+  })
+}
+
+// Loads the next window of a long range, or every remaining one.
+const loadMoreTimelineWindows = async ({ all = false } = {}) => {
+  const progress = progressiveLoad.value
+  if (!progress || progress.loading || isFetching.value || progress.rangeKey !== lastFetchedRange.value) {
+    return
+  }
+
+  const first = progress.windows[progress.nextIndex]
+  const last = all ? progress.windows[progress.windows.length - 1] : first
+  const nextIndex = all ? progress.windows.length : progress.nextIndex + 1
+  const [windowStart, windowEnd] = getWindowRangeUtc(first, last)
+
+  progress.loading = true
+  await runExclusiveFetch(progress.rangeKey, async () => {
+    await loadTimelineRange(windowStart, windowEnd, { append: true })
+  })
+
+  if (progressiveLoad.value !== progress) {
+    return
+  }
+  progress.loading = false
+  progress.nextIndex = nextIndex
+  if (nextIndex >= progress.windows.length) {
+    progressiveLoad.value = null
+  }
+}
+
+const progressiveLoadLabels = computed(() => {
+  const progress = progressiveLoad.value
+  if (!progress) {
+    return null
+  }
+
+  const { windows, nextIndex } = progress
+  const rangeLabel = (startDay, endDay) => `${timezone.formatDateShort(startDay)} – ${timezone.formatDateWithYear(endDay)}`
+  return {
+    loaded: rangeLabel(windows[0].startDay, windows[nextIndex - 1].endDay),
+    total: rangeLabel(windows[0].startDay, windows[windows.length - 1].endDay),
+    nextDays: windows[nextIndex]?.days || 0
+  }
+})
+
+const handleTimelineRetry = () => reloadCurrentRange()
+
+const handleTimelineKeydown = (event) => {
+  if (!isTimelineNavigationKeyEvent(event)) return
+  event.preventDefault()
+  navigateTimelineRange(event.key === 'ArrowLeft' ? -1 : 1)
+}
+
+// The page stays cached while another route shows, so the shortcut listens only while it is on screen.
+const listenForKeyboardNavigation = () => window.addEventListener('keydown', handleTimelineKeydown)
+const stopKeyboardNavigation = () => window.removeEventListener('keydown', handleTimelineKeydown)
+onMounted(listenForKeyboardNavigation)
+onActivated(listenForKeyboardNavigation)
+onDeactivated(stopKeyboardNavigation)
+onBeforeUnmount(stopKeyboardNavigation)
 
 // Lifecycle
 onMounted(async () => {
@@ -1095,50 +1279,73 @@ const timestampsMatch = (left, right) => {
   return Number.isFinite(leftMs) && Number.isFinite(rightMs) && leftMs === rightMs
 }
 
-const findFocusedStay = () => {
-  const focusStay = getFirstQueryValue(route.query.focusStay)
-  const focusTime = getFirstQueryValue(route.query.focusTime)
-  if (!focusStay && !focusTime) {
-    return null
-  }
+// A link can open the timeline on one event: `focusStay`, `focusTrip` or `focusGap` with its id, and
+// `focusTime` with the event's start for a stay whose id changed after a timeline rebuild.
+const FOCUS_QUERY_KEYS = { stay: 'focusStay', trip: 'focusTrip', dataGap: 'focusGap' }
 
-  const stays = (timelineDataWithStayTelemetry.value || []).filter(item => item?.type === 'stay')
-  if (focusStay) {
-    const byId = stays.find(item => String(item.id) === String(focusStay))
-    if (byId) {
-      return byId
-    }
+const findFocusedItem = () => {
+  const focusTime = getFirstQueryValue(route.query.focusTime)
+  const items = timelineDataWithStayTelemetry.value || []
+
+  for (const [type, queryKey] of Object.entries(FOCUS_QUERY_KEYS)) {
+    const focusId = getFirstQueryValue(route.query[queryKey])
+    if (!focusId) continue
+    const byId = items.find(item => item?.type === type && String(item.id) === String(focusId))
+    if (byId) return byId
   }
 
   if (focusTime) {
-    return stays.find(item => timestampsMatch(item.timestamp, focusTime)) || null
+    return items.find(item => item?.type === 'stay' && timestampsMatch(item.timestamp, focusTime)) || null
   }
 
   return null
 }
+
+const FOCUS_PARAMS = ['focusTime', ...Object.values(FOCUS_QUERY_KEYS)]
+const focusQueryKey = (query = route.query) => FOCUS_PARAMS.map(key => getFirstQueryValue(query[key])).join(':')
 
 const applyTimelineFocusFromQuery = async () => {
   if (timelineDataLoading.value) {
     return
   }
 
-  const focusedStay = findFocusedStay()
-  if (!focusedStay) {
+  const focusedItem = findFocusedItem()
+  if (!focusedItem) {
     return
   }
 
-  const focusStay = getFirstQueryValue(route.query.focusStay)
-  const focusTime = getFirstQueryValue(route.query.focusTime)
-  const focusKey = `${focusStay || ''}:${focusTime || ''}:${focusedStay.id || focusedStay.timestamp || ''}`
+  const focusKey = `${focusQueryKey()}:${focusedItem.type}:${focusedItem.id || focusedItem.timestamp || ''}`
   if (lastAppliedFocusKey.value === focusKey) {
     return
   }
 
   lastAppliedFocusKey.value = focusKey
-  highlightStore.setHighlightedItem(focusedStay)
+  highlightStore.setHighlightedItem(focusedItem)
   await nextTick()
-  timelineContainerRef.value?.scrollToTimelineItem?.(focusedStay)
+  timelineContainerRef.value?.scrollToTimelineItem?.(focusedItem)
 }
+
+// The selected event is kept in the URL (replaced, not pushed, so Back leaves the timeline rather than
+// stepping through selections), and a reload or a shared link opens on it again.
+const selectedTimelineItem = computed(() => (
+  highlightStore.highlightedTrip || highlightStore.highlightedStayPoint || highlightStore.highlightedDataGap || null
+))
+
+watch(selectedTimelineItem, (item) => {
+  if (route.path !== '/app/timeline' || timelineDataLoading.value) return
+
+  const query = { ...route.query }
+  FOCUS_PARAMS.forEach(key => delete query[key])
+  const queryKey = item?.id != null ? FOCUS_QUERY_KEYS[item.type] : null
+  if (queryKey) {
+    query[queryKey] = String(item.id)
+  }
+  if (focusQueryKey(query) === focusQueryKey()) return
+
+  // The focus this writes is already applied; reading it back must not re-select and scroll.
+  lastAppliedFocusKey.value = queryKey ? `${focusQueryKey(query)}:${item.type}:${item.id}` : null
+  router.replace({ query })
+})
 
 watch(dateRange, async (newValue) => {
   if (!newValue || !timezone.isValidDataRange(newValue)) return
@@ -1170,6 +1377,8 @@ watch(
     timelineDataWithStayTelemetry,
     timelineDataLoading,
     () => route.query.focusStay,
+    () => route.query.focusTrip,
+    () => route.query.focusGap,
     () => route.query.focusTime
   ],
   () => {
@@ -1194,10 +1403,11 @@ watch(() => timelineReconstructionRequestToken.value, () => {
 
 <style scoped>
 .timeline-page {
-  flex: 1;
+  /* The app shell is a full-height column on this route, so the page fills what the navbar leaves. */
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 160px); /* Account for navbar (60px) + tabs (40px) + padding (60px) */
+  min-height: 0;
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -1241,30 +1451,31 @@ watch(() => timelineReconstructionRequestToken.value, () => {
   margin-bottom: 1rem;
 }
 
-/* Responsive design */
-@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  .timeline-page {
-    height: calc(100dvh - 112px); /* Mobile navbar + tab bar */
-    min-height: 0;
-  }
+
+.load-error-detail {
+  margin: var(--gp-spacing-xs) 0 var(--gp-spacing-sm);
+  font-weight: 400;
 }
 
-@media (min-width: 768px) and (max-width: 1024px) {
-  .timeline-page {
-    height: calc(100vh - 150px);
+/* The handle's actions: a labelled table link where there is room, everything in the menu on phones. */
+.timeline-actions-menu-button {
+  display: none;
+}
+
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  .timeline-table-action {
+    display: none;
+  }
+
+  .timeline-actions-menu-button {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 </style>
 
 <style>
-.gp-tab-container:has(.timeline-page),
-.gp-tab-content:has(.timeline-page) {
-  overscroll-behavior: contain;
-}
-
-.gp-tab-content:has(.timeline-page) {
-  overflow: hidden;
-}
 
 /* Override padding on the timeline container */
 .p-timeline-left .p-timeline-event-opposite {

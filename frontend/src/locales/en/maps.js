@@ -6,6 +6,7 @@
  */
 export default {
     controls: {
+        toggleAttribution: 'Toggle map attribution',
         hideFavorites: 'Hide Favorites',
         showFavorites: 'Show Favorites',
         hideTimeline: 'Hide Timeline',
