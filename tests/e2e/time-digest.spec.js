@@ -383,11 +383,14 @@ test.describe('Time Digest', () => {
         {id: 'on-the-way', takenAt: '2024-01-10T09:00:00Z'},
         {id: 'in-lviv', takenAt: '2024-01-10T11:00:00Z', latitude: 49.842, longitude: 24.031}
       ]);
+      // The photos follow the film clock, so this test scrubs instead of playing. With reduced motion the film does not
+      // start on its own; a playing globe in CI's software WebGL can stall input for longer than a click waits.
+      await page.emulateMedia({reducedMotion: 'reduce'});
       await openSeededYearlyRewind(page, isolatedUsers, dbManager);
       await page.getByRole('button', {name: 'Play 2024 Rewind'}).click();
 
       await expect(page.locator('.cinematic-player')).toBeVisible();
-      await page.getByRole('button', {name: 'Pause'}).click();
+      await expect(page.getByRole('button', {name: 'Play', exact: true})).toBeVisible();
       // The January trip runs from 6 s to 13 s of a 17 s film: it flies in until 7.5 s and travels until 11 s,
       // showing each of the two photos for 1.75 s; both stay in the strip on the finished route.
       const scrubber = page.locator('.cinematic-controls input[type="range"]');
