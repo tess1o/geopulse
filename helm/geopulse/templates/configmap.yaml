@@ -78,7 +78,6 @@ data:
   GEOPULSE_GEOCODING_CHIBIGEO_LANGUAGE: {{ .Values.config.geocoding.chibigeo.language | quote }}
   GEOPULSE_GEOCODING_CHIBIGEO_DELAY_MS: {{ .Values.config.geocoding.chibigeo.delayMs | quote }}
   GEOPULSE_GEOCODING_PROXY_ENABLED: {{ .Values.config.geocoding.proxy.enabled | quote }}
-  GEOPULSE_GEOCODING_PROXY_TYPE: {{ .Values.config.geocoding.proxy.type | quote }}
   GEOPULSE_GEOCODING_PROXY_HOST: {{ .Values.config.geocoding.proxy.host | quote }}
   GEOPULSE_GEOCODING_PROXY_PORT: {{ .Values.config.geocoding.proxy.port | quote }}
   GEOPULSE_GEOCODING_PROXY_USERNAME: {{ .Values.config.geocoding.proxy.username | quote }}

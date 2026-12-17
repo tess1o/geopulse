@@ -55,7 +55,7 @@ class GeocodingSocksProxyIntegrationTest {
             "geocoding.googlemaps.enabled", "geocoding.googlemaps.api-key",
             "geocoding.mapbox.enabled", "geocoding.mapbox.access-token",
             "geocoding.geoapify.enabled", "geocoding.geoapify.api-key",
-            "geocoding.proxy.enabled", "geocoding.proxy.type", "geocoding.proxy.host", "geocoding.proxy.port",
+            "geocoding.proxy.enabled", "geocoding.proxy.host", "geocoding.proxy.port",
             "geocoding.proxy.username", "geocoding.proxy.password", "geocoding.proxy.non-proxy-hosts");
 
     @Inject
@@ -124,7 +124,7 @@ class GeocodingSocksProxyIntegrationTest {
     @ParameterizedTest
     @EnumSource(Provider.class)
     void socks5CarriesReverseCandidateAndForwardCallsAndLetsTheProxyResolveHostnames(Provider provider) {
-        useProxy("SOCKS5", null, null, null);
+        useProxy(null, null, null);
 
         assertThat(reverse(provider)).isNotNull();
         assertThat(candidates(provider)).isNotEmpty();
@@ -144,7 +144,7 @@ class GeocodingSocksProxyIntegrationTest {
 
     @Test
     void providerCredentialsAndCustomHeadersStillArriveThroughTheProxy() {
-        useProxy("SOCKS5", null, null, null);
+        useProxy(null, null, null);
 
         reverse(Provider.CHIBIGEO);
         reverse(Provider.CUSTOM_PHOTON_PROVIDER);
@@ -161,29 +161,15 @@ class GeocodingSocksProxyIntegrationTest {
     void socks5UsernameAndPasswordAreSentAndWrongCredentialsNeverFallBackToDirect() {
         GeocodingProxyTestResource.socks.requireCredentials("geo", "s3cret");
 
-        useProxy("SOCKS5", "geo", "s3cret", null);
+        useProxy("geo", "s3cret", null);
         assertThat(reverse(Provider.PHOTON)).isNotNull();
         assertThat(socksConnects()).singleElement().extracting(Connect::user).isEqualTo("geo");
 
         GeocodingProxyTestResource.provider.reset();
-        useProxy("SOCKS5", "geo", "wrong", null);
+        useProxy("geo", "wrong", null);
         set("geocoding.photon.url", directUrl());
         assertThatThrownBy(() -> reverse(Provider.PHOTON)).isNotNull();
         assertThat(providerRequests()).as("a rejected proxy login must not turn into a direct request").isEmpty();
-    }
-
-    @Test
-    void socks4SendsTheUserIdAndLeavesHostnameResolutionToTheProxy() {
-        useProxy("SOCKS4", "geo-user", null, null);
-
-        assertThat(reverse(Provider.NOMINATIM)).isNotNull();
-
-        assertThat(socksConnects()).singleElement().satisfies(connect -> {
-            assertThat(connect.version()).isEqualTo(4);
-            assertThat(connect.addressType()).isEqualTo("SOCKS4A_DOMAIN");
-            assertThat(connect.host()).isEqualTo(Provider.NOMINATIM.host());
-            assertThat(connect.user()).isEqualTo("geo-user");
-        });
     }
 
     @Test
@@ -192,7 +178,7 @@ class GeocodingSocksProxyIntegrationTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             closedPort = socket.getLocalPort();
         }
-        useProxy("SOCKS5", null, null, null);
+        useProxy(null, null, null);
         set("geocoding.proxy.port", String.valueOf(closedPort));
         set("geocoding.nominatim.url", directUrl());
 
@@ -212,7 +198,7 @@ class GeocodingSocksProxyIntegrationTest {
 
     @Test
     void bypassListSendsMatchingHostsDirectAndKeepsLookalikeHostsOnTheProxy() {
-        useProxy("SOCKS5", null, null, "127.0.0.1, *.lan");
+        useProxy(null, null, "127.0.0.1, *.lan");
         set("geocoding.nominatim.url", directUrl());
         // With unescaped regex matching "*.lan" would also match "photonxlan" and send it direct,
         // where the name does not resolve.
@@ -227,7 +213,7 @@ class GeocodingSocksProxyIntegrationTest {
 
     @Test
     void disabledProxyKeepsDirectConnections() {
-        useProxy("SOCKS5", null, null, null);
+        useProxy(null, null, null);
         set("geocoding.proxy.enabled", "false");
         set("geocoding.nominatim.url", directUrl());
 
@@ -239,7 +225,7 @@ class GeocodingSocksProxyIntegrationTest {
 
     @Test
     void httpErrorsFromStartupBoundProvidersStillFailTheCall() {
-        useProxy("SOCKS5", null, null, null);
+        useProxy(null, null, null);
         GeocodingProxyTestResource.provider.forceStatus(500);
 
         for (Provider provider : List.of(Provider.GOOGLE, Provider.MAPBOX, Provider.GEOAPIFY)) {
@@ -255,8 +241,6 @@ class GeocodingSocksProxyIntegrationTest {
         assertThat(validate(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "proxy.lan",
                 "geocoding.proxy.port", "70000"))).contains("port");
         assertThat(validate(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "proxy.lan",
-                "geocoding.proxy.type", "SOCKS4", "geocoding.proxy.password", "secret"))).contains("SOCKS4");
-        assertThat(validate(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "proxy.lan",
                 "geocoding.proxy.username", "only-user"))).contains("password");
         assertThat(validate(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "socks5://proxy.lan")))
                 .contains("host");
@@ -264,7 +248,7 @@ class GeocodingSocksProxyIntegrationTest {
                 "geocoding.proxy.non-proxy-hosts", "10.0.0.0/8"))).contains("10.0.0.0/8");
 
         assertThat(validate(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "proxy.lan",
-                "geocoding.proxy.port", "1080", "geocoding.proxy.type", "SOCKS5",
+                "geocoding.proxy.port", "1080",
                 "geocoding.proxy.non-proxy-hosts", "localhost, *.lan, 192.168.*"))).isNull();
         assertThat(validate(Map.of("geocoding.proxy.enabled", "false"))).isNull();
     }
@@ -286,8 +270,7 @@ class GeocodingSocksProxyIntegrationTest {
         return uni.await().atMost(TIMEOUT);
     }
 
-    private void useProxy(String type, String user, String password, String nonProxyHosts) {
-        set("geocoding.proxy.type", type);
+    private void useProxy(String user, String password, String nonProxyHosts) {
         set("geocoding.proxy.host", "127.0.0.1");
         set("geocoding.proxy.port", String.valueOf(GeocodingProxyTestResource.socks.port()));
         setOrReset("geocoding.proxy.username", user);

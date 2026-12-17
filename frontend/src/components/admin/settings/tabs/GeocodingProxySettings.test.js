@@ -59,7 +59,6 @@ const geocodingSettings = (proxy = {}) => [
   setting('geocoding.fallback-provider', 'STRING', ''),
   setting('geocoding.nominatim.enabled', 'BOOLEAN', true),
   setting('geocoding.proxy.enabled', 'BOOLEAN', proxy.enabled ?? false),
-  setting('geocoding.proxy.type', 'STRING', proxy.type ?? 'SOCKS5'),
   setting('geocoding.proxy.host', 'STRING', proxy.host ?? ''),
   setting('geocoding.proxy.port', 'INTEGER', 1080),
   setting('geocoding.proxy.username', 'STRING', proxy.username ?? ''),
@@ -138,7 +137,6 @@ describe('Geocoding proxy settings', () => {
 
     expect(proxyRows(wrapper)).toEqual([
       'geocoding.proxy.enabled',
-      'geocoding.proxy.type',
       'geocoding.proxy.host',
       'geocoding.proxy.port',
       'geocoding.proxy.username',
@@ -166,7 +164,7 @@ describe('Geocoding proxy settings', () => {
 
   it.each([
     ['a missing host', { enabled: true }, 'Proxy host is required'],
-    ['SOCKS4 with a saved password', { enabled: true, host: 'proxy.lan', type: 'SOCKS4', password: '********' }, 'SOCKS4 does not support passwords'],
+    ['a saved password without username', { enabled: true, host: 'proxy.lan', password: '********' }, 'needs both a username and a password'],
     ['a SOCKS5 username without password', { enabled: true, host: 'proxy.lan', username: 'geo' }, 'needs both a username and a password'],
     ['a CIDR bypass entry', { enabled: true, host: 'proxy.lan', nonProxyHosts: 'localhost, 10.0.0.0/8' }, '10.0.0.0/8']
   ])('blocks saving %s', async (_, proxy, message) => {

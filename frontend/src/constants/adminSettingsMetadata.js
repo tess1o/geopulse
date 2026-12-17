@@ -182,12 +182,8 @@ export const SETTING_METADATA = {
     description: 'Delay between ChibiGeo requests (milliseconds)'
   },
   'geocoding.proxy.enabled': {
-    label: 'Use SOCKS Proxy',
-    description: 'Send all geocoding provider requests, including custom providers, through a SOCKS proxy'
-  },
-  'geocoding.proxy.type': {
-    label: 'Proxy Type',
-    description: 'SOCKS5, or SOCKS4 (sent as SOCKS4a so the proxy resolves host names)'
+    label: 'Use SOCKS5 Proxy',
+    description: 'Send all geocoding provider requests, including custom providers, through a SOCKS5 proxy. SOCKS4 is not supported'
   },
   'geocoding.proxy.host': {
     label: 'Proxy Host',
@@ -195,15 +191,15 @@ export const SETTING_METADATA = {
   },
   'geocoding.proxy.port': {
     label: 'Proxy Port',
-    description: 'Port of the SOCKS proxy (usually 1080)'
+    description: 'Port of the SOCKS5 proxy (usually 1080)'
   },
   'geocoding.proxy.username': {
     label: 'Proxy Username',
-    description: 'Optional. SOCKS5: needs a password too. SOCKS4: sent as the user ID'
+    description: 'Optional. Needs a password too'
   },
   'geocoding.proxy.password': {
     label: 'Proxy Password',
-    description: 'SOCKS5 only (encrypted, enter to update)'
+    description: 'Optional. Needs a username too (encrypted, enter to update)'
   },
   'geocoding.proxy.non-proxy-hosts': {
     label: 'Bypass Hosts',

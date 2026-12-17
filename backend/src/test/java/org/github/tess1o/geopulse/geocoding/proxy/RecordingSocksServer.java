@@ -15,7 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * A minimal SOCKS4/4a/5 proxy for tests. It records every CONNECT request exactly as the client sent it
+ * A minimal SOCKS5 proxy for tests. It records every CONNECT request exactly as the client sent it
  * (address type, destination host, user) and relays the connection to 127.0.0.1 on the requested port, so
  * hostnames that only exist for the test (for example {@code *.invalid}) reach a local fake server. A client
  * that resolved the hostname itself would fail before ever reaching this proxy.
@@ -70,23 +70,18 @@ public final class RecordingSocksServer implements AutoCloseable {
         try (client) {
             DataInputStream in = new DataInputStream(client.getInputStream());
             OutputStream out = client.getOutputStream();
-            int version = in.readUnsignedByte();
-            Connect connect = version == 5 ? socks5(in, out) : version == 4 ? socks4(in, out) : null;
+            Connect connect = in.readUnsignedByte() == 5 ? socks5(in, out) : null;
             if (connect == null) {
                 return;
             }
             connects.add(connect);
             try (Socket target = new Socket()) {
                 target.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), connect.port()), 5000);
-                if (version == 5) {
-                    out.write(new byte[]{5, 0, 0, 1, 0, 0, 0, 0, 0, 0});
-                } else {
-                    out.write(new byte[]{0, 0x5A, 0, 0, 0, 0, 0, 0});
-                }
+                out.write(new byte[]{5, 0, 0, 1, 0, 0, 0, 0, 0, 0});
                 out.flush();
                 relay(client, target);
             } catch (IOException e) {
-                out.write(version == 5 ? new byte[]{5, 5, 0, 1, 0, 0, 0, 0, 0, 0} : new byte[]{0, 0x5B, 0, 0, 0, 0, 0, 0});
+                out.write(new byte[]{5, 5, 0, 1, 0, 0, 0, 0, 0, 0});
             }
         } catch (IOException ignored) {
             // The client went away; nothing to record.
@@ -140,25 +135,6 @@ public final class RecordingSocksServer implements AutoCloseable {
         }
         int port = in.readUnsignedShort();
         return new Connect(5, type, host, port, user);
-    }
-
-    private Connect socks4(DataInputStream in, OutputStream out) throws IOException {
-        in.readUnsignedByte(); // command (CONNECT)
-        int port = in.readUnsignedShort();
-        byte[] ip = in.readNBytes(4);
-        String user = readNullTerminated(in);
-        boolean socks4a = ip[0] == 0 && ip[1] == 0 && ip[2] == 0 && ip[3] != 0;
-        String host = socks4a ? readNullTerminated(in) : InetAddress.getByAddress(ip).getHostAddress();
-        return new Connect(4, socks4a ? "SOCKS4A_DOMAIN" : "IPV4", host, port, user.isEmpty() ? null : user);
-    }
-
-    private static String readNullTerminated(InputStream in) throws IOException {
-        StringBuilder value = new StringBuilder();
-        int next;
-        while ((next = in.read()) > 0) {
-            value.append((char) next);
-        }
-        return value.toString();
     }
 
     private static boolean contains(byte[] values, int wanted) {
