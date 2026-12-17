@@ -27,6 +27,7 @@ import org.github.tess1o.geopulse.geocoding.model.mapbox.*;
 import org.github.tess1o.geopulse.geocoding.model.nominatim.NominatimAddress;
 import org.github.tess1o.geopulse.geocoding.model.nominatim.NominatimResponse;
 import org.github.tess1o.geopulse.geocoding.model.photon.PhotonResponse;
+import org.github.tess1o.geopulse.geocoding.rest.AdminGeocodingCacheResource;
 import org.github.tess1o.geopulse.geocoding.rest.ReverseGeocodingResource;
 import org.github.tess1o.geopulse.geocoding.service.ReverseGeocodingManagementService;
 import org.github.tess1o.geopulse.geocoding.service.UserLocationNormalizationService;
@@ -92,6 +93,7 @@ import org.github.tess1o.geopulse.geocoding.service.UserLocationNormalizationSer
         CustomGeocodingProviderResponse.class,
         ReverseGeocodingReconcileResult.class,
         ReverseGeocodingReconcileResult.ReconcileError.class,
+        AdminGeocodingCacheResource.CacheCount.class,
 
         // Management REST and Service
         ReverseGeocodingResource.class,
