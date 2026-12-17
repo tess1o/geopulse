@@ -93,6 +93,9 @@ public class ActivityCorrectionService {
     TimelineUserLock lock;
 
     @Inject
+    org.github.tess1o.geopulse.geocoding.service.GeocodingCacheLock geocodingCacheLock;
+
+    @Inject
     TimelineEditRepository editRepository;
 
     @Inject
@@ -137,6 +140,7 @@ public class ActivityCorrectionService {
     @Transactional
     public Saved save(UUID userId, Request request) {
         if (!lock.tryLock(userId)) throw new TimelineGenerationLockException(userId);
+        geocodingCacheLock.acquireShared();
         var commands = prepare(userId, request);
         if (request.previewToken() != null && !request.previewToken().equals(token(userId, request, commands))) {
             throw new GeoPulseException(TIMELINE_PREVIEW_STALE,

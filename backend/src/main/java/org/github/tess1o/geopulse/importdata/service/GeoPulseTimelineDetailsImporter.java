@@ -64,6 +64,7 @@ public class GeoPulseTimelineDetailsImporter {
     @Inject
     EntityManager entityManager;
     @Inject org.github.tess1o.geopulse.streaming.edits.TimelineEditService correctionService;
+    @Inject org.github.tess1o.geopulse.geocoding.service.GeocodingCacheLock geocodingCacheLock;
 
     @Transactional
     public void importTimelineLabelsData(byte[] content, ImportJob job, ImportReferenceMaps referenceMaps) throws IOException {
@@ -123,6 +124,7 @@ public class GeoPulseTimelineDetailsImporter {
 
     @Transactional
     public void importTimelineOverridesData(byte[] content, ImportJob job, ImportReferenceMaps referenceMaps) throws IOException {
+        geocodingCacheLock.acquireShared();
         TimelineOverridesDataDto data = IMPORT_JSON.readValue(content, TimelineOverridesDataDto.class);
         UserEntity user = requireImportingUser(userRepository, job);
         var pending = new ArrayList<PendingCorrection>();
@@ -294,6 +296,7 @@ public class GeoPulseTimelineDetailsImporter {
 
     @Transactional
     public void importTimelineEditsData(byte[] content, ImportJob job, ImportReferenceMaps referenceMaps) throws IOException {
+        geocodingCacheLock.acquireShared();
         requireEmptyTimelineEdits(job.getUserId());
         TimelineEditsDataDto data = IMPORT_JSON.readValue(content, TimelineEditsDataDto.class);
         UserEntity user = requireImportingUser(userRepository, job);

@@ -329,6 +329,7 @@ const searchTimeout = ref(null)
 const actionTypeLabels = computed(() => ({
   SETTING_CHANGED: t('adminAuditInvitations.auditLogsPage.actionTypes.settingChanged'),
   SETTING_RESET: t('adminAuditInvitations.auditLogsPage.actionTypes.settingReset'),
+  GEOCODING_CACHE_PURGED: t('adminAuditInvitations.auditLogsPage.actionTypes.geocodingCachePurged'),
   USER_ENABLED: t('adminAuditInvitations.auditLogsPage.actionTypes.userEnabled'),
   USER_DISABLED: t('adminAuditInvitations.auditLogsPage.actionTypes.userDisabled'),
   USER_DELETION_REQUESTED: t('adminAuditInvitations.auditLogsPage.actionTypes.userDeletionRequested'),

@@ -48,6 +48,16 @@ export default {
         }
     },
     geocodingSettingsTab: {
+        cachePurge: {
+            button: 'Ongebruikte cache wissen ({count} rijen)',
+            title: 'Ongebruikte geocodingcache wissen',
+            confirmation: 'Gedeelde adressen verwijderen waar geen verblijf of correctie naar verwijst? Verwijderde adressen worden opnieuw bij de provider opgevraagd zodra een verblijf ze nodig heeft. Persoonlijke plaatsaanpassingen (hernoemde plaatsen) blijven behouden. Dit kan niet ongedaan worden gemaakt.',
+            cancel: 'Annuleren',
+            confirm: 'Cache wissen',
+            success: '{count} ongebruikte cache-items verwijderd.',
+            countFailed: 'Ongebruikte cache-items konden niet worden geteld.',
+            failed: 'Ongebruikte cache-items konden niet worden verwijderd.',
+        },
         routingSectionTitle: 'Routering',
         selectPrimaryProviderPlaceholder: 'Primaire provider selecteren',
         selectFallbackProviderPlaceholder: 'Fallback-provider selecteren',

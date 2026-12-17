@@ -17,6 +17,7 @@ export default {
             clearFilters: 'Filter zurücksetzen'
         },
         actionTypes: {
+            geocodingCachePurged: 'Geocoding-Cache geleert',
             settingChanged: 'Einstellung geändert',
             settingReset: 'Einstellung zurückgesetzt',
             userEnabled: 'Benutzer aktiviert',

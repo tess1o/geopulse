@@ -20,6 +20,7 @@ export default {
             clearFilters: 'Filters wissen'
         },
         actionTypes: {
+            geocodingCachePurged: 'Geocodingcache gewist',
             settingChanged: 'Instelling gewijzigd',
             settingReset: 'Instelling gereset',
             userEnabled: 'Gebruiker ingeschakeld',
