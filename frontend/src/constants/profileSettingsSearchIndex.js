@@ -276,6 +276,13 @@ export const PROFILE_SETTINGS_SEARCH_INDEX = [
     keywords: ['model', 'gpt', 'llm']
   },
   {
+    id: 'ai-reasoning-effort',
+    title: 'Reasoning effort',
+    tab: 'ai',
+    subtitle: 'AI Assistant',
+    keywords: ['reasoning', 'reasoning_effort', 'thinking', 'gpt-6']
+  },
+  {
     id: 'custom-system-message',
     title: 'System Message',
     tab: 'ai',

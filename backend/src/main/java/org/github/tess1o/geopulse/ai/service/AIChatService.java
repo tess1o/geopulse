@@ -8,16 +8,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.github.tess1o.geopulse.admin.service.SystemSettingsService;
 import org.github.tess1o.geopulse.ai.client.exception.AuthenticationException;
 import org.github.tess1o.geopulse.ai.client.exception.ContextLengthExceededException;
+import org.github.tess1o.geopulse.ai.client.exception.ModelNotSelectedException;
+import org.github.tess1o.geopulse.ai.client.exception.ModelUnavailableException;
 import org.github.tess1o.geopulse.ai.client.exception.RateLimitException;
 import org.github.tess1o.geopulse.ai.model.UserAISettings;
 import org.github.tess1o.geopulse.ai.orchestration.AIChatOrchestrator;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
 
+import java.util.Map;
 import java.util.UUID;
 
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_API_KEY_REQUIRED;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_CONTEXT_TOO_LARGE;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_DISABLED;
+import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_MODEL_NOT_SELECTED;
+import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_MODEL_UNAVAILABLE;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_PROVIDER_AUTHENTICATION_FAILED;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.AI_RATE_LIMITED;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.INVALID_AI_REQUEST;
@@ -167,6 +172,12 @@ public class AIChatService {
         } catch (AuthenticationException e) {
             throw new GeoPulseException(AI_PROVIDER_AUTHENTICATION_FAILED,
                     "The AI provider rejected the configured credentials", e);
+        } catch (ModelNotSelectedException e) {
+            throw new GeoPulseException(AI_MODEL_NOT_SELECTED,
+                    "No model is set in the AI settings and the AI provider requires one", e);
+        } catch (ModelUnavailableException e) {
+            throw new GeoPulseException(AI_MODEL_UNAVAILABLE,
+                    "The AI provider does not offer model " + e.getModel(), Map.of("model", e.getModel()), e);
         } catch (IllegalArgumentException e) {
             throw new GeoPulseException(INVALID_AI_REQUEST, "The AI provider rejected the request", e);
         }

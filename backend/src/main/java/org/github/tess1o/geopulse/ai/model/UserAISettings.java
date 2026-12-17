@@ -22,7 +22,7 @@ public class UserAISettings {
     private String openaiApiKey; // Used for saving only, not returned in GET requests
     @Schema(examples = "https://api.openai.com/v1")
     private String openaiApiUrl; // Custom OpenAI API URL (defaults to https://api.openai.com/v1)
-    @Schema(examples = "gpt-4o-mini")
+    @Schema(examples = "gpt-6-luna")
     private String openaiModel;
     @Schema(examples = "true")
     private boolean openaiApiKeyConfigured; // Frontend-safe flag to indicate if key is set
@@ -30,6 +30,10 @@ public class UserAISettings {
     private boolean apiKeyRequired;
     @Schema(examples = "Answer briefly and use kilometers.")
     private String customSystemMessage; // Optional custom system message (null = use default)
+    @Schema(examples = "none", description = "Sent to the provider as `reasoning_effort`; leave empty to use the "
+            + "provider's default. OpenAI reasoning models such as gpt-6-luna need `none` to call tools through "
+            + "chat completions.")
+    private String reasoningEffort; // Optional; null = not sent
 
     public UserAISettings copy() {
         return UserAISettings.builder()
@@ -40,6 +44,7 @@ public class UserAISettings {
                 .openaiApiKeyConfigured(this.openaiApiKeyConfigured)
                 .apiKeyRequired(this.apiKeyRequired)
                 .customSystemMessage(this.customSystemMessage)
+                .reasoningEffort(this.reasoningEffort)
                 .build();
     }
 }

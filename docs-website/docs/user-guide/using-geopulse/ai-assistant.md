@@ -53,7 +53,10 @@ Navigate to **Menu → Profile → AI Assistant** (or `/app/profile`) to configu
 You'll need to provide:
 - **API Key**: Your OpenAI or compatible API key
 - **API Base URL**: The endpoint for your chosen provider (default: `https://api.openai.com/v1`)
-- **Model**: The model to use (e.g., `gpt-4o`, `gpt-3.5-turbo`)
+- **Model**: The model to use. GeoPulse has no default model: use **Test Connection** to list the models your provider
+  offers and pick one (e.g., `gpt-6-luna` on OpenAI or `llama3.1` on Ollama)
+- **Reasoning effort** (optional): Leave empty unless your model needs it, see
+  [Reasoning Effort](/docs/user-guide/personalization/ai-assistant-settings#reasoning-effort)
 
 For detailed configuration instructions, see the [AI Assistant Settings](/docs/user-guide/personalization/ai-assistant-settings) page.
 

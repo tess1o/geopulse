@@ -59,6 +59,13 @@
               <Dropdown id="openai-model" v-model="form.openaiModel" :options="openaiModels" :placeholder="t('profile.connectedApps.ai.provider.model.placeholder')" class="w-full" editable :disabled="readOnly" :aria-label="t('profile.connectedApps.ai.provider.model.ariaLabel')" />
               <Button type="button" icon="pi pi-sync" :aria-label="t('profile.connectedApps.ai.provider.refreshModels.ariaLabel')" @click="fetchModels" :loading="modelsLoading" :disabled="readOnly" v-tooltip.bottom="t('profile.connectedApps.ai.provider.refreshModels.tooltip')" />
             </div>
+            <small v-if="modelMissing" id="openai-model-required" class="help-text model-required">{{ t('profile.connectedApps.ai.provider.model.required') }}</small>
+          </template>
+        </SettingCard>
+
+        <SettingCard :title="t('profile.connectedApps.ai.provider.reasoningEffort.title')" :description="t('profile.connectedApps.ai.provider.reasoningEffort.description')" setting-id="ai-reasoning-effort">
+          <template #control>
+            <Dropdown id="ai-reasoning-effort" v-model="form.reasoningEffort" :options="REASONING_EFFORTS" :placeholder="t('profile.connectedApps.ai.provider.reasoningEffort.placeholder')" class="w-full" editable showClear :disabled="readOnly" :aria-label="t('profile.connectedApps.ai.provider.reasoningEffort.title')" />
           </template>
         </SettingCard>
       </div>
@@ -84,7 +91,7 @@
 
     <div class="settings-actions is-sticky">
       <Button type="button" :label="t('profile.connectedApps.ai.testConnection')" icon="pi pi-plug" :loading="testConnectionLoading" :disabled="readOnly" @click="testConnection" outlined />
-      <Button type="submit" :label="t('profile.connectedApps.ai.saveSettings')" icon="pi pi-save" :loading="loading" :disabled="readOnly" />
+      <Button type="submit" :label="t('profile.connectedApps.ai.saveSettings')" icon="pi pi-save" :loading="loading" :disabled="readOnly || modelMissing" />
     </div>
   </form>
 </template>
@@ -106,10 +113,11 @@ const props = defineProps({
       enabled: false,
       openaiApiKey: '',
       openaiApiUrl: 'https://api.openai.com/v1',
-      openaiModel: 'gpt-3.5-turbo',
+      openaiModel: null,
       openaiApiKeyConfigured: false,
       apiKeyRequired: true,
-      customSystemMessage: null
+      customSystemMessage: null,
+      reasoningEffort: null
     })
   }
 })
@@ -121,19 +129,28 @@ const modelsLoading = ref(false)
 const testConnectionLoading = ref(false)
 const testConnectionStatus = ref(null)
 const apiKeyConfigured = ref(false)
-const form = ref({ enabled: false, openaiApiKey: '', openaiApiUrl: 'https://api.openai.com/v1', openaiModel: 'gpt-3.5-turbo', apiKeyRequired: true, customSystemMessage: null })
+// Sent as `reasoning_effort`; editable because providers add values over time
+const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh']
+const blankToNull = (value) => value?.trim() || null
+
+const form = ref({ enabled: false, openaiApiKey: '', openaiApiUrl: 'https://api.openai.com/v1', openaiModel: null, apiKeyRequired: true, customSystemMessage: null, reasoningEffort: null })
 const savedFormSnapshot = ref(null)
 const syncingSettings = ref(false)
-const openaiModels = ref(['gpt-4o', 'gpt-4o-mini', 'gpt-3.5-turbo', 'gpt-4-turbo'])
+// No built-in list: models get retired, so the list comes from the provider via Test Connection
+const openaiModels = ref([])
 
 const normalizeSettings = (settings = {}) => ({
   enabled: settings.enabled === true,
   openaiApiKey: settings.openaiApiKey || '',
   openaiApiUrl: settings.openaiApiUrl || 'https://api.openai.com/v1',
-  openaiModel: settings.openaiModel || 'gpt-3.5-turbo',
+  openaiModel: blankToNull(settings.openaiModel),
   apiKeyRequired: settings.apiKeyRequired !== false,
-  customSystemMessage: settings.customSystemMessage?.trim() || null
+  customSystemMessage: settings.customSystemMessage?.trim() || null,
+  reasoningEffort: blankToNull(settings.reasoningEffort)
 })
+
+// Only enabling asks for a model: settings saved without one keep working with servers that ignore the field
+const modelMissing = computed(() => form.value.enabled && !blankToNull(form.value.openaiModel))
 
 const hasChanges = computed(() => {
   if (syncingSettings.value || !savedFormSnapshot.value) return false
@@ -168,15 +185,16 @@ const testConnection = async () => {
 }
 
 const handleSubmit = async () => {
-  if (props.readOnly) return
+  if (props.readOnly || modelMissing.value) return
   loading.value = true
   try {
     const payload = {
       enabled: form.value.enabled,
       openaiApiUrl: form.value.openaiApiUrl,
-      openaiModel: form.value.openaiModel,
+      openaiModel: blankToNull(form.value.openaiModel),
       apiKeyRequired: form.value.apiKeyRequired,
-      customSystemMessage: form.value.customSystemMessage?.trim() || null
+      customSystemMessage: form.value.customSystemMessage?.trim() || null,
+      reasoningEffort: blankToNull(form.value.reasoningEffort)
     }
     if (form.value.apiKeyRequired && form.value.openaiApiKey?.trim()) payload.openaiApiKey = form.value.openaiApiKey.trim()
     await emit('save', payload)
@@ -192,9 +210,10 @@ const loadSettings = async () => {
     enabled: props.initialSettings.enabled === true,
     openaiApiKey: '',
     openaiApiUrl: props.initialSettings.openaiApiUrl || 'https://api.openai.com/v1',
-    openaiModel: props.initialSettings.openaiModel || 'gpt-3.5-turbo',
+    openaiModel: props.initialSettings.openaiModel || null,
     apiKeyRequired: props.initialSettings.apiKeyRequired !== false,
-    customSystemMessage: props.initialSettings.customSystemMessage || null
+    customSystemMessage: props.initialSettings.customSystemMessage || null,
+    reasoningEffort: props.initialSettings.reasoningEffort || null
   }
   apiKeyConfigured.value = props.initialSettings.openaiApiKeyConfigured === true
   if (!form.value.customSystemMessage) {
@@ -211,6 +230,8 @@ const loadSettings = async () => {
 }
 
 watch(hasChanges, (changed) => emit('dirty-change', Boolean(changed)))
+// A list fetched from one provider says nothing about another
+watch(() => form.value.openaiApiUrl, () => { openaiModels.value = [] })
 onMounted(loadSettings)
 watch(() => props.initialSettings, loadSettings, { deep: true })
 </script>
@@ -219,6 +240,7 @@ watch(() => props.initialSettings, loadSettings, { deep: true })
 .integration-settings { width: 100%; }
 .help-text { color: var(--gp-text-secondary); font-size: 0.8rem; }
 .configured-key i { color: var(--gp-success); }
+.model-required { display: block; margin-top: var(--gp-spacing-xs); color: var(--gp-danger); }
 .model-select-row { display: flex; gap: var(--gp-spacing-sm); width: 100%; min-width: 0; }
 :deep(.p-password), :deep(.p-password-input) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .behavior-panel :deep(.setting-layout) { grid-template-columns: 1fr; }

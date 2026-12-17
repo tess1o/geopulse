@@ -61,7 +61,8 @@ public class AIChatOrchestrator {
                     messages,
                     toolRegistry.getAllToolDefinitions(),
                     null,
-                    null
+                    null,
+                    settings.getReasoningEffort()
             );
 
             if (loggingEnabled) {

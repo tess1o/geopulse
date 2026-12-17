@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.ai.client;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
@@ -10,6 +12,8 @@ import org.github.tess1o.geopulse.ai.client.dto.ChatRequest;
 import org.github.tess1o.geopulse.ai.client.dto.ChatResponse;
 import org.github.tess1o.geopulse.ai.client.exception.AuthenticationException;
 import org.github.tess1o.geopulse.ai.client.exception.ContextLengthExceededException;
+import org.github.tess1o.geopulse.ai.client.exception.ModelNotSelectedException;
+import org.github.tess1o.geopulse.ai.client.exception.ModelUnavailableException;
 import org.github.tess1o.geopulse.ai.client.exception.RateLimitException;
 import org.github.tess1o.geopulse.ai.client.exception.OpenAiApiException;
 import org.github.tess1o.geopulse.ai.model.UserAISettings;
@@ -20,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 @ApplicationScoped
 @Slf4j
 public class OpenAIChatClient {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Inject
     SystemSettingsService systemSettingsService;
@@ -55,7 +61,7 @@ public class OpenAIChatClient {
         } catch (WebApplicationException e) {
             int status = e.getResponse().getStatus();
 
-            // Read only to classify context-limit failures; provider bodies are never logged.
+            // Read only to classify context-limit and unknown-model failures; provider bodies are never logged.
             String errorBody = null;
             try {
                 if (e.getResponse().hasEntity()) {
@@ -77,6 +83,14 @@ public class OpenAIChatClient {
             } else if (status == 401 || status == 403) {
                 log.warn("AI request failed: provider=OPENAI, status={}, errorClass=AuthenticationException", status);
                 throw new AuthenticationException("Invalid API key or unauthorized access", e);
+            } else if (status >= 400 && status < 500 && isBlank(request.model())) {
+                log.warn("AI request failed: provider=OPENAI, status={}, errorClass=ModelNotSelectedException", status);
+                throw new ModelNotSelectedException("No model is set in the AI settings", e);
+            } else if (status >= 400 && status < 500 && isModelNotFound(errorBody)) {
+                log.warn("AI request failed: provider=OPENAI, status={}, model={}, errorClass=ModelUnavailableException",
+                        status, request.model());
+                throw new ModelUnavailableException(request.model(),
+                        "The AI provider does not offer model " + request.model(), e);
             } else if (status >= 400 && status < 500) {
                 log.error("AI request failed: provider=OPENAI, status={}, errorClass={}", status, e.getClass().getSimpleName(), e);
                 throw new IllegalArgumentException("Invalid request to OpenAI API", e);
@@ -90,6 +104,23 @@ public class OpenAIChatClient {
             log.error("AI request failed: provider=OPENAI, status=unknown, errorClass={}", e.getClass().getSimpleName(), e);
             throw new OpenAiApiException("Failed to call OpenAI API", e);
         }
+    }
+
+    /** OpenAI and compatible servers report an unknown or inaccessible model as {@code error.code: model_not_found}. */
+    private static boolean isModelNotFound(String errorBody) {
+        if (errorBody == null || errorBody.isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode error = OBJECT_MAPPER.readTree(errorBody).path("error");
+            return "model_not_found".equals(error.path("code").asText(null));
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static void logResponse(ChatResponse response, long latencyMs) {

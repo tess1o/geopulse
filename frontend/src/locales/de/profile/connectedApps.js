@@ -53,7 +53,13 @@ export default {
                 title: 'Modell',
                 description: 'Wähle ein Modell aus der Liste oder gib seine Kennung ein.',
                 placeholder: 'Modellnamen wählen oder eingeben',
-                ariaLabel: 'KI-Modell'
+                ariaLabel: 'KI-Modell',
+                required: 'Wähle ein Modell, um den Assistenten zu aktivieren. „Verbindung testen“ listet die Modelle deines Anbieters auf.'
+            },
+            reasoningEffort: {
+                title: 'Reasoning-Aufwand',
+                description: 'Leer lassen, um die Voreinstellung des Anbieters zu nutzen. OpenAI-Reasoning-Modelle wie gpt-6-luna brauchen „none“, um deine Daten abzurufen.',
+                placeholder: 'Voreinstellung des Anbieters'
             },
             refreshModels: {
                 ariaLabel: 'Modelle des Anbieters aktualisieren',
