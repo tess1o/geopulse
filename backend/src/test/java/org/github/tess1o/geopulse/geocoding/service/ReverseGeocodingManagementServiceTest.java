@@ -25,7 +25,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.GEOCODING_ACCESS_DENIED;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.GEOCODING_RESULT_NOT_FOUND;
 /**
  * Comprehensive integration tests for ReverseGeocodingManagementService.
@@ -88,6 +87,7 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Starbucks");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
         // When: User A modifies it
         ReverseGeocodingUpdateDTO updateDTO = new ReverseGeocodingUpdateDTO();
@@ -196,7 +196,7 @@ class ReverseGeocodingManagementServiceTest {
         updateDTO.setCity("New York");
         updateDTO.setCountry("USA");
         // Then: 403 Forbidden
-        assertGeoPulse(GEOCODING_ACCESS_DENIED,
+        assertGeoPulse(GEOCODING_RESULT_NOT_FOUND,
                 () -> managementService.updateGeocodingResult(USER_B_ID, userACopy.getId(), updateDTO));
         // And: Entity unchanged
         ReverseGeocodingLocationEntity checkEntity = repository.findById(userACopy.getId());
@@ -213,24 +213,28 @@ class ReverseGeocodingManagementServiceTest {
         entityManager.flush();
         // When: User B tries to access it
         // Then: 403 Forbidden
-        assertGeoPulse(GEOCODING_ACCESS_DENIED,
+        assertGeoPulse(GEOCODING_RESULT_NOT_FOUND,
                 () -> managementService.getGeocodingResult(USER_B_ID, userACopy.getId()));
     }
     @Test
     @Transactional
-    @DisplayName("Auth Test 3: User can access originals")
+    @DisplayName("Auth Test 3: User can access originals their stays use, and only those")
     void testUserCanAccessOriginals() {
         // Given: Original entity
         Point coords = coord(TEST_LON, TEST_LAT);
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Starbucks");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         // When: User A accesses it
         ReverseGeocodingDTO result = managementService.getGeocodingResult(USER_A_ID, original.getId());
         // Then: Success
         assertNotNull(result);
         assertEquals("Starbucks", result.getDisplayName());
         assertFalse(result.isUserSpecific(), "Should not be user-specific");
+        // User B has no stay there: the original was requested for someone else's stay
+        assertGeoPulse(GEOCODING_RESULT_NOT_FOUND,
+                () -> managementService.getGeocodingResult(USER_B_ID, original.getId()));
     }
     @Test
     @Transactional
@@ -305,6 +309,8 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Starbucks");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
+        createTimelineStay(USER_B_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
         // When: User A modifies
         ReverseGeocodingUpdateDTO updateA = new ReverseGeocodingUpdateDTO();
@@ -392,7 +398,7 @@ class ReverseGeocodingManagementServiceTest {
         entityManager.flush();
         // When: User B tries to reconcile it
         // Then: 403 Forbidden
-        assertGeoPulse(GEOCODING_ACCESS_DENIED,
+        assertGeoPulse(GEOCODING_RESULT_NOT_FOUND,
                 () -> managementService.reconcileWithProvider(USER_B_ID, userACopy.getId(), "nominatim"));
     }
     @Test
@@ -404,6 +410,7 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Original Location");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
         // When: User A reconciles it (this will call the actual provider)
         // Then: No exception thrown (original entities can be reconciled by any user)
@@ -447,6 +454,8 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Shared Location");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
+        createTimelineStay(USER_B_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
         // When: Both users reconcile the same original
         // Then: Both should succeed without interfering with each other
@@ -472,6 +481,7 @@ class ReverseGeocodingManagementServiceTest {
         original.setProviderName("nominatim");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         // When: Reconcile with different provider
         // Then: Should succeed (provider switch is allowed)
         assertDoesNotThrow(() -> {
@@ -494,6 +504,7 @@ class ReverseGeocodingManagementServiceTest {
         repository.persist(userACopy);
         repository.persist(userBCopy);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords1, original.getDisplayName());
         // User A can reconcile original
         assertDoesNotThrow(() -> {
             managementService.reconcileWithProvider(USER_A_ID, original.getId(), "nominatim");
@@ -503,7 +514,7 @@ class ReverseGeocodingManagementServiceTest {
             managementService.reconcileWithProvider(USER_A_ID, userACopy.getId(), "nominatim");
         });
         // User A CANNOT reconcile User B's copy
-        assertGeoPulse(GEOCODING_ACCESS_DENIED,
+        assertGeoPulse(GEOCODING_RESULT_NOT_FOUND,
                 () -> managementService.reconcileWithProvider(USER_A_ID, userBCopy.getId(), "nominatim"));
     }
     @Test
@@ -515,6 +526,7 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Original Name");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
         Point originalCoords = original.getRequestCoordinates();
         // When: Reconcile
@@ -537,6 +549,7 @@ class ReverseGeocodingManagementServiceTest {
         ReverseGeocodingLocationEntity original = createOriginal(coords, "Test Location");
         repository.persist(original);
         entityManager.flush();
+        createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         // When: Reconcile
         ReverseGeocodingDTO result = managementService.reconcileWithProvider(USER_A_ID, original.getId(), "nominatim");
         // Then: Result should be valid DTO

@@ -61,14 +61,7 @@ public class GeocodingReconciliationService {
      */
     @Transactional
     public ReverseGeocodingDTO reconcileWithProvider(UUID currentUserId, Long geocodingId, String providerName) {
-        ReverseGeocodingLocationEntity entity = geocodingRepository.findById(geocodingId);
-        if (entity == null) {
-            throw new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found");
-        }
-
-        if (entity.getUser() != null && !entity.isOwnedBy(currentUserId)) {
-            throw new GeoPulseException(GEOCODING_ACCESS_DENIED, "Access denied");
-        }
+        ReverseGeocodingLocationEntity entity = accessibleEntity(currentUserId, geocodingId);
 
         try {
             FormattableGeocodingResult freshResult = providerFactory
@@ -162,12 +155,8 @@ public class GeocodingReconciliationService {
     }
 
     private ReverseGeocodingLocationEntity accessibleEntity(UUID userId, Long geocodingId) {
-        var entity = geocodingRepository.findById(geocodingId);
-        if (entity == null) throw new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found");
-        if (entity.getUser() != null && !entity.isOwnedBy(userId)) {
-            throw new GeoPulseException(GEOCODING_ACCESS_DENIED, "Access denied");
-        }
-        return entity;
+        return geocodingRepository.findVisibleToUser(userId, geocodingId)
+                .orElseThrow(() -> new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found"));
     }
 
     private void requireEnabledProvider(String provider) {

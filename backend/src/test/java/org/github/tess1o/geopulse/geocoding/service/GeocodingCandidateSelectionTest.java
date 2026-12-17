@@ -35,7 +35,7 @@ class GeocodingCandidateSelectionTest {
         entity.setRequestCoordinates(GeoUtils.createPoint(-1.0, 54.0));
         entity.setDisplayName("Original");
         entity.setProviderName("Photon");
-        when(repository.findById(1L)).thenReturn(entity);
+        when(repository.findVisibleToUser(any(), eq(1L))).thenReturn(Optional.of(entity));
         when(repository.getEntityManager()).thenReturn(mock(EntityManager.class));
         when(factory.getEnabledProviders()).thenReturn(List.of("Photon"));
         selected = SimpleFormattableResult.builder().requestCoordinates(entity.getRequestCoordinates())
@@ -101,10 +101,13 @@ class GeocodingCandidateSelectionTest {
     @Test
     void checksOwnershipBeforeCallingProviderAndAgainBeforeSaving() {
         var preview = service.previewCandidates(user, 1L, "Photon");
+        when(repository.findVisibleToUser(user, 1L)).thenReturn(Optional.empty());
+        assertThrows(GeoPulseException.class, () -> service.previewCandidates(user, 1L, "Photon"));
+        // Visible when looked up, but owned by another user once the row is locked and refreshed.
+        when(repository.findVisibleToUser(user, 1L)).thenReturn(Optional.of(entity));
         var owner = new UserEntity();
         owner.setId(UUID.randomUUID());
         entity.setUser(owner);
-        assertThrows(GeoPulseException.class, () -> service.previewCandidates(user, 1L, "Photon"));
         assertThrows(GeoPulseException.class, () -> service.selectCandidate(user, 1L, new GeocodingCandidateSelection(preview.previewId(), 0)));
         verify(factory, times(1)).reconciliationCandidates(anyString(), any());
         verifyNoInteractions(handler);

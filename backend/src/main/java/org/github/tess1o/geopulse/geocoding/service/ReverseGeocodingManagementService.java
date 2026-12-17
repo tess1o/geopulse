@@ -130,17 +130,7 @@ public class ReverseGeocodingManagementService {
      * Ensures user can only access their own copies or originals they reference.
      */
     public ReverseGeocodingDTO getGeocodingResult(UUID userId, Long id) {
-        ReverseGeocodingLocationEntity entity = geocodingRepository.findById(id);
-        if (entity == null) {
-            throw new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found");
-        }
-
-        // Security check: User can access if it's original OR belongs to them
-        if (entity.getUser() != null && !entity.isOwnedBy(userId)) {
-            throw new GeoPulseException(GEOCODING_ACCESS_DENIED, "Access denied");
-        }
-
-        return dtoMapper.toDTO(entity);
+        return dtoMapper.toDTO(visibleEntity(userId, id));
     }
 
     /**
@@ -153,11 +143,7 @@ public class ReverseGeocodingManagementService {
      */
     @Transactional
     public ReverseGeocodingDTO updateGeocodingResult(UUID currentUserId, Long geocodingId, ReverseGeocodingUpdateDTO updateDTO) {
-        ReverseGeocodingLocationEntity entity = geocodingRepository.findById(geocodingId);
-        if (entity == null) {
-            throw new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found");
-        }
-
+        ReverseGeocodingLocationEntity entity = visibleEntity(currentUserId, geocodingId);
         UpdateResult result = copyOnWriteHandler.handleUserUpdate(currentUserId, entity, updateDTO);
         return dtoMapper.toDTO(result.entity());
     }
@@ -176,15 +162,10 @@ public class ReverseGeocodingManagementService {
 
         for (Long geocodingId : bulkDto.getGeocodingIds()) {
             try {
-                ReverseGeocodingLocationEntity entity = geocodingRepository.findById(geocodingId);
+                ReverseGeocodingLocationEntity entity =
+                        geocodingRepository.findVisibleToUser(currentUserId, geocodingId).orElse(null);
                 if (entity == null) {
                     failures.put(geocodingId, "Geocoding result not found");
-                    continue;
-                }
-
-                // Security check
-                if (entity.getUser() != null && !entity.isOwnedBy(currentUserId)) {
-                    failures.put(geocodingId, "Cannot modify another user's geocoding data");
                     continue;
                 }
 
@@ -745,6 +726,11 @@ public class ReverseGeocodingManagementService {
             // Reconcile only specified IDs
             return request.getGeocodingIds();
         }
+    }
+
+    private ReverseGeocodingLocationEntity visibleEntity(UUID userId, Long id) {
+        return geocodingRepository.findVisibleToUser(userId, id)
+                .orElseThrow(() -> new GeoPulseException(GEOCODING_RESULT_NOT_FOUND, "Geocoding result not found"));
     }
 
     /**
