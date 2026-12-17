@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, readonly, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, watch, computed, readonly, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import L from 'leaflet'
 import BaseLayer from '@/components/maps/layers/BaseLayer.vue'
@@ -401,10 +401,10 @@ const hideTripHoverTooltip = (tripLayer) => {
 }
 
 // Trip-specific state
-const tripPathLayer = ref(null)
-const tripVisualPathLayers = ref([])
-const tripStartMarker = ref(null)
-const tripEndMarker = ref(null)
+const tripPathLayer = shallowRef(null)
+const tripVisualPathLayers = shallowRef([])
+const tripStartMarker = shallowRef(null)
+const tripEndMarker = shallowRef(null)
 let tripHoverContext = null
 let refreshTripHoverContext = null
 let tripHoverContextMapHandler = null

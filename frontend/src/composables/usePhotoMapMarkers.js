@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
 import L from 'leaflet'
 import {
   buildPhotoGroupsFromPhotos,
@@ -67,9 +67,9 @@ const createFocusedPhotoMarkerIcon = () => {
 }
 
 export const usePhotoMapMarkers = ({ emit, markerZIndexOffset = 300, focusMarkerZIndexOffset = 500, getThumbnailHeaders = () => ({}) } = {}) => {
-  const photoMarkers = ref([])
-  const markerClusterGroup = ref(null)
-  const focusMarker = ref(null)
+  const photoMarkers = shallowRef([])
+  const markerClusterGroup = shallowRef(null)
+  const focusMarker = shallowRef(null)
   let renderCycle = 0
 
   const emitPhotoClick = (payload) => {

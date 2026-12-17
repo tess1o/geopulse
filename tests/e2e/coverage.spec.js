@@ -127,8 +127,9 @@ test.describe('Coverage', () => {
     const summaryBefore = await getJson(page, '/summary');
     expect(before.length).toBeGreaterThan(0);
 
-    // Drop the stored cells so only a real rebuild from the GPS points can bring them back.
-    await dbManager.client.query('DELETE FROM coverage_cells WHERE user_id = $1', [user.id]);
+    // Drop the stored month and lifetime tiles so only a real rebuild from the GPS points can bring them back.
+    await dbManager.client.query('DELETE FROM coverage_tile_months WHERE user_id = $1', [user.id]);
+    await dbManager.client.query('DELETE FROM coverage_tiles WHERE user_id = $1', [user.id]);
     expect(await cellsIn(page, WALK_BBOX)).toEqual([]);
 
     const recalc = await page.request.post(`${COVERAGE}/recalculations`, {headers: await csrfHeaders(page)});

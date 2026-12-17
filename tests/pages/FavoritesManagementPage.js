@@ -38,7 +38,7 @@ export class FavoritesManagementPage {
       removePendingButton: 'button.pi-trash',
 
       // Filters
-      typeSelect: '.filter-controls .type-select',
+      typeSelect: '.filter-controls .type-select:has(#favorites-type-filter)',
       searchInput: '.filter-controls .search-input',
       clearFiltersButton: 'button:has-text("Clear Filters")',
 
@@ -292,7 +292,7 @@ export class FavoritesManagementPage {
   async getPendingCount() {
     const button = this.page.locator(this.selectors.savePendingButton);
     const text = await button.textContent();
-    const match = text.match(/Save (\d+) Pending/);
+    const match = text.match(/Apply all \((\d+)\)/);
     return match ? parseInt(match[1]) : 0;
   }
 

@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted, toRaw, readonly } from 'vue'
+import { ref, shallowRef, watch, onMounted, onUnmounted, toRaw, readonly } from 'vue'
 import L from 'leaflet'
 
 const props = defineProps({
@@ -24,7 +24,7 @@ const props = defineProps({
 const emit = defineEmits(['layer-ready', 'layer-click', 'layer-error'])
 
 // State
-const layerGroup = ref(null)
+const layerGroup = shallowRef(null)
 const isReady = ref(false)
 
 // Initialize layer

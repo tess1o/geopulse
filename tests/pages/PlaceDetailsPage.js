@@ -80,7 +80,7 @@ export class PlaceDetailsPage {
       favoriteNameInput: '.p-dialog input[aria-label="Location name"]',
       dialogSaveButton: '.p-dialog button:has-text("Save"), .p-dialog button:has-text("Update")',
       dialogCancelButton: '.p-dialog button:has-text("Cancel")',
-      createFavoriteSubmitButton: '.p-dialog:has(.p-dialog-title:text("Create Favorite Location")) button:text-is("Save")',
+      createFavoriteSubmitButton: '.p-dialog:has(.p-dialog-title:text("Create Favorite Location")) button:has(.p-button-label:text-is("Save"))',
 
       // Timeline Regeneration
       jobProgressBar: '.job-progress',
