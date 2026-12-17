@@ -232,16 +232,12 @@ public class PlaceDetailsService {
         }
 
         if ("geocoding".equalsIgnoreCase(type)) {
-            Optional<ReverseGeocodingLocationEntity> geocodingOpt = geocodingRepository.findByIdOptional(id);
+            Optional<ReverseGeocodingLocationEntity> geocodingOpt = geocodingRepository.findVisibleToUser(userId, id);
             if (geocodingOpt.isEmpty()) {
                 return Optional.empty();
             }
 
             ReverseGeocodingLocationEntity geocoding = geocodingOpt.get();
-            if (geocoding.getUser() != null && !userId.equals(geocoding.getUser().getId())) {
-                return Optional.empty();
-            }
-
             Point point = geocoding.getResultCoordinates() != null
                     ? geocoding.getResultCoordinates()
                     : geocoding.getRequestCoordinates();
@@ -276,15 +272,12 @@ public class PlaceDetailsService {
 
     private Optional<PlaceDetailsDTO> getGeocodingPlaceDetails(Long geocodingId, UUID userId, String timezone) {
         Optional<ReverseGeocodingLocationEntity> geocodingOpt =
-                geocodingRepository.findByIdOptional(geocodingId);
+                geocodingRepository.findVisibleToUser(userId, geocodingId);
         if (geocodingOpt.isEmpty()) {
             return Optional.empty();
         }
 
         ReverseGeocodingLocationEntity geocoding = geocodingOpt.get();
-        if (geocoding.getUser() != null && !geocoding.isOwnedBy(userId)) {
-            return Optional.empty();
-        }
         PlaceStatisticsDTO statistics = calculateGeocodingStatistics(geocodingId, userId, timezone);
         PlaceGeometryDTO geometry = extractGeocodingGeometry(geocoding);
 

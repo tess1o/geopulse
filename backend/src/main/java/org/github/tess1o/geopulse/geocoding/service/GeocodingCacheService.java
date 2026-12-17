@@ -4,20 +4,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import org.github.tess1o.geopulse.geocoding.repository.GeocodingReferences;
 
 @ApplicationScoped
 public class GeocodingCacheService {
     private static final int BATCH_SIZE = 1000;
-    private static final String UNUSED = """
-            g.user_id IS NULL
-            AND NOT EXISTS (SELECT 1 FROM timeline_stays s WHERE s.geocoding_id = g.id)
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.place_geocoding_id = g.id)
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.payload ->> 'geocodingId' = CAST(g.id AS text))
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.payload ->> 'startGeocodingId' = CAST(g.id AS text))
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.payload ->> 'endGeocodingId' = CAST(g.id AS text))
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.payload ->> 'rightGeocodingId' = CAST(g.id AS text))
-            AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.before_values ->> 'geocodingId' = CAST(g.id AS text))
-            """;
+    private static final String UNUSED = "g.user_id IS NULL AND " + GeocodingReferences.unreferenced("g.id") + "\n";
 
     @Inject EntityManager entityManager;
     @Inject GeocodingCacheLock cacheLock;

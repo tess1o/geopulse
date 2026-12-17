@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -617,17 +618,50 @@ public class ReverseGeocodingLocationRepository implements PanacheRepository<Rev
     /**
      * Find geocoding locations by display name containing a search term (for location analytics search).
      * Returns up to 'limit' results ordered by last accessed time.
-     * Searches user-specific copies (user_id = userId) and original shared records (user_id IS NULL).
+     * Searches the rows visible to the user: their own copies and the shared rows their stays or corrections use.
      *
      * @param userId User ID to filter by
      * @param searchTerm Search term to match in displayName (case-insensitive)
      * @param limit Maximum number of results
      * @return List of matching geocoding locations
      */
+    @SuppressWarnings("unchecked")
     public List<ReverseGeocodingLocationEntity> findByDisplayNameContaining(UUID userId, String searchTerm, int limit) {
-        return find("(user.id = ?1 OR user.id IS NULL) AND LOWER(displayName) LIKE LOWER(?2) order by lastAccessedAt desc",
-                userId, "%" + searchTerm + "%")
-                .page(0, limit)
-                .list();
+        return getEntityManager().createNativeQuery("SELECT g.* FROM reverse_geocoding_location g WHERE "
+                        + visibleToUser("g") + " AND LOWER(g.display_name) LIKE LOWER(:searchTerm)"
+                        + " ORDER BY g.last_accessed_at DESC LIMIT :limit",
+                        ReverseGeocodingLocationEntity.class)
+                .setParameter("userId", userId)
+                .setParameter("searchTerm", "%" + searchTerm + "%")
+                .setParameter("limit", limit)
+                .getResultList();
+    }
+
+    /**
+     * A geocoding row the user may see: their own copy, or a shared row their own stays or corrections use. Any other
+     * shared row was requested for another user's stay, so it is reported as missing rather than forbidden.
+     */
+    public Optional<ReverseGeocodingLocationEntity> findVisibleToUser(UUID userId, Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        ReverseGeocodingLocationEntity entity = findById(id);
+        if (entity == null || (!entity.isOwnedBy(userId) && !(entity.isOriginal() && isReferencedByUser(userId, id)))) {
+            return Optional.empty();
+        }
+        return Optional.of(entity);
+    }
+
+    private boolean isReferencedByUser(UUID userId, long id) {
+        return (Boolean) getEntityManager()
+                .createNativeQuery("SELECT " + GeocodingReferences.referencedByUser("CAST(:id AS bigint)"))
+                .setParameter("userId", userId)
+                .setParameter("id", id)
+                .getSingleResult();
+    }
+
+    private static String visibleToUser(String alias) {
+        return "(" + alias + ".user_id = :userId OR (" + alias + ".user_id IS NULL AND "
+                + GeocodingReferences.referencedByUser(alias + ".id") + "))";
     }
 }

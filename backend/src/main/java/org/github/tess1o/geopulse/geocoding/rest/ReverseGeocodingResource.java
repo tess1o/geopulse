@@ -147,7 +147,8 @@ public class ReverseGeocodingResource {
     @Path("/{id}")
     @Operation(summary = "Get a geocoding result",
             description = "Returns one reverse-geocoding result: name, address, city, country, coordinates, and "
-                    + "provider.")
+                    + "provider. A shared provider result is returned only while the signed-in user's stays or "
+                    + "corrections use it; any other shared result, and another user's private copy, is not found.")
     public ReverseGeocodingDTO getGeocodingResult(
             @Parameter(description = "Geocoding result ID.")
             @PathParam("id") Long id) {

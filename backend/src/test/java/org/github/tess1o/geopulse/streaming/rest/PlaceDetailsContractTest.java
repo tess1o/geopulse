@@ -120,16 +120,19 @@ class PlaceDetailsContractTest {
     }
 
     @Test
-    void sharedGeocodingPlacesAreReadableByBothUsers() {
+    void sharedGeocodingPlacesAreReadableOnlyByUsersWhoseStaysUseThem() {
         long geocodingId = seedGeocodingRow("Shared provider place", null);
+        seedStay(owner, geocodingId);
 
-        for (String token : List.of(ownerToken, otherToken)) {
-            Response details = authenticated(token).when().get(PLACES + "/geocoding/" + geocodingId);
-            assertThat(details.statusCode()).isEqualTo(200);
-            assertThat(details.jsonPath().getString("locationName")).isEqualTo("Shared provider place");
-            assertThat(authenticated(token).when()
-                    .get(PLACES + "/geocoding/" + geocodingId + "/visits/export").statusCode()).isEqualTo(200);
-        }
+        Response details = authenticated(ownerToken).when().get(PLACES + "/geocoding/" + geocodingId);
+        assertThat(details.statusCode()).isEqualTo(200);
+        assertThat(details.jsonPath().getString("locationName")).isEqualTo("Shared provider place");
+        assertThat(authenticated(ownerToken).when()
+                .get(PLACES + "/geocoding/" + geocodingId + "/visits/export").statusCode()).isEqualTo(200);
+
+        // The shared row was requested for the owner's stay: to anyone else it does not exist.
+        assertProblemEnvelope(authenticated(otherToken).when().get(PLACES + "/geocoding/" + geocodingId),
+                404, "PLACE_NOT_FOUND");
     }
 
     @Test
@@ -219,6 +222,15 @@ class PlaceDetailsContractTest {
             geocodingRepository.flush();
             return entity.getId();
         });
+    }
+
+    private void seedStay(UserEntity user, long geocodingId) {
+        QuarkusTransaction.requiringNew().run(() -> geocodingRepository.getEntityManager().createNativeQuery("""
+                        INSERT INTO timeline_stays (user_id,timestamp,stay_duration,location,location_name,
+                            geocoding_id,created_at,last_updated,location_source)
+                        VALUES (:user,now() - interval '1 day',600,ST_SetSRID(ST_MakePoint(30.52,50.45),4326),
+                            'Shared provider place',:place,now(),now(),'GEOCODING')
+                        """).setParameter("user", user.getId()).setParameter("place", geocodingId).executeUpdate());
     }
 
     private UserEntity register(String prefix) {

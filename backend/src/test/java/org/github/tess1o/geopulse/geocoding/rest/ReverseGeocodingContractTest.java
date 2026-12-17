@@ -35,9 +35,10 @@ import static org.github.tess1o.geopulse.testsupport.ApiProblemAssertions.assert
  * HTTP contract for {@code /api/v1/geocoding}.
  *
  * <p>Ownership rules worth stating explicitly, because they are the point of this class: a row with
- * {@code user_id = NULL} is an "original" and readable by anyone; a row owned by another user is
- * 403. The management listing is narrower than the single read — it shows only rows the user owns
- * or that back their timeline stays.
+ * {@code user_id = NULL} is an "original" shared by every user, but readable only by the users whose
+ * stays or corrections use it, since its request coordinates are where someone stayed; any other
+ * original, and a row owned by another user, is 404. The management listing is narrower than the
+ * single read: it shows only rows the user owns or that back their timeline stays.
  */
 @QuarkusTest
 @QuarkusTestResource(value = PostgisTestResource.class)
@@ -113,15 +114,19 @@ class ReverseGeocodingContractTest {
     }
 
     @Test
-    void originalsAreReadableByAnyoneButAnotherUsersCopyIsForbidden() {
-        // user_id = NULL is shared provider data, readable by every user.
+    void originalsAreReadableOnlyByUsersWhoseStaysUseThemAndAnotherUsersCopyIsNotFound() {
+        // user_id = NULL is shared provider data, but it was requested for somebody's stay.
+        assertProblemEnvelope(authenticated(ownerToken).when().get(GEOCODING + "/" + sharedRowId),
+                404, "GEOCODING_RESULT_NOT_FOUND");
+
+        stayAt(owner, sharedRowId);
         Response original = authenticated(ownerToken).when().get(GEOCODING + "/" + sharedRowId);
         assertThat(original.statusCode()).isEqualTo(200);
         assertThat(original.jsonPath().getString("displayName")).isEqualTo("Shared geocoding row");
 
-        // user_id = someone else is not.
+        // user_id = someone else is not, and does not reveal that it exists.
         Response foreign = authenticated(ownerToken).when().get(GEOCODING + "/" + otherRowId);
-        assertProblemEnvelope(foreign, 403, "GEOCODING_ACCESS_DENIED");
+        assertProblemEnvelope(foreign, 404, "GEOCODING_RESULT_NOT_FOUND");
     }
 
     @Test
@@ -133,6 +138,8 @@ class ReverseGeocodingContractTest {
         assertThat(updated.jsonPath().getString("displayName")).isEqualTo("Renamed owner row");
 
         // Editing an original must not mutate the shared row — it creates a user-owned copy.
+        stayAt(owner, sharedRowId);
+        stayAt(other, sharedRowId);
         Response copy = authenticated(ownerToken)
                 .body(Map.of("displayName", "My copy of shared row"))
                 .when().put(GEOCODING + "/" + sharedRowId);
@@ -147,11 +154,11 @@ class ReverseGeocodingContractTest {
     }
 
     @Test
-    void updatingAnotherUsersCopyIsForbidden() {
+    void updatingAnotherUsersCopyIsNotFound() {
         Response response = authenticated(ownerToken)
                 .body(Map.of("displayName", "Hijacked"))
                 .when().put(GEOCODING + "/" + otherRowId);
-        assertProblemEnvelope(response, 403, "GEOCODING_ACCESS_DENIED");
+        assertProblemEnvelope(response, 404, "GEOCODING_RESULT_NOT_FOUND");
     }
 
     @Test
@@ -299,22 +306,9 @@ class ReverseGeocodingContractTest {
 
     @Test
     void previewsAndSelectsSecondCandidateWithCopyOnWriteAndLinkedStayIsolation() {
-        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
-            var shared = geocodingRepository.findById(sharedRowId);
-            for (var user : List.of(owner, owner, other)) {
-                var stay = new org.github.tess1o.geopulse.streaming.model.entity.TimelineStayEntity();
-                stay.setUser(entityManager.getReference(UserEntity.class, user.getId()));
-                stay.setGeocodingLocation(shared);
-                stay.setLocation(shared.getRequestCoordinates());
-                stay.setLocationName(shared.getDisplayName());
-                stay.setLocationSource(org.github.tess1o.geopulse.streaming.model.domain.LocationSource.GEOCODING);
-                stay.setTimestamp(Instant.now().minusSeconds(3600));
-                stay.setStayDuration(600L);
-                stay.setCreatedAt(Instant.now());
-                stay.setLastUpdated(Instant.now());
-                entityManager.persist(stay);
-            }
-        });
+        for (var user : List.of(owner, owner, other)) {
+            stayAt(user, sharedRowId);
+        }
         var preview = authenticated(ownerToken).body(Map.of("providerName", PROVIDER))
                 .post(GEOCODING + "/" + sharedRowId + "/reconciliation-candidates");
         assertThat(preview.statusCode()).isEqualTo(200);
@@ -344,7 +338,7 @@ class ReverseGeocodingContractTest {
     @Test
     void candidateEndpointsRejectForeignEntriesAndInvalidSelections() {
         assertProblemEnvelope(authenticated(ownerToken).body(Map.of("providerName", PROVIDER))
-                .post(GEOCODING + "/" + otherRowId + "/reconciliation-candidates"), 403, "GEOCODING_ACCESS_DENIED");
+                .post(GEOCODING + "/" + otherRowId + "/reconciliation-candidates"), 404, "GEOCODING_RESULT_NOT_FOUND");
         assertThat(authenticated(ownerToken).body(Map.of("providerName", ""))
                 .post(GEOCODING + "/" + ownerRowId + "/reconciliation-candidates").statusCode()).isEqualTo(400);
         assertThat(authenticated(ownerToken).body(Map.of("previewId", UUID.randomUUID(), "candidateId", 10))
@@ -353,6 +347,23 @@ class ReverseGeocodingContractTest {
 
     private static Map<String, Object> reconcileBody(List<Long> ids) {
         return Map.of("providerName", PROVIDER, "geocodingIds", ids, "reconcileAll", false);
+    }
+
+    private void stayAt(UserEntity user, long geocodingId) {
+        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
+            var place = geocodingRepository.findById(geocodingId);
+            var stay = new org.github.tess1o.geopulse.streaming.model.entity.TimelineStayEntity();
+            stay.setUser(entityManager.getReference(UserEntity.class, user.getId()));
+            stay.setGeocodingLocation(place);
+            stay.setLocation(place.getRequestCoordinates());
+            stay.setLocationName(place.getDisplayName());
+            stay.setLocationSource(org.github.tess1o.geopulse.streaming.model.domain.LocationSource.GEOCODING);
+            stay.setTimestamp(Instant.now().minusSeconds(3600));
+            stay.setStayDuration(600L);
+            stay.setCreatedAt(Instant.now());
+            stay.setLastUpdated(Instant.now());
+            entityManager.persist(stay);
+        });
     }
 
     private UserEntity register(String prefix) {
