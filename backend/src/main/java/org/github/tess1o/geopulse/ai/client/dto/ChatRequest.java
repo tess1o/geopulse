@@ -11,6 +11,7 @@ public record ChatRequest(
         List<ChatMessage> messages,
         List<FunctionDefinition> tools,
         @JsonProperty("tool_choice") String toolChoice,
-        Double temperature
+        Double temperature,
+        @JsonProperty("reasoning_effort") String reasoningEffort
 ) {
 }

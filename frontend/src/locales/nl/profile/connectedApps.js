@@ -66,7 +66,13 @@ export default {
                 title: 'Model',
                 description: 'Kies een vermelde model of voer de identifier in.',
                 placeholder: 'Selecteer of voer modelnaam in',
-                ariaLabel: 'AI-model'
+                ariaLabel: 'AI-model',
+                required: 'Kies een model om de assistent in te schakelen. Met Verbinding testen zie je de modellen van je provider.'
+            },
+            reasoningEffort: {
+                title: 'Redeneerinspanning',
+                description: 'Laat leeg om de standaard van de provider te gebruiken. OpenAI-redeneermodellen zoals gpt-6-luna hebben “none” nodig om je gegevens op te zoeken.',
+                placeholder: 'Standaard van de provider'
             },
             refreshModels: {
                 ariaLabel: 'Providermodellen vernieuwen',

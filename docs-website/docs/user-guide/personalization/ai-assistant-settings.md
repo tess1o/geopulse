@@ -71,10 +71,27 @@ Once the AI Assistant is enabled, the following settings become available:
 
 - **Type:** String
 - **Description:**  
-  The name of the model used for AI queries (e.g., `gpt-4o`, `gpt-3.5-turbo`, or any custom model your endpoint
-  supports).  
-  You can use the **Fetch Models** button next to this input to retrieve available models from the configured API.
+  The name of the model used for AI queries (e.g., `gpt-6-luna` on OpenAI, `llama3.1` on Ollama, or any custom model
+  your endpoint supports).  
+  GeoPulse has no default model, because providers retire models over time. Use the **Fetch Models** button next to
+  this input, or **Test Connection**, to retrieve the models available from the configured API, then pick one. A model
+  is required to enable the AI Assistant.
   > Note: The API Key and Base URL must be provided before fetching models.
+
+If the chat reports that the provider does not offer your model, the model was most likely retired: fetch the model
+list again and choose a current one.
+
+---
+
+### **Reasoning Effort**
+
+- **Type:** String (optional)
+- **Default:** empty (the provider's default is used and nothing is sent)
+- **Description:**  
+  Sent to the provider as `reasoning_effort`. Leave it empty unless your model needs it.  
+  OpenAI reasoning models such as `gpt-6-luna` only call tools through the chat completions API when this is set to
+  `none`. The assistant uses tools to look up your data, so set **Reasoning Effort** to `none` for these models.
+  Other OpenAI-compatible servers may not accept the field, so keep it empty for them.
 
 ---
 

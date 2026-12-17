@@ -130,10 +130,11 @@ const aiSettings = computed(() => {
     enabled: settings.enabled === true,
     openaiApiKey: '',
     openaiApiUrl: settings.openaiApiUrl || 'https://api.openai.com/v1',
-    openaiModel: settings.openaiModel || 'gpt-3.5-turbo',
+    openaiModel: settings.openaiModel || null,
     openaiApiKeyConfigured: settings.openaiApiKeyConfigured === true,
     customSystemMessage: settings.customSystemMessage || null,
-    apiKeyRequired: settings.apiKeyRequired !== false
+    apiKeyRequired: settings.apiKeyRequired !== false,
+    reasoningEffort: settings.reasoningEffort || null
   }
 })
 

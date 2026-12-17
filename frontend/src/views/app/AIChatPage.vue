@@ -233,6 +233,7 @@ import { useTimezone } from '@/composables/useTimezone'
 import { useAuthStore } from '@/stores/auth'
 import { useAIStore } from '@/stores/ai'
 import { normalizeApiError } from '@/utils/apiErrorDetail'
+import { aiChatErrorMessage } from '@/utils/aiChatErrorMessage'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -260,8 +261,7 @@ let removeWindowLoadListener = null
 const defaultAISettings = {
   enabled: false,
   openaiApiKeyConfigured: false,
-  apiKeyRequired: true,
-  openaiModel: 'gpt-3.5-turbo'
+  apiKeyRequired: true
 }
 const aiSettings = computed(() => aiStore.settings || defaultAISettings)
 const isAIAvailable = computed(() => aiSettings.value.enabled &&
@@ -406,14 +406,7 @@ const sendMessage = async (messageText) => {
     console.error('Error sending message:', error)
     
     const problem = normalizeApiError(error, t('aiChat.toasts.genericError'))
-    const errorContent = {
-      AI_DISABLED: t('aiChat.toasts.aiDisabledError'),
-      AI_API_KEY_REQUIRED: t('aiChat.toasts.apiKeyRequiredError'),
-      AI_CONTEXT_TOO_LARGE: t('aiChat.toasts.contextTooLargeError'),
-      AI_RATE_LIMITED: t('aiChat.toasts.rateLimitedError'),
-      AI_PROVIDER_AUTHENTICATION_FAILED: t('aiChat.toasts.authFailedError'),
-      INVALID_AI_REQUEST: t('aiChat.toasts.invalidRequestError')
-    }[problem.code] || problem.detail
+    const errorContent = aiChatErrorMessage(problem, t)
 
     const errorMessage = {
       id: generateMessageId(),

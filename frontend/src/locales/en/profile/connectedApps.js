@@ -66,7 +66,13 @@ export default {
                 title: 'Model',
                 description: 'Choose a listed model or enter its identifier.',
                 placeholder: 'Select or enter model name',
-                ariaLabel: 'AI model'
+                ariaLabel: 'AI model',
+                required: 'Choose a model to enable the assistant. Test Connection lists the models your provider offers.'
+            },
+            reasoningEffort: {
+                title: 'Reasoning effort',
+                description: 'Leave empty to use the provider default. OpenAI reasoning models such as gpt-6-luna need “none” to look up your data.',
+                placeholder: 'Provider default'
             },
             refreshModels: {
                 ariaLabel: 'Refresh provider models',

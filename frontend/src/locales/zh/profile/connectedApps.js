@@ -48,7 +48,13 @@ export default {
                 title: "模型",
                 description: "从列表中选择模型，或输入模型标识符。",
                 placeholder: "选择或输入模型名称",
-                ariaLabel: "AI 模型"
+                ariaLabel: "AI 模型",
+                required: "请选择一个模型以启用助手。点击“测试连接”可列出服务提供商提供的模型。"
+            },
+            reasoningEffort: {
+                title: "推理强度",
+                description: "留空则使用服务提供商的默认值。gpt-6-luna 等 OpenAI 推理模型需要设为 “none” 才能查询你的数据。",
+                placeholder: "服务提供商默认值"
             },
             refreshModels: {
                 ariaLabel: "刷新服务提供商的模型列表",

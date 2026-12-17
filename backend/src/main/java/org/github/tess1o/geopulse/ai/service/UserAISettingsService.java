@@ -30,7 +30,6 @@ import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.INVALID_AI_REQU
 public class UserAISettingsService {
 
     public static final String OPENAI_DEFAULT_URL = "https://api.openai.com/v1";
-    public static final String DEFAULT_OPENAI_MODEL = "gpt-3.5-turbo";
 
     @Inject
     AIEncryptionService encryptionService;
@@ -83,6 +82,11 @@ public class UserAISettingsService {
             // Handle custom system message - always use what's provided (null or value)
             // Frontend sends null to use default, or a string to override
             settingsToSave.setCustomSystemMessage(settings.getCustomSystemMessage());
+
+            // Blank means "use the provider's default", which is sent by leaving the field out
+            String reasoningEffort = settings.getReasoningEffort();
+            settingsToSave.setReasoningEffort(reasoningEffort == null || reasoningEffort.isBlank()
+                    ? null : reasoningEffort.trim());
 
             String json = objectMapper.writeValueAsString(settingsToSave);
             String encryptedJson = encryptionService.encrypt(json);
@@ -158,7 +162,6 @@ public class UserAISettingsService {
                         .enabled(false)
                         .openaiApiKey(null)
                         .openaiApiUrl(OPENAI_DEFAULT_URL)
-                        .openaiModel(DEFAULT_OPENAI_MODEL)
                         .openaiApiKeyConfigured(false)
                         .apiKeyRequired(true)
                         .customSystemMessage(null) // Use default
@@ -174,10 +177,11 @@ public class UserAISettingsService {
                     .enabled(settings.isEnabled())
                     .openaiApiKey(null)
                     .openaiApiUrl(settings.getOpenaiApiUrl() != null ? settings.getOpenaiApiUrl() : OPENAI_DEFAULT_URL)
-                    .openaiModel(settings.getOpenaiModel() != null ? settings.getOpenaiModel() : DEFAULT_OPENAI_MODEL)
+                    .openaiModel(settings.getOpenaiModel())
                     .openaiApiKeyConfigured(hasApiKey)
                     .apiKeyRequired(settings.isApiKeyRequired())
                     .customSystemMessage(settings.getCustomSystemMessage())
+                    .reasoningEffort(settings.getReasoningEffort())
                     .build();
         } catch (Exception e) {
             throw new IllegalStateException("Failed to retrieve AI settings", e);
@@ -197,7 +201,6 @@ public class UserAISettingsService {
                         .enabled(false)
                         .openaiApiKey("")
                         .openaiApiUrl(OPENAI_DEFAULT_URL)
-                        .openaiModel(DEFAULT_OPENAI_MODEL)
                         .openaiApiKeyConfigured(false)
                         .apiKeyRequired(true)
                         .customSystemMessage(null) // Use default

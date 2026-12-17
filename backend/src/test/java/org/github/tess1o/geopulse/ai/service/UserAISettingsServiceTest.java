@@ -53,7 +53,7 @@ public class UserAISettingsServiceTest {
         assertFalse(settings.isEnabled());
         assertNull(settings.getOpenaiApiKey()); // API key should never be exposed in GET
         assertEquals(UserAISettingsService.OPENAI_DEFAULT_URL, settings.getOpenaiApiUrl());
-        assertEquals(UserAISettingsService.DEFAULT_OPENAI_MODEL, settings.getOpenaiModel());
+        assertNull(settings.getOpenaiModel()); // No default model: the user picks one (#721)
         assertFalse(settings.isOpenaiApiKeyConfigured());
         assertTrue(settings.isApiKeyRequired()); // Default is API key required
     }
