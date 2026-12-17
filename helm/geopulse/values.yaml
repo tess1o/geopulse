@@ -568,15 +568,14 @@ config:
       language: ""  # Optional: Geoapify language preference
       delayMs: 0  # Free tier is daily-quota based, not per-second
 
-    # SOCKS proxy for every geocoding provider request (built-in and custom providers).
+    # SOCKS5 proxy for every geocoding provider request (built-in and custom providers). SOCKS4 is not supported.
     # The proxy resolves provider host names. If it is unreachable, requests fail rather than go direct.
     proxy:
       enabled: false
-      type: "SOCKS5"  # SOCKS5 or SOCKS4 (sent as SOCKS4a)
       host: ""  # Host name or IP, without scheme or port
       port: 1080
-      username: ""  # Optional. SOCKS4: sent as the user ID
-      password: ""  # SOCKS5 only. Stored in secret if provided
+      username: ""  # Optional. Needs a password too
+      password: ""  # Optional. Needs a username too. Stored in secret if provided
       nonProxyHosts: ""  # Hosts that connect directly, e.g. "localhost,*.lan,192.168.*" (no CIDR)
 
     # ChibiGeo - Photon-compatible, requires API key

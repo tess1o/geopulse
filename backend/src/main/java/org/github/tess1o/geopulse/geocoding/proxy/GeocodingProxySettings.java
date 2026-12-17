@@ -1,7 +1,5 @@
 package org.github.tess1o.geopulse.geocoding.proxy;
 
-import io.quarkus.proxy.ProxyType;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -9,7 +7,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * The SOCKS proxy every geocoding provider request goes through (issue #713).
+ * The SOCKS5 proxy every geocoding provider request goes through (issue #713).
  *
  * <p>Settings are parsed and validated here in one place, both for the admin bulk-save validation
  * (pending values) and for each provider call (saved values). A call never goes direct because the
@@ -21,7 +19,6 @@ import java.util.regex.Pattern;
 public final class GeocodingProxySettings {
 
     public static final String ENABLED_KEY = "geocoding.proxy.enabled";
-    public static final String TYPE_KEY = "geocoding.proxy.type";
     public static final String HOST_KEY = "geocoding.proxy.host";
     public static final String PORT_KEY = "geocoding.proxy.port";
     public static final String USERNAME_KEY = "geocoding.proxy.username";
@@ -30,7 +27,7 @@ public final class GeocodingProxySettings {
     public static final String KEY_PREFIX = "geocoding.proxy.";
 
     public static final GeocodingProxySettings DISABLED =
-            new GeocodingProxySettings(false, null, null, 0, null, null, List.of(), List.of());
+            new GeocodingProxySettings(false, null, 0, null, null, List.of(), List.of());
 
     private static final Pattern HOST_NAME = Pattern.compile("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*");
     private static final Pattern IPV6 = Pattern.compile("[0-9a-f:.]+");
@@ -38,7 +35,6 @@ public final class GeocodingProxySettings {
     private static final Pattern BYPASS_IPV6_ENTRY = Pattern.compile("[0-9a-f:.*]*:[0-9a-f:.*]*");
 
     private final boolean enabled;
-    private final ProxyType type;
     private final String host;
     private final int port;
     private final String username;
@@ -46,10 +42,9 @@ public final class GeocodingProxySettings {
     private final List<String> nonProxyHosts;
     private final List<Pattern> bypassPatterns;
 
-    private GeocodingProxySettings(boolean enabled, ProxyType type, String host, int port, String username,
-                                   String password, List<String> nonProxyHosts, List<Pattern> bypassPatterns) {
+    private GeocodingProxySettings(boolean enabled, String host, int port, String username, String password,
+                                   List<String> nonProxyHosts, List<Pattern> bypassPatterns) {
         this.enabled = enabled;
-        this.type = type;
         this.host = host;
         this.port = port;
         this.username = username;
@@ -69,23 +64,18 @@ public final class GeocodingProxySettings {
             return DISABLED;
         }
 
-        ProxyType type = parseType(trim(setting.apply(TYPE_KEY)));
         String host = parseHost(trim(setting.apply(HOST_KEY)));
         int port = parsePort(trim(setting.apply(PORT_KEY)));
         String username = emptyToNull(trim(setting.apply(USERNAME_KEY)));
         String password = emptyToNull(setting.apply(PASSWORD_KEY));
 
-        if (type == ProxyType.SOCKS4 && password != null) {
-            throw new IllegalArgumentException("SOCKS4 does not support proxy passwords. Leave the geocoding proxy "
-                    + "password empty; the username is sent as the SOCKS4 user ID.");
-        }
-        if (type == ProxyType.SOCKS5 && (username == null) != (password == null)) {
+        if ((username == null) != (password == null)) {
             throw new IllegalArgumentException("SOCKS5 proxy authentication needs both a username and a password.");
         }
 
         List<String> nonProxyHosts = parseNonProxyHosts(setting.apply(NON_PROXY_HOSTS_KEY));
         List<Pattern> patterns = nonProxyHosts.stream().map(GeocodingProxySettings::globPattern).toList();
-        return new GeocodingProxySettings(true, type, host, port, username, password, nonProxyHosts, patterns);
+        return new GeocodingProxySettings(true, host, port, username, password, nonProxyHosts, patterns);
     }
 
     /** Whether a request to this provider host has to go through the proxy. */
@@ -102,10 +92,6 @@ public final class GeocodingProxySettings {
 
     public boolean enabled() {
         return enabled;
-    }
-
-    public ProxyType type() {
-        return type;
     }
 
     public String host() {
@@ -134,18 +120,9 @@ public final class GeocodingProxySettings {
         if (!enabled) {
             return "disabled";
         }
-        return type + " " + host + ":" + port
+        return "SOCKS5 " + host + ":" + port
                 + (username == null ? "" : " (user " + username + ")")
                 + (nonProxyHosts.isEmpty() ? "" : ", bypass " + nonProxyHosts);
-    }
-
-    private static ProxyType parseType(String value) {
-        String normalized = value == null || value.isEmpty() ? "SOCKS5" : value.toUpperCase(Locale.ROOT);
-        return switch (normalized) {
-            case "SOCKS5" -> ProxyType.SOCKS5;
-            case "SOCKS4" -> ProxyType.SOCKS4;
-            default -> throw new IllegalArgumentException("Geocoding proxy type must be SOCKS5 or SOCKS4, not '" + value + "'.");
-        };
     }
 
     private static String parseHost(String value) {

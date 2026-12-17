@@ -1,6 +1,5 @@
 package org.github.tess1o.geopulse.geocoding.proxy;
 
-import io.quarkus.proxy.ProxyType;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,10 +25,9 @@ class GeocodingProxySettingsTest {
     }
 
     @Test
-    void defaultsToSocks5OnPort1080() {
+    void defaultsToPort1080() {
         GeocodingProxySettings settings = parse(Map.of("geocoding.proxy.enabled", "true", "geocoding.proxy.host", "Proxy.LAN"));
 
-        assertThat(settings.type()).isEqualTo(ProxyType.SOCKS5);
         assertThat(settings.host()).isEqualTo("proxy.lan");
         assertThat(settings.port()).isEqualTo(1080);
         assertThat(settings.username()).isNull();
@@ -68,13 +66,6 @@ class GeocodingProxySettingsTest {
     }
 
     @Test
-    void rejectsUnknownTypes() {
-        Map<String, String> values = enabled("proxy.lan");
-        values.put("geocoding.proxy.type", "HTTP");
-        assertThatThrownBy(() -> parse(values)).hasMessageContaining("SOCKS5 or SOCKS4");
-    }
-
-    @Test
     void socks5NeedsBothUsernameAndPassword() {
         Map<String, String> userOnly = enabled("proxy.lan");
         userOnly.put("geocoding.proxy.username", "geo");
@@ -90,19 +81,6 @@ class GeocodingProxySettingsTest {
         GeocodingProxySettings settings = parse(both);
         assertThat(settings.password()).as("passwords are used exactly as entered").isEqualTo(" secret with spaces ");
         assertThat(settings.toString()).doesNotContain("secret");
-    }
-
-    @Test
-    void socks4TakesAUserIdButNoPassword() {
-        Map<String, String> values = enabled("proxy.lan");
-        values.put("geocoding.proxy.type", "socks4");
-        values.put("geocoding.proxy.username", "geo");
-        GeocodingProxySettings settings = parse(values);
-        assertThat(settings.type()).isEqualTo(ProxyType.SOCKS4);
-        assertThat(settings.username()).isEqualTo("geo");
-
-        values.put("geocoding.proxy.password", "secret");
-        assertThatThrownBy(() -> parse(values)).hasMessageContaining("SOCKS4");
     }
 
     @Test

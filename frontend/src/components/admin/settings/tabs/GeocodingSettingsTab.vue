@@ -334,15 +334,6 @@
             v-model="setting.currentValue"
             @change="markDirty"
           />
-          <Select
-            v-else-if="setting.key === 'geocoding.proxy.type'"
-            v-model="setting.currentValue"
-            :options="PROXY_TYPE_OPTIONS"
-            optionLabel="label"
-            optionValue="value"
-            @change="markDirty"
-            class="routing-select"
-          />
           <InputNumber
             v-else-if="setting.valueType === 'INTEGER'"
             v-model="setting.currentValue"
@@ -752,16 +743,11 @@ const advancedOperationKeys = [
 
 const PROXY_ENABLED_KEY = 'geocoding.proxy.enabled'
 const proxyDetailKeys = [
-  'geocoding.proxy.type',
   'geocoding.proxy.host',
   'geocoding.proxy.port',
   'geocoding.proxy.username',
   'geocoding.proxy.password',
   'geocoding.proxy.non-proxy-hosts'
-]
-const PROXY_TYPE_OPTIONS = [
-  { label: 'SOCKS5', value: 'SOCKS5' },
-  { label: 'SOCKS4 (SOCKS4a)', value: 'SOCKS4' }
 ]
 const PROXY_PLACEHOLDERS = {
   'geocoding.proxy.host': '192.168.1.10',
@@ -1149,11 +1135,7 @@ const validateProxySettings = () => {
     (credentialStored(passwordSetting) || credentialDraftPresent(passwordSetting.key))
   const hasUsername = !!String(getSettingValue('geocoding.proxy.username') || '').trim()
 
-  if (getSettingValue('geocoding.proxy.type') === 'SOCKS4') {
-    if (hasPassword) {
-      return t('adminProviderSettings.geocodingSettingsTab.validation.proxySocks4Password')
-    }
-  } else if (hasUsername !== hasPassword) {
+  if (hasUsername !== hasPassword) {
     return t('adminProviderSettings.geocodingSettingsTab.validation.proxySocks5Credentials')
   }
 

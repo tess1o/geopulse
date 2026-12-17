@@ -82,7 +82,7 @@ export default {
         reset: "重置",
         emptyProviderSettings: "此提供方没有其他设置。",
         proxySectionTitle: "代理",
-        proxyNote: "启用后，所有地理编码提供方请求（包括自定义提供方）都会经过此 SOCKS 代理，并由代理解析提供方主机名。如果代理无法连接，请求会失败，而不会直接连接。只有绕过列表中的主机会直接连接。更改从下一个请求开始生效。",
+        proxyNote: "启用后，所有地理编码提供方请求（包括自定义提供方）都会经过此 SOCKS5 代理，并由代理解析提供方主机名。如果代理无法连接，请求会失败，而不会直接连接。只有绕过列表中的主机会直接连接。更改从下一个请求开始生效。",
         proxyPasswordPlaceholder: "输入代理密码",
         customProvidersSectionTitle: "自定义提供方",
         customProviderEnabledTag: "已启用",
@@ -142,7 +142,6 @@ export default {
             fallbackProviderNotEnabled: "备用提供方「{provider}」尚未启用。请先启用或选择其他提供方。",
             fallbackSameAsPrimary: "首选和备用提供方必须不同",
             proxyHostRequired: "启用代理时必须填写代理主机",
-            proxySocks4Password: "SOCKS4 不支持密码。请清除代理密码或改用 SOCKS5。",
             proxySocks5Credentials: "SOCKS5 认证需要同时提供用户名和密码",
             proxyBypassInvalid: "不支持的绕过条目 \"{entry}\"。请使用主机名、IP 地址或 * 通配符；不支持 CIDR 范围、端口和 URL。"
         },

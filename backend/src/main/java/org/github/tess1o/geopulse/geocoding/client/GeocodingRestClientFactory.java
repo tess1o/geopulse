@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.geocoding.client;
 
+import io.quarkus.proxy.ProxyType;
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
@@ -17,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 /**
- * The only place geocoding provider REST clients are built, so the geocoding SOCKS proxy (issue #713)
+ * The only place geocoding provider REST clients are built, so the geocoding SOCKS5 proxy (issue #713)
  * applies to every provider call.
  *
  * <p>Each call gets its own client, built when the returned {@link Uni} is subscribed and closed when it
@@ -26,6 +27,12 @@ import java.util.function.Function;
  *
  * <p>The proxy is set with an explicit address and type on the builder. Quarkus's named proxy configurations
  * ({@code quarkus.proxy.*}) cannot be used here: the REST client only accepts HTTP proxies from them.
+ *
+ * <p>SOCKS4 is not offered because it cannot work with the Netty/Vert.x versions Quarkus ships: Netty's
+ * {@code ProxyHandler} fires its connection event before removing the SOCKS4 decoder, Vert.x strips every
+ * handler from the pipeline on that event, and {@code Socks4ProxyHandler.removeDecoder} (unlike the SOCKS5
+ * handler) does not tolerate the decoder being gone, so Netty closes the connection right after the request
+ * is written.
  */
 @ApplicationScoped
 @Slf4j
@@ -93,11 +100,10 @@ public class GeocodingRestClientFactory {
 
         if (proxy.appliesTo(baseUri.getHost())) {
             builder.proxyAddress(proxy.host(), proxy.port())
-                    .proxyType(proxy.type());
+                    .proxyType(ProxyType.SOCKS5);
             if (proxy.username() != null) {
-                // Quarkus passes the user on only when a password is set too; SOCKS4 has no password.
                 builder.proxyUser(proxy.username())
-                        .proxyPassword(proxy.password() == null ? "" : proxy.password());
+                        .proxyPassword(proxy.password());
             }
         }
         return builder.build(api);

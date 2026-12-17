@@ -89,7 +89,7 @@ export default {
         reset: 'Reset',
         emptyProviderSettings: 'No additional settings for this provider.',
         proxySectionTitle: 'Proxy',
-        proxyNote: 'When enabled, every geocoding provider request, including custom providers, goes through this SOCKS proxy, and the proxy resolves provider host names. If the proxy cannot be reached, requests fail instead of connecting directly. Only hosts in the bypass list connect directly. Changes apply to the next request.',
+        proxyNote: 'When enabled, every geocoding provider request, including custom providers, goes through this SOCKS5 proxy, and the proxy resolves provider host names. If the proxy cannot be reached, requests fail instead of connecting directly. Only hosts in the bypass list connect directly. Changes apply to the next request.',
         proxyPasswordPlaceholder: 'Enter proxy password',
         customProvidersSectionTitle: 'Custom Providers',
         customProviderEnabledTag: 'Enabled',
@@ -149,7 +149,6 @@ export default {
             fallbackProviderNotEnabled: 'Fallback provider "{provider}" is not enabled. Please enable it first or choose a different provider.',
             fallbackSameAsPrimary: 'Fallback provider cannot be the same as primary provider',
             proxyHostRequired: 'Proxy host is required when the proxy is enabled',
-            proxySocks4Password: 'SOCKS4 does not support passwords. Clear the proxy password or use SOCKS5.',
             proxySocks5Credentials: 'SOCKS5 authentication needs both a username and a password',
             proxyBypassInvalid: 'Unsupported bypass entry "{entry}". Use host names, IP addresses or * wildcards; CIDR ranges, ports and URLs are not supported.'
         },

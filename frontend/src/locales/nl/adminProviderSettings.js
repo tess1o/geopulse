@@ -89,7 +89,7 @@ export default {
         reset: 'Resetten',
         emptyProviderSettings: 'Geen aanvullende instellingen voor deze provider.',
         proxySectionTitle: 'Proxy',
-        proxyNote: 'Als dit aan staat, gaan alle verzoeken aan geocodingproviders, ook aangepaste providers, via deze SOCKS-proxy, en zet de proxy de hostnamen van providers om. Als de proxy niet bereikbaar is, mislukken verzoeken in plaats van direct te verbinden. Alleen hosts in de uitzonderingslijst verbinden direct. Wijzigingen gelden vanaf het volgende verzoek.',
+        proxyNote: 'Als dit aan staat, gaan alle verzoeken aan geocodingproviders, ook aangepaste providers, via deze SOCKS5-proxy, en zet de proxy de hostnamen van providers om. Als de proxy niet bereikbaar is, mislukken verzoeken in plaats van direct te verbinden. Alleen hosts in de uitzonderingslijst verbinden direct. Wijzigingen gelden vanaf het volgende verzoek.',
         proxyPasswordPlaceholder: 'Voer proxywachtwoord in',
         customProvidersSectionTitle: 'Aangepaste providers',
         customProviderEnabledTag: 'Ingeschakeld',
@@ -149,7 +149,6 @@ export default {
             fallbackProviderNotEnabled: 'Fallback-provider "{provider}" is niet ingeschakeld. Schakel deze eerst in of kies een andere provider.',
             fallbackSameAsPrimary: 'Fallback-provider kan niet dezelfde zijn als de primaire provider',
             proxyHostRequired: 'Een proxyhost is verplicht als de proxy aan staat',
-            proxySocks4Password: 'SOCKS4 ondersteunt geen wachtwoorden. Wis het proxywachtwoord of gebruik SOCKS5.',
             proxySocks5Credentials: 'SOCKS5-authenticatie vereist zowel een gebruikersnaam als een wachtwoord',
             proxyBypassInvalid: 'Niet-ondersteunde uitzondering "{entry}". Gebruik hostnamen, IP-adressen of *-jokertekens; CIDR-bereiken, poorten en URL\'s worden niet ondersteund.'
         },
