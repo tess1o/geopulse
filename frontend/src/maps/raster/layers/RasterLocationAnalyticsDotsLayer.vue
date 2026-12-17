@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import L from 'leaflet'
 import 'leaflet.markercluster'
 import '@/styles/vendor/leaflet-plugins.css'
@@ -48,10 +48,10 @@ const props = defineProps({
 const emit = defineEmits(['marker-click', 'open-place-details'])
 
 const baseLayerRef = ref(null)
-const markerClusterGroup = ref(null)
-const selectedMarker = ref(null)
+const markerClusterGroup = shallowRef(null)
+const selectedMarker = shallowRef(null)
 const timezone = useTimezone()
-const hoveredMarker = ref(null)
+const hoveredMarker = shallowRef(null)
 const markersByKey = new Map()
 const popupHandlersByMarker = new WeakMap()
 const openPopupPlaceKey = ref(null)

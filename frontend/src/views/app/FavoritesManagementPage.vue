@@ -128,8 +128,9 @@
             />
           </div>
           <div class="filter-group">
-            <label class="filter-label">{{ t('sharing.favorites.managementPage.typeLabel') }}</label>
+            <label class="filter-label" for="favorites-type-filter">{{ t('sharing.favorites.managementPage.typeLabel') }}</label>
             <Select
+                inputId="favorites-type-filter"
                 v-model="selectedType"
                 :options="typeOptions"
                 optionLabel="label"

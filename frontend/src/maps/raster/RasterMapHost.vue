@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, markRaw, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import L from 'leaflet'
 import { FullScreen } from 'leaflet.fullscreen'
 import '@/styles/vendor/leaflet-plugins.css'
@@ -74,10 +74,11 @@ const props = defineProps({
 const emit = defineEmits(['map-ready', 'map-click', 'map-contextmenu', 'map-warning'])
 const authStore = useAuthStore()
 
-const map = ref(null)
+// Leaflet objects stay raw: through a reactive proxy, Leaflet's map.off() can't match listener contexts and leaks them.
+const map = shallowRef(null)
 const isReady = ref(false)
 const isInitializing = ref(false)
-const rasterTileLayer = ref(null)
+const rasterTileLayer = shallowRef(null)
 let scaleControl = null
 let mobileChromeCleanup = null
 
@@ -264,7 +265,7 @@ const initializeMap = async () => {
         container.innerHTML = ''
       }
 
-      map.value = L.map(props.mapId, {
+      map.value = markRaw(L.map(props.mapId, {
         attributionControl: true,
         zoomControl: true,
         touchZoom: true,
@@ -272,7 +273,7 @@ const initializeMap = async () => {
         tap: true,
         touchExtend: false,
         ...props.options
-      })
+      }))
 
       if (props.center) {
         map.value.setView(props.center, props.zoom)

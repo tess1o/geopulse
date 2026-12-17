@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet.markercluster'
 import '@/styles/vendor/leaflet-plugins.css'
@@ -46,7 +46,7 @@ const props = defineProps({
 })
 
 const baseLayerRef = ref(null)
-const markerClusterGroup = ref(null)
+const markerClusterGroup = shallowRef(null)
 const markers = []
 const timezone = useTimezone()
 let popup = null, popupMount = null, expandedMarker = null, inspectionZoomHandler = null, inspectionMap = null
