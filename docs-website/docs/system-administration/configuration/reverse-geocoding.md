@@ -3,6 +3,29 @@
 GeoPulse uses geocoding services to convert GPS coordinates into human-readable addresses and location names. You can
 configure multiple providers with automatic fallback support. **This configuration applies to all users.**
 
+## Shared cache and deletion
+
+Provider results are cached across users so nearby stays can reuse an address without another provider request.
+The cache includes the original request coordinates and creation/access timestamps. Shared entries have no user
+owner; they can still contain coordinates originally queried for a user's stay.
+
+**Delete all GPS data** removes GPS points and generated stays, trips, and data gaps. Shared geocoding cache entries
+and private place customizations (such as renamed places) remain. Saved timeline corrections also remain after a
+GPS-only deletion, so entries they reference are still considered in use. Account deletion removes the account's
+corrections and private geocoding entries, but retains the shared provider cache. Neither action automatically prunes
+the shared cache, and there is no automatic cache retention period.
+
+Administrators can use **Admin → Settings → Geocoding → Advanced operations → Cache and Reconciliation → Purge unused
+cache** to view the eligible row count and remove unused shared entries. Read-only demo administrators can view the
+count but cannot purge. Private customizations and entries referenced by any user's stays or corrections are preserved,
+including correction payloads and before-value snapshots. The deleted count is shown afterwards and recorded in the
+admin audit log. The preview count may change before the purge if another operation adds or removes references.
+
+Purge runs in batches, coordinating with correction and import transactions through database advisory locks. It may
+wait for those transactions to finish. The next stay needing a deleted address queries the provider again, which can
+make a later rebuild slower and consume provider quotas. Favorites, trip plans, saved exports, backups, and records
+retained by an external provider are not erased by this cache operation.
+
 ## Overall Geocoding Configuration
 
 | Property                      | Default | Description                                                                                                                                                            |

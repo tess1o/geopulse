@@ -46,10 +46,14 @@ public class GeoPulseTimelineSnapshotImporter {
     EntityManager entityManager;
 
     @Inject
+    org.github.tess1o.geopulse.geocoding.service.GeocodingCacheLock geocodingCacheLock;
+
+    @Inject
     Event<TimelineDataChangedEvent> timelineDataChangedEvent;
 
     @Transactional
     public void importTimelineDataSnapshot(byte[] content, ImportJob job, ImportReferenceMaps referenceMaps) throws IOException {
+        geocodingCacheLock.acquireShared();
         TimelineDataDto timelineData = IMPORT_JSON.readValue(content, TimelineDataDto.class);
         UserEntity user = requireImportingUser(userRepository, job);
 

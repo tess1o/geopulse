@@ -73,6 +73,14 @@ const actions = {
 
     // ==================== Custom Geocoding Provider Management ====================
 
+    async getUnusedGeocodingCacheCount() {
+        return apiService.get('/admin/geocoding/cache/unused');
+    },
+
+    async purgeUnusedGeocodingCache() {
+        return apiService.delete('/admin/geocoding/cache/unused');
+    },
+
     async getCustomGeocodingProviders() {
         return apiService.get('/admin/geocoding/providers');
     },

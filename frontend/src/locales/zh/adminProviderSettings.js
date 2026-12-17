@@ -41,6 +41,16 @@ export default {
         }
     },
     geocodingSettingsTab: {
+        cachePurge: {
+            button: '清理未使用的缓存（{count} 条）',
+            title: '清理未使用的地理编码缓存',
+            confirmation: '删除没有停留记录或修正引用的共享地址？下次停留记录需要这些地址时，将再次向提供商查询。私人地点自定义信息（重命名的地点）不受影响。此操作无法撤销。',
+            cancel: '取消',
+            confirm: '清理缓存',
+            success: '已删除 {count} 条未使用的缓存记录。',
+            countFailed: '无法统计未使用的缓存记录。',
+            failed: '无法清理未使用的缓存记录。',
+        },
         routingSectionTitle: "服务分配",
         selectPrimaryProviderPlaceholder: "选择首选提供方",
         selectFallbackProviderPlaceholder: "选择备用提供方",

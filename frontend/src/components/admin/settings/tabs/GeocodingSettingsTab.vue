@@ -69,6 +69,15 @@
     <details class="advanced-settings">
       <summary>{{ t('adminProviderSettings.shared.advancedOperations') }}</summary>
       <SettingSection :title="t('adminProviderSettings.geocodingSettingsTab.cacheReconciliationSectionTitle')">
+        <Button
+          :label="t('adminProviderSettings.geocodingSettingsTab.cachePurge.button', { count: unusedCacheCount ?? 0 })"
+          icon="pi pi-trash"
+          severity="danger"
+          outlined
+          :loading="isLoadingUnusedCache || isPurgingCache"
+          :disabled="adminReadOnly || unusedCacheCount === null || unusedCacheCount === 0"
+          @click="showCachePurgeDialog = true"
+        />
         <SettingItem
           v-for="setting in advancedOperationSettings"
           :key="setting.key"
@@ -87,6 +96,31 @@
         </SettingItem>
       </SettingSection>
     </details>
+
+    <Dialog
+      v-model:visible="showCachePurgeDialog"
+      :header="t('adminProviderSettings.geocodingSettingsTab.cachePurge.title')"
+      modal
+      :closable="!isPurgingCache"
+      :style="{ width: '32rem', maxWidth: '95vw' }"
+    >
+      <p>{{ t('adminProviderSettings.geocodingSettingsTab.cachePurge.confirmation') }}</p>
+      <template #footer>
+        <Button
+          :label="t('adminProviderSettings.geocodingSettingsTab.cachePurge.cancel')"
+          severity="secondary"
+          :disabled="isPurgingCache"
+          @click="showCachePurgeDialog = false"
+        />
+        <Button
+          :label="t('adminProviderSettings.geocodingSettingsTab.cachePurge.confirm')"
+          severity="danger"
+          :loading="isPurgingCache"
+          :disabled="adminReadOnly || isPurgingCache"
+          @click="purgeUnusedCache"
+        />
+      </template>
+    </Dialog>
 
     <SettingSection :title="t('adminProviderSettings.geocodingSettingsTab.providersSectionTitle')">
       <div class="providers-workspace">
@@ -581,6 +615,7 @@ import Password from 'primevue/password'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import { storeToRefs } from 'pinia'
@@ -600,6 +635,10 @@ const { loadSettings } = useAdminSettings()
 const toast = useToast()
 const authStore = useAuthStore()
 const { adminReadOnly } = storeToRefs(authStore)
+const unusedCacheCount = ref(null)
+const isLoadingUnusedCache = ref(false)
+const isPurgingCache = ref(false)
+const showCachePurgeDialog = ref(false)
 const geocodingSettings = ref([])
 const ALLOWED_PHOTON_LANGUAGES = ['de', 'pl', 'el', 'en', 'es', 'fa', 'fr', 'it', 'ja', 'ko']
 const ALLOWED_PHOTON_LANGUAGE_SET = new Set(ALLOWED_PHOTON_LANGUAGES)
@@ -999,8 +1038,51 @@ const reloadCustomProviders = async () => {
   customProviders.value = await adminService.getCustomGeocodingProviders()
 }
 
+const reloadUnusedCacheCount = async () => {
+  isLoadingUnusedCache.value = true
+  try {
+    const result = await adminService.getUnusedGeocodingCacheCount()
+    unusedCacheCount.value = result.count ?? null
+  } catch (error) {
+    unusedCacheCount.value = null
+    toast.add({
+      severity: 'error',
+      summary: t('adminProviderSettings.geocodingSettingsTab.cachePurge.title'),
+      detail: formatApiErrorDetail(error, t('adminProviderSettings.geocodingSettingsTab.cachePurge.countFailed')),
+      life: 5000
+    })
+  } finally {
+    isLoadingUnusedCache.value = false
+  }
+}
+
+const purgeUnusedCache = async () => {
+  if (adminReadOnly.value || isPurgingCache.value) return
+  isPurgingCache.value = true
+  try {
+    const result = await adminService.purgeUnusedGeocodingCache()
+    showCachePurgeDialog.value = false
+    toast.add({
+      severity: 'success',
+      summary: t('adminProviderSettings.geocodingSettingsTab.cachePurge.title'),
+      detail: t('adminProviderSettings.geocodingSettingsTab.cachePurge.success', { count: result.count }),
+      life: 5000
+    })
+    await reloadUnusedCacheCount()
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: t('adminProviderSettings.geocodingSettingsTab.cachePurge.title'),
+      detail: formatApiErrorDetail(error, t('adminProviderSettings.geocodingSettingsTab.cachePurge.failed')),
+      life: 5000
+    })
+  } finally {
+    isPurgingCache.value = false
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([reloadGeocodingSettings(), reloadCustomProviders()])
+  await Promise.all([reloadGeocodingSettings(), reloadCustomProviders(), reloadUnusedCacheCount()])
   originalSettings.value = JSON.parse(JSON.stringify(geocodingSettings.value))
   resetProviderUiState()
 })

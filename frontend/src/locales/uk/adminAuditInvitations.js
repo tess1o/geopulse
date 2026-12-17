@@ -19,6 +19,7 @@ export default {
             clearFilters: 'Очистити фільтри'
         },
         actionTypes: {
+            geocodingCachePurged: 'Кеш геокодування очищено',
             settingChanged: 'Налаштування змінено',
             settingReset: 'Налаштування скинуто',
             userEnabled: 'Користувача увімкнено',

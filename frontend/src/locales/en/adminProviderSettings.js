@@ -48,6 +48,16 @@ export default {
         }
     },
     geocodingSettingsTab: {
+        cachePurge: {
+            button: 'Purge unused cache ({count} rows)',
+            title: 'Purge unused geocoding cache',
+            confirmation: 'Delete shared addresses that no stay or correction references? Deleted addresses are looked up again from the provider the next time a stay needs them. Private place customizations (renamed places) are not affected. This cannot be undone.',
+            cancel: 'Cancel',
+            confirm: 'Purge cache',
+            success: 'Deleted {count} unused cache entries.',
+            countFailed: 'Could not count unused cache entries.',
+            failed: 'Could not purge unused cache entries.',
+        },
         routingSectionTitle: 'Routing',
         selectPrimaryProviderPlaceholder: 'Select primary provider',
         selectFallbackProviderPlaceholder: 'Select fallback provider',

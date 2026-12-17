@@ -14,6 +14,7 @@ export default {
             clearFilters: "清除筛选条件"
         },
         actionTypes: {
+            geocodingCachePurged: '地理编码缓存已清理',
             settingChanged: "已更改设置",
             settingReset: "已重置设置",
             userEnabled: "已启用用户",

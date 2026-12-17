@@ -16,6 +16,7 @@ import org.github.tess1o.geopulse.streaming.util.TimelineGpsAccuracyFilter;
 import org.github.tess1o.geopulse.favorites.model.FavoritesEntity;
 import org.github.tess1o.geopulse.favorites.repository.FavoritesRepository;
 import org.github.tess1o.geopulse.geocoding.model.ReverseGeocodingLocationEntity;
+import org.github.tess1o.geopulse.geocoding.service.GeocodingCacheLock;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.streaming.exception.TimelineGenerationLockException;
@@ -98,6 +99,7 @@ public class TimelineEditService {
     @Inject TimelineEventFinalizationService finalization;
     @Inject TripWaterClassificationService waterClassification;
     @Inject org.github.tess1o.geopulse.shared.service.LocationPointResolver locationPointResolver;
+    @Inject GeocodingCacheLock geocodingCacheLock;
 
     @Transactional
     public List<TimelineEditDTO> list(UUID userId) {
@@ -917,6 +919,7 @@ public class TimelineEditService {
     }
 
     private BeforeValues captureBeforeValues(UUID userId, TimelineEditRequest request) {
+        geocodingCacheLock.acquireShared();
         return loadCurrentEvents(userId, request.getAnchorStart(), request.getAnchorEnd()).stream()
                 .filter(event -> event.getStartTime().equals(request.getAnchorStart())
                         && event.getEndTime().equals(request.getAnchorEnd()))
@@ -1370,6 +1373,7 @@ public class TimelineEditService {
 
     private ReverseGeocodingLocationEntity geocoding(UUID userId, Long id) {
         if (id == null) return null;
+        geocodingCacheLock.acquireShared();
         return entityManager.createQuery("""
                         SELECT location FROM ReverseGeocodingLocationEntity location
                         WHERE location.id = :id AND (location.user IS NULL OR location.user.id = :userId)

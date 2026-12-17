@@ -45,6 +45,16 @@ export default {
         }
     },
     geocodingSettingsTab: {
+        cachePurge: {
+            button: 'Ungenutzten Cache leeren ({count} Einträge)',
+            title: 'Ungenutzten Geocoding-Cache leeren',
+            confirmation: 'Gemeinsam genutzte Adressen löschen, auf die kein Aufenthalt und keine Korrektur verweist? Gelöschte Adressen werden beim Anbieter erneut abgefragt, sobald ein Aufenthalt sie benötigt. Private Ortsanpassungen (umbenannte Orte) bleiben erhalten. Dies kann nicht rückgängig gemacht werden.',
+            cancel: 'Abbrechen',
+            confirm: 'Cache leeren',
+            success: '{count} ungenutzte Cache-Einträge gelöscht.',
+            countFailed: 'Ungenutzte Cache-Einträge konnten nicht gezählt werden.',
+            failed: 'Ungenutzte Cache-Einträge konnten nicht gelöscht werden.',
+        },
         routingSectionTitle: 'Zuordnung',
         selectPrimaryProviderPlaceholder: 'Primären Anbieter wählen',
         selectFallbackProviderPlaceholder: 'Ersatzanbieter wählen',

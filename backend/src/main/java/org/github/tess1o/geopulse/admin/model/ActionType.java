@@ -47,6 +47,7 @@ public enum ActionType {
     // Map matching maintenance
     MAP_MATCHING_HISTORICAL_REBUILD,
     MAP_MATCHING_CACHE_CLEARED,
+    GEOCODING_CACHE_PURGED,
 
     // Admin actions
     ADMIN_LOGIN
