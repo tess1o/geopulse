@@ -190,10 +190,10 @@ test.describe('Timeline correction issue regressions', () => {
     await H.fill(page, [H.staySpec('18:30', '19:30', 'Home', { label: 'Keep this label' })]);
     const unrelated = await TestSetupHelper.createFavoritePoint(db, c.user, { name: 'Home annex', latitude: 49.9, longitude: 24.1 });
     await H.openAt(page, 'stay', '18:30'); await H.action(page, 'Rename location everywhere').click();
-    const confirmation = page.locator('.p-confirmdialog'); await expect(confirmation).toBeVisible();
-    await confirmation.getByRole('button', { name: 'Yes', exact: true }).click();
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('textbox') }).last();
-    await expect(dialog).toBeVisible(); await dialog.locator('#name').fill('Renamed home');
+    // The favorite editor asks which visits the new name is for, starting with this visit only.
+    const dialog = page.getByRole('dialog', { name: 'Edit Favorite Location' });
+    await expect(dialog).toBeVisible(); await dialog.getByRole('radio', { name: /^All visits of Home/ }).check();
+    await dialog.locator('#name').fill('Renamed home');
     await dialog.getByRole('button', { name: /Save|Rename/, exact: false }).click();
     await expect(page.locator(H.STAYS).filter({ hasText: 'Renamed home' })).toHaveCount(3);
     await H.durable(page, db, c, values => {
