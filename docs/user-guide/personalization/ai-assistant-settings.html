@@ -8,8 +8,8 @@
 
 
 <meta name="algolia-site-verification" content="5FF05FBB6AA9D36D"><link rel="stylesheet" href="/assets/css/styles.6c46fa1d.css">
-<script src="/assets/js/runtime~main.e36e6070.js" defer="defer"></script>
-<script src="/assets/js/main.97ab0176.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.bf788fde.js" defer="defer"></script>
+<script src="/assets/js/main.56022d05.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -75,13 +75,28 @@ natural language.<br>
 <ul>
 <li class=""><strong>Type:</strong> String</li>
 <li class=""><strong>Description:</strong><br>
-<!-- -->The name of the model used for AI queries (e.g., <code>gpt-4o</code>, <code>gpt-3.5-turbo</code>, or any custom model your endpoint
-supports).<br>
-<!-- -->You can use the <strong>Fetch Models</strong> button next to this input to retrieve available models from the configured API.<!-- -->
+<!-- -->The name of the model used for AI queries (e.g., <code>gpt-6-luna</code> on OpenAI, <code>llama3.1</code> on Ollama, or any custom model
+your endpoint supports).<br>
+<!-- -->GeoPulse has no default model, because providers retire models over time. Use the <strong>Fetch Models</strong> button next to
+this input, or <strong>Test Connection</strong>, to retrieve the models available from the configured API, then pick one. A model
+is required to enable the AI Assistant.<!-- -->
 <blockquote>
 <p>Note: The API Key and Base URL must be provided before fetching models.</p>
 </blockquote>
 </li>
+</ul>
+<p>If the chat reports that the provider does not offer your model, the model was most likely retired: fetch the model
+list again and choose a current one.</p>
+<hr>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="reasoning-effort"><strong>Reasoning Effort</strong><a href="#reasoning-effort" class="hash-link" aria-label="Direct link to reasoning-effort" title="Direct link to reasoning-effort" translate="no">​</a></h3>
+<ul>
+<li class=""><strong>Type:</strong> String (optional)</li>
+<li class=""><strong>Default:</strong> empty (the provider&#x27;s default is used and nothing is sent)</li>
+<li class=""><strong>Description:</strong><br>
+<!-- -->Sent to the provider as <code>reasoning_effort</code>. Leave it empty unless your model needs it.<br>
+<!-- -->OpenAI reasoning models such as <code>gpt-6-luna</code> only call tools through the chat completions API when this is set to
+<code>none</code>. The assistant uses tools to look up your data, so set <strong>Reasoning Effort</strong> to <code>none</code> for these models.
+Other OpenAI-compatible servers may not accept the field, so keep it empty for them.</li>
 </ul>
 <hr>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="test-connection"><strong>Test Connection</strong><a href="#test-connection" class="hash-link" aria-label="Direct link to test-connection" title="Direct link to test-connection" translate="no">​</a></h3>
@@ -116,6 +131,6 @@ the <a class="" href="/docs/system-administration/configuration/ai-assistant">AI
 <p>The assistant uses your location history and statistics to generate natural-language insights.</p>
 <hr>
 <div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>info</div><div class="admonitionContent_BuS1"><p>Each user can connect to a different LLM provider or model. For system-wide AI configuration (encryption settings),
-see <a class="" href="/docs/system-administration/configuration/ai-assistant">AI Configuration → System Configuration</a>.</p></div></div></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/user-guide/personalization/profile-settings"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Profile Settings</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/user-guide/personalization/custom-map-tiles"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Custom Map Tiles</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#location" class="table-of-contents__link toc-highlight">Location</a></li><li><a href="#enabling-or-disabling-the-ai-assistant" class="table-of-contents__link toc-highlight">Enabling or Disabling the AI Assistant</a></li><li><a href="#configuration-options" class="table-of-contents__link toc-highlight">Configuration Options</a><ul><li><a href="#api-key-required" class="table-of-contents__link toc-highlight"><strong>API Key Required</strong></a></li><li><a href="#openai-api-key" class="table-of-contents__link toc-highlight"><strong>OpenAI API Key</strong></a></li><li><a href="#api-base-url" class="table-of-contents__link toc-highlight"><strong>API Base URL</strong></a></li><li><a href="#model" class="table-of-contents__link toc-highlight"><strong>Model</strong></a></li><li><a href="#test-connection" class="table-of-contents__link toc-highlight"><strong>Test Connection</strong></a></li><li><a href="#save-ai-settings" class="table-of-contents__link toc-highlight"><strong>Save AI Settings</strong></a></li></ul></li><li><a href="#security-and-storage" class="table-of-contents__link toc-highlight">Security and Storage</a></li><li><a href="#example-use-case" class="table-of-contents__link toc-highlight">Example Use Case</a></li></ul></div></div></div></div></main></div></div></div></div>
+see <a class="" href="/docs/system-administration/configuration/ai-assistant">AI Configuration → System Configuration</a>.</p></div></div></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/user-guide/personalization/profile-settings"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Profile Settings</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/user-guide/personalization/custom-map-tiles"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Custom Map Tiles</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#location" class="table-of-contents__link toc-highlight">Location</a></li><li><a href="#enabling-or-disabling-the-ai-assistant" class="table-of-contents__link toc-highlight">Enabling or Disabling the AI Assistant</a></li><li><a href="#configuration-options" class="table-of-contents__link toc-highlight">Configuration Options</a><ul><li><a href="#api-key-required" class="table-of-contents__link toc-highlight"><strong>API Key Required</strong></a></li><li><a href="#openai-api-key" class="table-of-contents__link toc-highlight"><strong>OpenAI API Key</strong></a></li><li><a href="#api-base-url" class="table-of-contents__link toc-highlight"><strong>API Base URL</strong></a></li><li><a href="#model" class="table-of-contents__link toc-highlight"><strong>Model</strong></a></li><li><a href="#reasoning-effort" class="table-of-contents__link toc-highlight"><strong>Reasoning Effort</strong></a></li><li><a href="#test-connection" class="table-of-contents__link toc-highlight"><strong>Test Connection</strong></a></li><li><a href="#save-ai-settings" class="table-of-contents__link toc-highlight"><strong>Save AI Settings</strong></a></li></ul></li><li><a href="#security-and-storage" class="table-of-contents__link toc-highlight">Security and Storage</a></li><li><a href="#example-use-case" class="table-of-contents__link toc-highlight">Example Use Case</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
