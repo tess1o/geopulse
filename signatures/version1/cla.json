@@ -1,3 +1,12 @@
 {
-   "signedContributors": []
+  "signedContributors": [
+    {
+      "name": "RobertClarke64",
+      "id": 26649481,
+      "comment_id": 7853693147,
+      "created_at": "2026-12-18T21:21:22Z",
+      "repoId": 1011908106,
+      "pullRequestNo": 742
+    }
+  ]
 }
