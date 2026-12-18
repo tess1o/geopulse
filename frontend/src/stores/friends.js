@@ -144,15 +144,9 @@ export const useFriendsStore = defineStore('friends', {
       }
     },
 
-    async getFriendsLocationTrails(minutes = 60, endTime = null) {
-      const utcEndTime = endTime instanceof Date
-        ? endTime.toISOString()
-        : (typeof endTime === 'string' && endTime.trim() ? endTime.trim() : null)
+    async getFriendsLocationTrails(minutes = 60) {
       try {
-        return await apiService.get('/friends/trails', {
-          minutes,
-          ...(utcEndTime ? { to: utcEndTime } : {})
-        }) || []
+        return await apiService.get('/friends/trails', { minutes }) || []
       } catch (error) {
         throw this.fail(error, 'Failed to load friend location trails')
       }

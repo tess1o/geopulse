@@ -17,7 +17,9 @@ import org.github.tess1o.geopulse.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -132,6 +134,41 @@ class FriendResourceContractTest {
         assertThat(deleted.statusCode()).isEqualTo(204);
         assertThat(authenticated(owner).when().get(FRIENDS).jsonPath().getList("friendId", String.class))
                 .doesNotContain(other.id().toString());
+    }
+
+    @Test
+    void friendTrailsOnlyReturnRecentPointsOfLiveSharingFriends() {
+        makeFriends(owner, other);
+        makeFriends(owner, third);
+        authenticated(other)
+                .body(Map.of("shareLiveLocation", true))
+                .when().put(FRIENDS + "/" + owner.id() + "/permissions/live")
+                .then().statusCode(200);
+
+        Instant historical = Instant.now().minus(Duration.ofDays(30)).truncatedTo(ChronoUnit.SECONDS);
+        Instant recent = Instant.now().minusSeconds(30).truncatedTo(ChronoUnit.SECONDS);
+        ingestPoint(other, historical);
+        ingestPoint(other, recent);
+        ingestPoint(third, recent);
+
+        Response trails = authenticated(owner)
+                .queryParam("minutes", 1440)
+                .queryParam("to", historical.plusSeconds(60).toString())
+                .when().get(FRIENDS + "/trails");
+        assertThat(trails.statusCode()).isEqualTo(200);
+        assertThat(trails.jsonPath().getList("friendId", String.class)).containsExactly(other.id().toString());
+        assertThat(trails.jsonPath().getList("find { it.friendId == '" + other.id() + "' }.points.timestamp",
+                String.class))
+                .extracting(Instant::parse)
+                .containsExactly(recent);
+
+        authenticated(other)
+                .body(Map.of("shareLiveLocation", false))
+                .when().put(FRIENDS + "/" + owner.id() + "/permissions/live")
+                .then().statusCode(200);
+        Response revoked = authenticated(owner).queryParam("minutes", 1440).when().get(FRIENDS + "/trails");
+        assertThat(revoked.statusCode()).isEqualTo(200);
+        assertThat(revoked.jsonPath().getList("friendId", String.class)).isEmpty();
     }
 
     @Test

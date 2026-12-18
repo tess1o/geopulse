@@ -1025,7 +1025,7 @@ const refreshFriendLocationTrails = async ({ notifyOnError = false } = {}) => {
       }
     })
 
-    const response = await friendsStore.getFriendsLocationTrails(trailRequest.minutes, trailRequest.endTime)
+    const response = await friendsStore.getFriendsLocationTrails(trailRequest.minutes)
     const trailsByFriend = extractTrailsByFriend(response)
     Object.entries(trailsByFriend).forEach(([friendId, points]) => {
       trails[String(friendId)] = filterFriendTrailPointsForRange({

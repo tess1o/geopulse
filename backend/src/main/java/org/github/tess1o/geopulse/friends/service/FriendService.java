@@ -101,18 +101,16 @@ public class FriendService {
     /**
      * Get recent location history for all friends who shared live location with the current user.
      *
-     * @param userId            The ID of the requesting user
-     * @param minutes           Window size in minutes
-     * @param requestedEndTime  Optional upper bound for selecting latest points.
+     * @param userId  The ID of the requesting user
+     * @param minutes Window size in minutes
      * @return Map of friend ID to location points in chronological order
      */
-    public Map<UUID, List<GpsPointEntity>> getFriendsLocationHistory(UUID userId, int minutes, Instant requestedEndTime) {
+    public Map<UUID, List<GpsPointEntity>> getFriendsLocationHistory(UUID userId, int minutes) {
         if (minutes <= 0) {
             return Map.of();
         }
 
-        Instant fallbackEndTime = requestedEndTime != null ? requestedEndTime : Instant.now();
-        List<GpsPointEntity> points = gpsPointRepository.findFriendTrailPointsForUser(userId, minutes, fallbackEndTime);
+        List<GpsPointEntity> points = gpsPointRepository.findFriendTrailPointsForUser(userId, minutes, Instant.now());
         if (points.isEmpty()) {
             return Map.of();
         }

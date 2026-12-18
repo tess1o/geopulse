@@ -35,7 +35,6 @@ export const getFriendTrailRangeRequest = ({ trailRange, nowInUserTimezone }) =>
     return {
       trailRange: normalizedRange,
       minutes: RANGE_TO_MINUTES[normalizedRange] || RANGE_TO_MINUTES[FRIEND_TRAIL_RANGE_DEFAULT],
-      endTime: null,
       nowIso: null
     }
   }
@@ -43,14 +42,12 @@ export const getFriendTrailRangeRequest = ({ trailRange, nowInUserTimezone }) =>
   const canUseNow = nowInUserTimezone
     && typeof nowInUserTimezone.startOf === 'function'
     && typeof nowInUserTimezone.diff === 'function'
-    && typeof nowInUserTimezone.toDate === 'function'
     && typeof nowInUserTimezone.toISOString === 'function'
 
   if (!canUseNow) {
     return {
       trailRange: normalizedRange,
       minutes: FRIEND_TRAIL_RANGE_MAX_MINUTES,
-      endTime: new Date(),
       nowIso: new Date().toISOString()
     }
   }
@@ -61,7 +58,6 @@ export const getFriendTrailRangeRequest = ({ trailRange, nowInUserTimezone }) =>
   return {
     trailRange: normalizedRange,
     minutes: clampTrailMinutes(minutesSinceDayStart),
-    endTime: nowInUserTimezone.toDate(),
     nowIso: nowInUserTimezone.toISOString()
   }
 }
