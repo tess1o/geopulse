@@ -36,8 +36,6 @@ import org.github.tess1o.geopulse.user.exceptions.NotAuthorizedUserException;
 import org.github.tess1o.geopulse.user.model.UserSearchDTO;
 import org.jboss.resteasy.reactive.RestResponse;
 
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -127,23 +125,13 @@ public class FriendResource {
                     + "for drawing their movement on a map.")
     public List<FriendLocationTrailDTO> getFriendsLocationTrails(
             @Parameter(description = "Length of the trail in minutes, from 1 to 1440. Defaults to 60.")
-            @QueryParam("minutes") @DefaultValue("60") Integer minutes,
-            @Parameter(description = "End of the trail, as an ISO-8601 instant. Defaults to now.")
-            @QueryParam("to") String endTime) {
+            @QueryParam("minutes") @DefaultValue("60") Integer minutes) {
         if (minutes == null || minutes <= 0 || minutes > 1440) {
             throw new GeoPulseException(INVALID_FRIEND_TRAIL_RANGE, "minutes must be between 1 and 1440",
                     Map.of("min", 1, "max", 1440));
         }
 
-        Instant requestedEndTime;
-        try {
-            requestedEndTime = endTime != null && !endTime.isBlank() ? Instant.parse(endTime) : Instant.now();
-        } catch (DateTimeParseException exception) {
-            throw new GeoPulseException(INVALID_FRIEND_TRAIL_RANGE, "endTime must use ISO-8601 format", exception);
-        }
-
-        return friendService.getFriendsLocationHistory(
-                        currentUserService.getCurrentUserId(), minutes, requestedEndTime)
+        return friendService.getFriendsLocationHistory(currentUserService.getCurrentUserId(), minutes)
                 .entrySet().stream()
                 .map(entry -> new FriendLocationTrailDTO(
                         entry.getKey(),
