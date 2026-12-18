@@ -1,5 +1,23 @@
 [
   {
+    "version": "2.6.0",
+    "title": "GeoPulse 2.6.0",
+    "highlights": [
+      "Favorites can now have different names, locations and boundaries over time. Manage past and scheduled periods, and choose whether a timeline rename applies to one visit, from that visit onward, or to all visits in the selected period",
+      "Timeline & Map adds a summary, activity filters, and search by place or movement type",
+      "New Cinematic Rewind brings your trips and destinations to life on an animated map, with optional Immich photos. Open Menu → Rewind, choose a month or year, and press play",
+      "Fill untracked days with stays from your own geotagged Immich photos. Choose albums and dates, preview the stays, and remove imported stays separately from tracked GPS data",
+      "Coverage now builds month by month. Turn it off to stop a build and turn it back on to resume. Existing coverage rebuilds once after the upgrade, and GPS imports can finish while coverage updates in the background",
+      "Geocoding supports a SOCKS5 proxy for built-in and custom providers. Fixed background reverse geocoding when a custom provider is configured",
+      "Admins can preview and purge unused shared geocoding entries while keeping private customizations and entries still used by stays or timeline corrections",
+      "Public links now honor the share's date range and album for Immich photos. Shared geocoding results are limited to users whose timeline uses them, and account emails are matched case-insensitively",
+      "Friends who can see only your live location now get just your recent trail on the Friends map. Your earlier GPS history stays visible only to friends you share your timeline with",
+      "The AI Assistant requires an explicit model selection, supports optional reasoning effort, and shows clearer errors when a model is missing or unavailable",
+      "Restored uploaded avatars after upgrades from 1.x"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.6.0"
+  },
+  {
     "version": "2.5.1",
     "title": "GeoPulse 2.5.1",
     "highlights": [
