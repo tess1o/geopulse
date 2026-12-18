@@ -49,6 +49,7 @@ components:
       - TIMELINE_REGENERATION_CAMPAIGN_RETRIED
       - MAP_MATCHING_HISTORICAL_REBUILD
       - MAP_MATCHING_CACHE_CLEARED
+      - GEOCODING_CACHE_PURGED
       - ADMIN_LOGIN
       type: string
     Activity:
@@ -153,6 +154,19 @@ components:
           example: 30.521
         geometry:
           $ref: "#/components/schemas/AreaGeometry"
+        validFrom:
+          description: "When the favorite starts to apply, inclusive. Absent for a\
+            \ favorite that has always applied."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2026-11-06T00:00:00Z
+        validUntil:
+          description: "When the favorite stops applying, exclusive. Absent for a\
+            \ favorite that still applies."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
     AddPointToFavoritesDto:
       required:
       - name
@@ -175,6 +189,19 @@ components:
           minimum: -180.0
           type: number
           example: 30.5234
+        validFrom:
+          description: "When the favorite starts to apply, inclusive. Absent for a\
+            \ favorite that has always applied."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2026-11-06T00:00:00Z
+        validUntil:
+          description: "When the favorite stops applying, exclusive. Absent for a\
+            \ favorite that still applies."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
     AdminBackupConfigDto:
       type: object
       properties:
@@ -388,6 +415,8 @@ components:
       - AI_CONNECTION_FAILED
       - AI_CONTEXT_TOO_LARGE
       - AI_DISABLED
+      - AI_MODEL_NOT_SELECTED
+      - AI_MODEL_UNAVAILABLE
       - AI_PROVIDER_AUTHENTICATION_FAILED
       - AI_RATE_LIMITED
       - API_TOKEN_INVALID
@@ -401,7 +430,7 @@ components:
       - BACKUP_OPERATION_CONFLICT
       - COVERAGE_DISABLED
       - COVERAGE_ENABLED_REQUIRED
-      - COVERAGE_RECALCULATION_CONFLICT
+      - COVERAGE_REBUILDING
       - CITY_NOT_FOUND
       - COUNTRY_NOT_FOUND
       - CSRF_TOKEN_INVALID
@@ -411,6 +440,9 @@ components:
       - EXPORT_NOT_FOUND
       - EXPORT_NOT_READY
       - FAVORITE_ACCESS_DENIED
+      - FAVORITE_HISTORY_CHANGED
+      - FAVORITE_PERIOD_CONFLICT
+      - FAVORITE_PERIOD_INVALID
       - FAVORITE_NOT_FOUND
       - FAVORITES_BULK_CREATE_FAILED
       - FAVORITES_BULK_UPDATE_FAILED
@@ -1075,7 +1107,9 @@ components:
       - points
       - areas
       - updates
+      - operations
       - deleteIds
+      - historyRevisions
       type: object
       properties:
         points:
@@ -1090,12 +1124,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Update"
+        operations:
+          description: "Changes of favorite histories, applied in this order after\
+            \ the edits."
+          type: array
+          items:
+            $ref: "#/components/schemas/Operation"
         deleteIds:
           type: array
           items:
             format: int64
             minimum: 0
             exclusiveMinimum: true
+            type: integer
+        historyRevisions:
+          description: "Loaded revisions to check. Required for every history targeted\
+            \ by temporal operations. For updates and deletions, omitted histories\
+            \ are locked without a revision check."
+          type: object
+          additionalProperties:
+            format: int64
             type: integer
     BulkDeleteGpsPointsDto:
       required:
@@ -1241,6 +1289,12 @@ components:
         distance:
           format: double
           type: number
+    CacheCount:
+      type: object
+      properties:
+        count:
+          format: int64
+          type: integer
     Candidate:
       type: object
       properties:
@@ -1696,6 +1750,56 @@ components:
           - - 11152
             - 6522
             - 3
+    CoverageFailure:
+      type: object
+      properties:
+        failedAt:
+          description: When the run failed.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+        phase:
+          description: What the run was doing when it failed.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/CoverageProgressPhase"
+        month:
+          description: First day of the UTC month it was rebuilding; null outside
+            the REBUILDING phase.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/LocalDate"
+          example: 2016-03-01
+    CoverageProgress:
+      type: object
+      properties:
+        phase:
+          description: "What processing is doing. While processing is false, the phase\
+            \ it stopped in."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/CoverageProgressPhase"
+        monthsRemaining:
+          format: int64
+          description: Months of history still to rebuild. New GPS changes can raise
+            it.
+          type: integer
+          example: 122
+        month:
+          description: First day of the UTC month being rebuilt; null outside the
+            REBUILDING phase.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/LocalDate"
+          example: 2016-03-01
+    CoverageProgressPhase:
+      enum:
+      - WAITING
+      - PLANNING
+      - REBUILDING
+      - APPENDING
+      - UPDATING_MAP
+      type: string
     CoverageSettingsRequest:
       type: object
       properties:
@@ -1715,6 +1819,30 @@ components:
           $ref: "#/components/schemas/Instant"
         processingStartedAt:
           $ref: "#/components/schemas/Instant"
+        progress:
+          description: "Progress while months are being rebuilt, the map is being\
+            \ updated or new points are being added, also while processing is stopped;\
+            \ null when there is nothing to do."
+          type: object
+          allOf:
+          - $ref: "#/components/schemas/CoverageProgress"
+        revision:
+          format: int64
+          description: Changes whenever the coverage map or the area total changes.
+          type: integer
+          example: 42
+        rebuilding:
+          description: "Whether the lifetime coverage is being rebuilt as a whole,\
+            \ as after enabling coverage or an update. The map shows the previous\
+            \ coverage meanwhile and the summary is unavailable."
+          type: boolean
+        lastFailure:
+          description: "How the last run ended with an error; null when it did not.\
+            \ The work left stays marked, and the next run, started by the scheduler\
+            \ or by turning coverage on, continues it."
+          type: object
+          allOf:
+          - $ref: "#/components/schemas/CoverageFailure"
     CoverageSummary:
       type: object
       properties:
@@ -2843,6 +2971,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DigestReplayTrip"
+    DigestReplayDestination:
+      type: object
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+        latitude:
+          format: double
+          type: number
+        longitude:
+          format: double
+          type: number
+        nights:
+          format: int32
+          type: integer
+        arrivalTime:
+          $ref: "#/components/schemas/Instant"
+        departureTime:
+          $ref: "#/components/schemas/Instant"
     DigestReplayPathPoint:
       type: object
       properties:
@@ -2857,9 +3005,13 @@ components:
           type: number
         timestamp:
           $ref: "#/components/schemas/Instant"
+        breakBefore:
+          type: boolean
     DigestReplayTrip:
       type: object
       properties:
+        kind:
+          type: string
         id:
           format: int64
           type: integer
@@ -2900,6 +3052,17 @@ components:
           type: string
         destinationName:
           type: string
+        nightsAway:
+          format: int32
+          type: integer
+        destination:
+          $ref: "#/components/schemas/DigestReplayDestination"
+        arrivalPathIndex:
+          format: int32
+          type: integer
+        departurePathIndex:
+          format: int32
+          type: integer
     DistanceTraveled:
       type: object
       properties:
@@ -3007,6 +3170,27 @@ components:
           example: 30.521
         geometry:
           $ref: "#/components/schemas/AreaGeometry"
+        latitude:
+          format: double
+          description: "New position of a point favorite, with longitude; absent to\
+            \ keep it."
+          maximum: 90.0
+          minimum: -90.0
+          type: number
+          example: 50.4501
+        longitude:
+          format: double
+          description: "New position of a point favorite, with latitude; absent to\
+            \ keep it."
+          maximum: 180.0
+          minimum: -180.0
+          type: number
+          example: 30.5234
+        expectedRevision:
+          format: int64
+          description: "Revision of the favorite's history the change is based on.\
+            \ When given, the change is refused if the history was changed since."
+          type: integer
     EditGpsPointDto:
       required:
       - coordinates
@@ -3207,6 +3391,56 @@ components:
         longitude:
           format: double
           type: number
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
+        historyId:
+          $ref: "#/components/schemas/UUID"
+        historyRevision:
+          format: int64
+          type: integer
+        status:
+          $ref: "#/components/schemas/FavoriteVersionStatus"
+        predecessorId:
+          format: int64
+          type: integer
+        successorId:
+          format: int64
+          type: integer
+    FavoriteHistoryDateDto:
+      required:
+      - at
+      - expectedRevision
+      type: object
+      properties:
+        at:
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2026-11-06T00:00:00Z
+        expectedRevision:
+          format: int64
+          description: Revision of the favorite's history the change is based on.
+          type: integer
+    FavoriteHistoryDto:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        revision:
+          format: int64
+          description: Changes with every edit of the history; pass it as expectedRevision.
+          type: integer
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FavoriteVersionDto"
+        gaps:
+          description: Periods between two versions when neither applies.
+          type: array
+          items:
+            $ref: "#/components/schemas/Gap"
     FavoriteLocationType:
       enum:
       - POINT
@@ -3223,6 +3457,59 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FavoriteAreaDto"
+    FavoriteMutationResult:
+      type: object
+      properties:
+        jobId:
+          description: "Timeline job applying the change, to poll with GET /api/v1/timeline/jobs/{jobId}.\
+            \ Absent when the timeline needs no rebuild, or when no job could start\
+            \ now (see queued)."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/UUID"
+        rebuildFrom:
+          description: "Start of the timeline period being regenerated; absent when\
+            \ the change needs no regeneration, such as a new name."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+        queued:
+          description: Whether the regeneration waits for another job or the background
+            job.
+          type: boolean
+        favoriteId:
+          format: int64
+          description: "The favorite the change created or changed, if a single one."
+          type: integer
+        histories:
+          description: "The histories the change affected, as they are now."
+          type: array
+          items:
+            $ref: "#/components/schemas/FavoriteHistoryDto"
+    FavoritePeriodDto:
+      required:
+      - expectedRevision
+      type: object
+      properties:
+        validFrom:
+          description: "Start, inclusive; null when the version has always applied.\
+            \ Required key."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2025-03-01T00:00:00Z
+          nullable: true
+        validUntil:
+          description: "End, exclusive; null when the version still applies. Required\
+            \ key."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          nullable: true
+        expectedRevision:
+          format: int64
+          description: Revision of the favorite's history the change is based on.
+          type: integer
     FavoritePointDto:
       type: object
       properties:
@@ -3245,6 +3532,23 @@ components:
           type: string
         country:
           type: string
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
+        historyId:
+          $ref: "#/components/schemas/UUID"
+        historyRevision:
+          format: int64
+          type: integer
+        status:
+          $ref: "#/components/schemas/FavoriteVersionStatus"
+        predecessorId:
+          format: int64
+          type: integer
+        successorId:
+          format: int64
+          type: integer
     FavoriteReconcileRequest:
       required:
       - providerName
@@ -3290,6 +3594,68 @@ components:
         totalVisits:
           format: int64
           type: integer
+    FavoriteRevisionDto:
+      required:
+      - expectedRevision
+      type: object
+      properties:
+        expectedRevision:
+          format: int64
+          description: Revision of the favorite's history the change is based on.
+          type: integer
+    FavoriteVersionDto:
+      type: object
+      properties:
+        id:
+          format: int64
+          type: integer
+        type:
+          description: POINT or AREA.
+          type: string
+        name:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        validFrom:
+          description: "Start of the period, inclusive; absent when unbounded."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+        validUntil:
+          description: "End of the period, exclusive; absent when unbounded."
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+        status:
+          $ref: "#/components/schemas/FavoriteVersionStatus"
+        latitude:
+          format: double
+          description: "The point's position, or a point inside the area."
+          type: number
+        longitude:
+          format: double
+          type: number
+        geometry:
+          description: The area's shape; absent for a point.
+          type: object
+          allOf:
+          - $ref: "#/components/schemas/AreaGeometry"
+        predecessorId:
+          format: int64
+          description: "The version that ends where this one starts, if any."
+          type: integer
+        successorId:
+          format: int64
+          description: "The version that starts where this one ends, if any."
+          type: integer
+    FavoriteVersionStatus:
+      enum:
+      - ACTIVE
+      - PAST
+      - SCHEDULED
+      type: string
     FriendInfoDTO:
       type: object
       properties:
@@ -3353,6 +3719,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GpsPointPathPointDTO"
+    Gap:
+      type: object
+      properties:
+        from:
+          $ref: "#/components/schemas/Instant"
+        until:
+          $ref: "#/components/schemas/Instant"
     GeoPulseVersionResponse:
       type: object
       properties:
@@ -3864,6 +4237,7 @@ components:
       - COLOTA
       - MANUAL
       - MOBILE_APP
+      - IMMICH
       type: string
     GpsSourceTypeTelemetryConfigDTO:
       type: object
@@ -4223,6 +4597,68 @@ components:
         totalCount:
           format: int32
           type: integer
+    ImmichTimelineImportPreview:
+      type: object
+      properties:
+        photosFound:
+          format: int32
+          description: Photos Immich returned for the request.
+          type: integer
+        photosUsed:
+          format: int32
+          description: Photos that become stays.
+          type: integer
+        skipped:
+          description: "Photos left out, by reason."
+          type: object
+          allOf:
+          - $ref: "#/components/schemas/Skipped"
+        stayCount:
+          format: int32
+          description: Number of planned stays.
+          type: integer
+        daysFilled:
+          format: int32
+          description: "Days, in the user's time zone, that the stays fill."
+          type: integer
+        firstDay:
+          $ref: "#/components/schemas/LocalDate"
+        lastDay:
+          $ref: "#/components/schemas/LocalDate"
+        stays:
+          description: "The planned stays in time order, at most 500; stayCount has\
+            \ the total."
+          type: array
+          items:
+            $ref: "#/components/schemas/Stay"
+    ImmichTimelineImportRequest:
+      type: object
+      properties:
+        albumIds:
+          description: Only use photos in at least one of these Immich albums. All
+            photos when empty.
+          type: array
+          items:
+            type: string
+        startTime:
+          description: Only use photos taken at or after this time. Send together
+            with endTime.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2015-01-01T00:00:00Z
+        endTime:
+          description: Only use photos taken at or before this time. Send together
+            with startTime.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2015-12-31T23:59:59Z
+    ImportCoverageUpdate:
+      enum:
+      - updating
+      - "off"
+      type: string
     ImportJobResponse:
       type: object
       properties:
@@ -4256,6 +4692,8 @@ components:
           $ref: "#/components/schemas/Instant"
         timelineJobId:
           $ref: "#/components/schemas/UUID"
+        coverageUpdate:
+          $ref: "#/components/schemas/ImportCoverageUpdate"
     ImportOptions:
       type: object
       properties:
@@ -4296,7 +4734,6 @@ components:
       - importing
       - clearing_existing_data
       - timeline_generation
-      - coverage_recalculation
       - completed
       - failed
       type: string
@@ -4588,6 +5025,12 @@ components:
         distanceMeters:
           format: double
           type: number
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
+        historyId:
+          $ref: "#/components/schemas/UUID"
     LocationLookupMatchDTO:
       type: object
       properties:
@@ -4696,6 +5139,10 @@ components:
         visitCount:
           format: int32
           type: integer
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
     LocationStatisticsDTO:
       type: object
       properties:
@@ -5436,6 +5883,47 @@ components:
           type: string
         icon:
           type: string
+    Operation:
+      required:
+      - type
+      - favoriteId
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/OperationType"
+        favoriteId:
+          format: int64
+          description: The version the change applies to; an existing favorite.
+          minimum: 0
+          exclusiveMinimum: true
+          type: integer
+        at:
+          $ref: "#/components/schemas/Instant"
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
+        name:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        latitude:
+          format: double
+          type: number
+        longitude:
+          format: double
+          type: number
+        geometry:
+          $ref: "#/components/schemas/AreaGeometry"
+    OperationType:
+      enum:
+      - PERIOD
+      - SPLIT
+      - RESUME
+      - UNDO_CHANGE
+      type: string
     OverlandLocationMessage:
       type: object
       properties:
@@ -5819,6 +6307,8 @@ components:
           $ref: "#/components/schemas/PlaceStatisticsDTO"
         relatedFavorite:
           $ref: "#/components/schemas/FavoriteRelationDTO"
+        history:
+          $ref: "#/components/schemas/FavoriteHistoryDto"
         locationTimezone:
           $ref: "#/components/schemas/LocationTimezoneDTO"
     PlaceGeometryDTO:
@@ -5988,6 +6478,12 @@ components:
           format: int64
           type: integer
         providerName:
+          type: string
+        validFrom:
+          $ref: "#/components/schemas/Instant"
+        validUntil:
+          $ref: "#/components/schemas/Instant"
+        favoriteStatus:
           type: string
     PlanSuggestionDto:
       type: object
@@ -6648,6 +7144,33 @@ components:
         pathWidth:
           format: int32
           type: integer
+    Skipped:
+      type: object
+      properties:
+        notAnImage:
+          format: int32
+          description: Videos and other assets that are not images.
+          type: integer
+        notOwned:
+          format: int32
+          description: "Photos of another Immich user, for example shared by a partner."
+          type: integer
+        archivedOrHidden:
+          format: int32
+          description: "Archived, hidden, locked or trashed photos."
+          type: integer
+        noTime:
+          format: int32
+          description: Photos without a capture time.
+          type: integer
+        noLocation:
+          format: int32
+          description: Photos without a usable location.
+          type: integer
+        dayHasTracking:
+          format: int32
+          description: Photos on days that already have tracked GPS data.
+          type: integer
     SliceResponseExportJobResponse:
       type: object
       properties:
@@ -6684,6 +7207,54 @@ components:
       - ENVIRONMENT
       - DEFAULT
       type: string
+    SplitFavoriteDto:
+      required:
+      - effectiveFrom
+      - name
+      - expectedRevision
+      type: object
+      properties:
+        effectiveFrom:
+          description: When the new version starts to apply; must fall inside the
+            version's period.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+          example: 2026-11-06T00:00:00Z
+        name:
+          maxLength: 100
+          pattern: \S
+          type: string
+          example: Vanilla Hair & Beauty
+        city:
+          description: City of the new version; the current one's when absent.
+          maxLength: 200
+          type: string
+        country:
+          description: Country of the new version; the current one's when absent.
+          maxLength: 100
+          type: string
+        latitude:
+          format: double
+          description: "Position of a point's new version, with longitude; the current\
+            \ one when absent."
+          maximum: 90.0
+          minimum: -90.0
+          type: number
+        longitude:
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+          type: number
+        geometry:
+          description: Shape of an area's new version; the current one when absent.
+          type: object
+          allOf:
+          - $ref: "#/components/schemas/AreaGeometry"
+        expectedRevision:
+          format: int64
+          description: Revision of the favorite's history the change is based on.
+          type: integer
     Stage:
       enum:
       - WAITING
@@ -6723,6 +7294,29 @@ components:
       - FAILED
       - UNKNOWN
       type: string
+    Stay:
+      type: object
+      properties:
+        startTime:
+          $ref: "#/components/schemas/Instant"
+        endTime:
+          description: End of the stay; a short stay is extended to the minimum stay
+            duration.
+          type: string
+          allOf:
+          - $ref: "#/components/schemas/Instant"
+        latitude:
+          format: double
+          type: number
+        longitude:
+          format: double
+          type: number
+        photoCount:
+          format: int32
+          type: integer
+        photoId:
+          description: "One of the stay's photos, for a thumbnail."
+          type: string
     StayStatus:
       type: object
       properties:
@@ -8996,6 +9590,11 @@ components:
           pattern: \S
           type: string
           example: Home
+        expectedRevision:
+          format: int64
+          description: "Revision of the favorite's history the new name is based on.\
+            \ When given, the rename is refused if the history was changed since."
+          type: integer
     UpdateProfileRequest:
       type: object
       properties:
@@ -9500,7 +10099,7 @@ components:
           example: https://api.openai.com/v1
         openaiModel:
           type: string
-          example: gpt-4o-mini
+          example: gpt-6-luna
         openaiApiKeyConfigured:
           type: boolean
           example: true
@@ -9510,6 +10109,12 @@ components:
         customSystemMessage:
           type: string
           example: Answer briefly and use kilometers.
+        reasoningEffort:
+          description: Sent to the provider as `reasoning_effort`; leave empty to
+            use the provider's default. OpenAI reasoning models such as gpt-6-luna
+            need `none` to call tools through chat completions.
+          type: string
+          example: none
     UserDeletionResponse:
       description: Progress of a user deletion. The user stays locked out until the
         status is COMPLETED.
@@ -11121,6 +11726,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminDashboardResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/admin/geocoding/cache/unused:
+    delete:
+      summary: Purge unused shared geocoding cache entries
+      description: |-
+        Deletes unreferenced shared provider entries in batches and returns the deleted count. Private customizations are preserved. Future stays may query the provider again. Recorded in the admin audit log.
+
+        **Access:** Administrators only.
+      operationId: AdminGeocodingCacheResource_purgeUnused
+      tags:
+      - "Admin: Geocoding Providers"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CacheCount"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
+    get:
+      summary: Count unused shared geocoding cache entries
+      description: |-
+        Counts provider cache entries with no remaining stay or correction reference. Private place customizations are excluded.
+
+        **Access:** Administrators only. In demo mode, the demo account can also call this read-only endpoint.
+      operationId: AdminGeocodingCacheResource_countUnused
+      tags:
+      - "Admin: Geocoding Providers"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CacheCount"
         "401":
           description: Authentication is required or the provided credentials are
             invalid.
@@ -13379,7 +14035,7 @@ paths:
     post:
       summary: Recalculate coverage
       description: |-
-        Rebuilds coverage from all GPS points in the background. Coverage must be enabled. Not allowed while an import is running, because the import updates coverage itself.
+        Rebuilds coverage from all GPS points in the background, month by month. Coverage must be enabled. The previous map stays visible until the rebuild finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: CoverageResource_recalculateCoverage
@@ -13392,14 +14048,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CoverageStatus"
-        "400":
-          description: Coverage is not enabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ApiProblemResponse"
-        "409":
-          description: An import already manages recalculation
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
           content:
             application/problem+json:
               schema:
@@ -13407,9 +14058,6 @@ paths:
         "401":
           description: Authentication is required or the provided credentials are
             invalid.
-        "403":
-          description: The authenticated user does not have permission to access this
-            resource.
       security:
       - bearerAuth: []
       - apiKey: []
@@ -13417,7 +14065,7 @@ paths:
     put:
       summary: Enable or disable coverage
       description: |-
-        Turns coverage on or off for the signed-in user. Turning it on starts calculating coverage from existing GPS points in the background.
+        Turns coverage on or off for the signed-in user. Turning it on for the first time calculates coverage from existing GPS points in the background. Turning it off stops a calculation in progress once the month or batch of points it is saving is done; status reports processing until then. The coverage calculated so far is kept, and turning coverage back on continues from where it stopped and catches up with GPS changes made while it was off.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: CoverageResource_updateCoverageSettings
@@ -13455,7 +14103,7 @@ paths:
     get:
       summary: Get coverage status
       description: |-
-        Returns whether coverage is enabled for the signed-in user and the state of coverage processing: whether it is running and when it last finished.
+        Returns whether coverage is enabled for the signed-in user and the state of coverage processing: whether it is running, how many months of history are left to rebuild, whether the map is being rebuilt, the timestamp of the newest GPS point processed, and a revision that changes whenever the map or the area total changes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: CoverageResource_getCoverageStatus
@@ -13481,7 +14129,7 @@ paths:
     get:
       summary: Get coverage summary
       description: |-
-        Returns totals for one grid size, such as the number of explored cells and the covered area. Coverage must be enabled.
+        Returns totals for one grid size, such as the number of explored cells and the covered area. Coverage must be enabled. While coverage is being rebuilt as a whole, as after enabling it or recalculating, the totals are incomplete and the request fails with COVERAGE_REBUILDING.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: CoverageResource_getCoverageSummary
@@ -13512,6 +14160,12 @@ paths:
         "403":
           description: The authenticated user does not have permission to access this
             resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "409":
+          description: Coverage is being rebuilt
           content:
             application/problem+json:
               schema:
@@ -14395,7 +15049,7 @@ paths:
     get:
       summary: List favorites
       description: |-
-        Returns all favorite points and areas of the signed-in user with their names, cities, and countries.
+        Returns all favorite points and areas of the signed-in user with their names, cities, and countries: every version of every place, each with the period it applies to, its history, the history's revision and its status now (ACTIVE, PAST or SCHEDULED).
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_getFavorites
@@ -14421,7 +15075,7 @@ paths:
     post:
       summary: Add a favorite area
       description: |-
-        Creates a favorite covering a polygon or rectangle, such as a campus or a park. Stays inside the area use the favorite's name. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Creates a favorite covering a polygon or rectangle, such as a campus or a park, optionally applying only from `validFrom` and/or until `validUntil`. Stays inside the area that start in its period use the favorite's name. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_addAreaToFavorites
@@ -14451,7 +15105,7 @@ paths:
     post:
       summary: Add several favorites
       description: |-
-        Creates several favorite points and areas in one request. The response reports which ones succeeded. A single timeline regeneration job is started for all of them. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Creates several favorite points and areas in one request, each optionally with a period. The response reports which ones succeeded. A single timeline regeneration job is started for all of them. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_bulkAddFavorites
@@ -14481,7 +15135,7 @@ paths:
     post:
       summary: Apply queued favorite changes
       description: |-
-        Atomically creates, edits and deletes favorites. Any failure rolls back all changes. When the batch adds or deletes favorites, or changes an area's shape, one timeline regeneration starts after committing it and its job ID is returned; otherwise the job ID is empty. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Atomically creates, edits, changes histories of and deletes favorites, in that order; history changes apply in the given order. Any failure rolls back all changes; a failing history change is reported with its `operationIndex`. One timeline regeneration starts after committing, from the earliest date the batch affects, and its job ID is returned; the job ID is empty when the batch needs none. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_applyBulkChanges
@@ -14494,12 +15148,12 @@ paths:
               $ref: "#/components/schemas/BulkApplyFavoritesDto"
         required: true
       responses:
-        "200":
-          description: OK
+        "409":
+          description: "A history changed since its revision, or periods would overlap"
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/JobResponse"
+                $ref: "#/components/schemas/ApiProblemResponse"
         "401":
           description: Authentication is required or the provided credentials are
             invalid.
@@ -14572,11 +15226,50 @@ paths:
       security:
       - bearerAuth: []
       - apiKey: []
+  /api/v1/favorites/histories/{historyId}:
+    get:
+      summary: Get a favorite's history
+      description: |-
+        Returns the versions of one place over time, oldest first, with the gaps between them and the revision to send with changes. Every favorite belongs to a history; a favorite that never changed is the only version of its own.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: FavoritesResource_getHistory
+      tags:
+      - Favorites
+      parameters:
+      - description: "History ID, as `historyId` in the favorites list."
+        name: historyId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: The place's history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteHistoryDto"
+        "404":
+          description: History not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
   /api/v1/favorites/points:
     post:
       summary: Add a favorite point
       description: |-
-        Creates a favorite at a single location. Stays near the point use the favorite's name. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Creates a favorite at a single location, optionally applying only from `validFrom` and/or until `validUntil`. Stays near the point that start in its period use the favorite's name. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_addPointToFavorites
@@ -14673,7 +15366,7 @@ paths:
     put:
       summary: Update a favorite
       description: |-
-        Changes the name, city, country, or (for areas) the bounds of a favorite. When the bounds change, a background timeline regeneration starts and its job ID is returned; otherwise the job ID is empty. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Changes the name, city, country, a point's position or an area's shape of one version of a favorite. The new name applies to every visit named after this version. The period the version applies to is never changed here; see `PUT /favorites/{favoriteId}/period`. When the location changes, a background timeline regeneration starts from when the version applies and its job ID is returned; otherwise the job ID is empty. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_updateFavorite
@@ -14699,10 +15392,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/JobResponse"
+                $ref: "#/components/schemas/FavoriteMutationResult"
         "403":
           description: The authenticated user does not have permission to access this
             resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "409":
+          description: The history changed since `expectedRevision`
           content:
             application/problem+json:
               schema:
@@ -14718,7 +15417,7 @@ paths:
     delete:
       summary: Delete a favorite
       description: |-
-        Deletes a favorite. Stays inside it fall back to their reverse-geocoded names. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+        Deletes one version of a favorite. Other versions keep their periods; visits in its period fall back to their reverse-geocoded names. Starts a background timeline regeneration so existing stays pick up the change; the response contains the job ID to poll with `GET /api/v1/timeline/jobs/{jobId}`. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: FavoritesResource_deleteFavorite
@@ -14732,15 +15431,28 @@ paths:
         schema:
           format: int64
           type: integer
+      - description: Revision of the favorite's history the deletion is based on;
+          not checked when absent.
+        name: expectedRevision
+        in: query
+        schema:
+          format: int64
+          type: integer
       responses:
         "200":
           description: Favorite deleted
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/JobResponse"
+                $ref: "#/components/schemas/FavoriteMutationResult"
         "404":
           description: Favorite not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "409":
+          description: The history changed since `expectedRevision`
           content:
             application/problem+json:
               schema:
@@ -14751,6 +15463,198 @@ paths:
         "403":
           description: The authenticated user does not have permission to access this
             resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/favorites/{favoriteId}/period:
+    put:
+      summary: Change when a favorite applies
+      description: |-
+        Sets the period one version applies to. Both `validFrom` and `validUntil` must be sent; null means unbounded. The other versions keep their periods and must not overlap it; to move shared dates, send final-state PERIOD operations for all changed rows in one `POST /favorites/bulk-apply`. Regenerates the timeline from the earliest changed date. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: FavoritesResource_setPeriod
+      tags:
+      - Favorites
+      parameters:
+      - description: Favorite ID.
+        name: favoriteId
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoritePeriodDto"
+        required: true
+      responses:
+        "200":
+          description: Period changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResult"
+        "409":
+          description: "The history changed, or the period overlaps another version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+        "400":
+          description: Bad Request
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/favorites/{favoriteId}/resume:
+    post:
+      summary: Apply an ended favorite again
+      description: |-
+        Creates a copy of the ended version in unoccupied time, from `at` until the next version. Regenerates the timeline from that date. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: FavoritesResource_resume
+      tags:
+      - Favorites
+      parameters:
+      - description: Favorite ID.
+        name: favoriteId
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoriteHistoryDateDto"
+        required: true
+      responses:
+        "200":
+          description: Favorite applies again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResult"
+        "409":
+          description: "The history changed, or another version applies then"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+        "400":
+          description: Bad Request
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/favorites/{favoriteId}/split:
+    post:
+      summary: Change a favorite from a date
+      description: |-
+        For a place that changed, such as a shop replaced by another at the same address. The version keeps applying before `effectiveFrom` and keeps naming earlier visits; a new version with the given name, and optionally city, country and location, applies from then until the end of the version's period. Regenerates the timeline from that date. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: FavoritesResource_split
+      tags:
+      - Favorites
+      parameters:
+      - description: Favorite ID.
+        name: favoriteId
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitFavoriteDto"
+        required: true
+      responses:
+        "200":
+          description: Favorite changed from the date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResult"
+        "409":
+          description: The history changed since `expectedRevision`
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+        "400":
+          description: Bad Request
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/favorites/{favoriteId}/undo-change:
+    post:
+      summary: Undo a change of a favorite
+      description: |-
+        Removes this version; the version it took over from applies over its period instead. Later versions are kept. If a timeline job is already running, its job ID is returned instead and the regeneration runs after it finishes.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: FavoritesResource_undoChange
+      tags:
+      - Favorites
+      parameters:
+      - description: ID of the version to remove.
+        name: favoriteId
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoriteRevisionDto"
+        required: true
+      responses:
+        "200":
+          description: Change undone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResult"
+        "409":
+          description: The history changed since `expectedRevision`
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+        "400":
+          description: Bad Request
       security:
       - bearerAuth: []
       - apiKey: []
@@ -15053,11 +15957,6 @@ paths:
           format: int32
           default: "60"
           type: integer
-      - description: "End of the trail, as an ISO-8601 instant. Defaults to now."
-        name: to
-        in: query
-        schema:
-          type: string
       responses:
         "200":
           description: OK
@@ -15788,7 +16687,7 @@ paths:
     get:
       summary: Get a geocoding result
       description: |-
-        Returns one reverse-geocoding result: name, address, city, country, coordinates, and provider.
+        Returns one reverse-geocoding result: name, address, city, country, coordinates, and provider. A shared provider result is returned only while the signed-in user's stays or corrections use it; any other shared result, and another user's private copy, is not found.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: ReverseGeocodingResource_getGeocodingResult
@@ -17087,7 +17986,7 @@ paths:
     put:
       summary: Update several GPS points
       description: |-
-        Applies corrections to several GPS points in one transaction (at most 1000, each point once). Like single edits, schedules one timeline regeneration from the earliest edited point, and a coverage rebuild when coordinates moved, in the background.
+        Applies corrections to several GPS points in one transaction (at most 1000, each point once). Like single edits, schedules one timeline regeneration from the earliest edited point, and a coverage update, in the background.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: GpsPointResource_updateGpsPoints
@@ -17120,7 +18019,7 @@ paths:
     post:
       summary: Delete several GPS points
       description: |-
-        Deletes the GPS points with the given IDs. Like single deletion, schedules timeline regeneration from the earliest deleted point and a coverage rebuild in the background.
+        Deletes the GPS points with the given IDs. Like single deletion, schedules timeline regeneration from the earliest deleted point and a coverage update in the background.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: GpsPointResource_deleteGpsPoints
@@ -17352,6 +18251,39 @@ paths:
       security:
       - bearerAuth: []
       - apiKey: []
+  /api/v1/gps/points/sources/{sourceType}:
+    delete:
+      summary: Delete the GPS points of one source
+      description: |-
+        Deletes every GPS point of the signed-in user that came from the given source, for example `IMMICH` to remove what Immich photo imports added. Like other deletions, schedules timeline regeneration from the earliest deleted point and a coverage rebuild in the background.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: GpsPointResource_deleteGpsPointsBySource
+      tags:
+      - GPS Points
+      parameters:
+      - description: "Source type, for example IMMICH."
+        name: sourceType
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpsPointDeleteResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
   /api/v1/gps/points/status:
     get:
       summary: Get GPS data freshness
@@ -17455,7 +18387,7 @@ paths:
     put:
       summary: Update a GPS point
       description: |-
-        Corrects the coordinates or other fields of a GPS point. Timeline regeneration from the point's time, and a coverage rebuild when coordinates moved and coverage is enabled, are scheduled in the background; the response says what was scheduled.
+        Corrects the coordinates or other fields of a GPS point. Timeline regeneration from the point's time, and a coverage update of the affected months when coverage is enabled, are scheduled in the background; the response says what was scheduled.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: GpsPointResource_updateGpsPoint
@@ -17496,7 +18428,7 @@ paths:
     delete:
       summary: Delete a GPS point
       description: |-
-        Deletes a GPS point. Timeline regeneration from the point's time, and a coverage rebuild when coverage is enabled, are scheduled in the background; the response says what was scheduled.
+        Deletes a GPS point. Timeline regeneration from the point's time, and a coverage update of the affected months when coverage is enabled, are scheduled in the background; the response says what was scheduled.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: GpsPointResource_deleteGpsPoint
@@ -18848,6 +19780,89 @@ paths:
       security:
       - bearerAuth: []
       - apiKey: []
+  /api/v1/integrations/immich/timeline-imports:
+    post:
+      summary: Import timeline stays from Immich photos
+      description: |-
+        Starts an import job that adds the stays the preview shows: GPS points with the source `IMMICH`, placed where the photos were taken. Re-importing a period replaces the Immich points an earlier import added there. Only one import can run at a time; poll `GET /api/v1/imports/{importJobId}` for progress. Delete `/api/v1/gps/points/sources/IMMICH` to remove everything Immich imports added.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: ImmichResource_startTimelineImport
+      tags:
+      - Immich
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImmichTimelineImportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+        "400":
+          description: Bad Request
+      security:
+      - bearerAuth: []
+      - apiKey: []
+  /api/v1/integrations/immich/timeline-imports/preview:
+    get:
+      summary: Preview a timeline import from Immich photos
+      description: |-
+        Reads the user's own Immich photos, optionally only those in some albums and taken in a time range, and returns the stays an import would add to the timeline and the photos it would leave out. Nothing is saved. Photos only fill days without other GPS data. Reading a large library can take a while.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: ImmichResource_previewTimelineImport
+      tags:
+      - Immich
+      parameters:
+      - description: Only photos in at least one of these albums. Repeat for several
+          albums.
+        name: albumIds
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - description: Only photos taken at or before this time. Send together with
+          `startTime`.
+        example: 2015-12-31T23:59:59Z
+        name: endTime
+        in: query
+        schema:
+          type: string
+      - description: "Only photos taken at or after this time, as an ISO-8601 date-time\
+          \ with offset. Send together with `endTime`."
+        example: 2015-01-01T00:00:00Z
+        name: startTime
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImmichTimelineImportPreview"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+      security:
+      - bearerAuth: []
+      - apiKey: []
   /api/v1/integrations/memos:
     put:
       summary: Save Memos settings
@@ -19434,6 +20449,12 @@ paths:
       tags:
       - Location Analytics
       parameters:
+      - description: Visit time as an ISO-8601 instant; favorite versions that apply
+          then come first.
+        name: at
+        in: query
+        schema:
+          type: string
       - description: "Search text, at least 2 characters."
         example: Lisb
         name: q
@@ -20036,7 +21057,7 @@ paths:
     put:
       summary: Rename a place
       description: |-
-        Renames a favorite place. Reverse-geocoded locations cannot be renamed here; edit them with `PUT /api/v1/geocoding/{id}`.
+        Renames one version of a favorite place, keeping its city, country, location and period. Every visit named after this version gets the new name. Reverse-geocoded locations cannot be renamed here; edit them with `PUT /api/v1/geocoding/{id}`.
 
         **Access:** Any signed-in user, with a session or an API token.
       operationId: PlaceDetailsResource_updatePlaceName
@@ -22323,6 +23344,13 @@ paths:
       tags:
       - Trip Planning
       parameters:
+      - description: "When the place will be visited, as an ISO-8601 instant. Favorites\
+          \ that apply then come first; each favorite says whether it applies then.\
+          \ Now when absent."
+        name: at
+        in: query
+        schema:
+          type: string
       - description: Latitude to bias results toward. Use together with `longitude`.
         name: latitude
         in: query
@@ -23560,7 +24588,7 @@ paths:
       - apiKey: []
 info:
   title: GeoPulse API
-  version: 2.5.1
+  version: 2.6.0
   description: "REST API of GeoPulse, a self-hosted location timeline. Authentication,\
     \ examples, and guides: https://geopulse.cc/docs/api/intro"
   contact:
