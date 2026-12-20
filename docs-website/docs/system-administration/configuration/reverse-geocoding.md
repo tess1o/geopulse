@@ -99,6 +99,7 @@ Use custom providers when you need more than one endpoint with the same response
 - A self-hosted Photon instance as the primary provider and public Photon as fallback
 - Multiple Nominatim-compatible endpoints with different URLs or rate limits
 - A Photon-compatible paid service that requires custom request headers
+- A self-hosted server for your home country as the primary provider and public Photon as fallback for trips abroad. For example, [GridPin](https://gridpin.dev/reverse-geocoding) answers from a single country file: type **Photon compatible**, URL `http://gridpin:8080/photon`
 
 Custom provider fields:
 
