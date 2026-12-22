@@ -45,8 +45,6 @@ export default {
         exportingGeofencingRules: 'Експортування правил геозон...',
         exportingNotes: 'Експортування нотаток...',
         exportingWeatherSamples: 'Експортування зразків погоди...',
-        exportingMapMatchingData: 'Експортування даних прив\'язки до карти...',
-        exportingFriends: 'Експортування друзів...',
-        exportingFriendPermissions: 'Експортування дозволів друзів...'
+        exportingMapMatchingData: 'Експортування даних прив\'язки до карти...'
     }
 }

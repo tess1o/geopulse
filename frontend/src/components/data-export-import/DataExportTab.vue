@@ -597,9 +597,7 @@ const selectedDataTypes = ref([
   'geofencing',
   'notes',
   'weathersamples',
-  'mapmatching',
-  'friends',
-  'friendpermissions'
+  'mapmatching'
 ])
 const exportStartDate = ref(null)
 const exportEndDate = ref(null)
@@ -622,9 +620,7 @@ const availableDataTypes = computed(() => [
   { key: 'geofencing', label: t('data.dataTypes.geofencing.label'), description: t('data.dataTypes.geofencing.description'), icon: 'pi pi-map-marker' },
   { key: 'notes', label: t('data.dataTypes.notes.label'), description: t('data.dataTypes.notes.description'), icon: 'pi pi-file-edit' },
   { key: 'weathersamples', label: t('data.dataTypes.weathersamples.label'), description: t('data.dataTypes.weathersamples.description'), icon: 'pi pi-cloud' },
-  { key: 'mapmatching', label: t('data.dataTypes.mapmatching.label'), description: t('data.dataTypes.mapmatching.description'), icon: 'pi pi-directions' },
-  { key: 'friends', label: t('data.dataTypes.friends.label'), description: t('data.dataTypes.friends.description'), icon: 'pi pi-users' },
-  { key: 'friendpermissions', label: t('data.dataTypes.friendpermissions.label'), description: t('data.dataTypes.friendpermissions.description'), icon: 'pi pi-lock' }
+  { key: 'mapmatching', label: t('data.dataTypes.mapmatching.label'), description: t('data.dataTypes.mapmatching.description'), icon: 'pi pi-directions' }
 ])
 
 // Export format options

@@ -20,14 +20,11 @@ import org.github.tess1o.geopulse.user.repository.UserRepository;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues.IMPORT_JSON;
-import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues.defaultInstant;
-import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues.emptyIfNull;
 
 /**
- * GeoPulse import of account data: user preferences, location sources, friends and friend permissions.
+ * GeoPulse import of account data: user preferences and location sources.
  */
 @ApplicationScoped
 @Slf4j
@@ -220,71 +217,5 @@ public class GeoPulseAccountImporter {
             return GpsSourceConfigEntity.ConnectionType.HTTP;
         }
         return GpsSourceConfigEntity.ConnectionType.valueOf(connectionType);
-    }
-
-    @Transactional
-    public void importFriendsData(byte[] content, ImportJob job) throws IOException {
-        FriendsDataDto data = IMPORT_JSON.readValue(content, FriendsDataDto.class);
-        int imported = 0;
-        for (FriendsDataDto.FriendDto dto : emptyIfNull(data.getFriends())) {
-            UserEntity user = resolveUser(dto.getUserId(), dto.getUserEmail()).orElse(null);
-            UserEntity friend = resolveUser(dto.getFriendId(), dto.getFriendEmail()).orElse(null);
-            if (user == null || friend == null || user.getId().equals(friend.getId())) {
-                continue;
-            }
-            imported += entityManager.createNativeQuery("""
-                            INSERT INTO user_friends (user_id, friend_id, created_at)
-                            VALUES (:userId, :friendId, :createdAt)
-                            ON CONFLICT (user_id, friend_id) DO NOTHING
-                            """)
-                    .setParameter("userId", user.getId())
-                    .setParameter("friendId", friend.getId())
-                    .setParameter("createdAt", defaultInstant(dto.getCreatedAt()))
-                    .executeUpdate();
-        }
-        log.info("Imported {} directed friend relationships", imported);
-    }
-
-    @Transactional
-    public void importFriendPermissionsData(byte[] content, ImportJob job) throws IOException {
-        FriendPermissionsDataDto data = IMPORT_JSON.readValue(content, FriendPermissionsDataDto.class);
-        int importedOrUpdated = 0;
-        for (FriendPermissionsDataDto.FriendPermissionDto dto : emptyIfNull(data.getPermissions())) {
-            UserEntity user = resolveUser(dto.getUserId(), dto.getUserEmail()).orElse(null);
-            UserEntity friend = resolveUser(dto.getFriendId(), dto.getFriendEmail()).orElse(null);
-            if (user == null || friend == null || user.getId().equals(friend.getId())) {
-                continue;
-            }
-
-            importedOrUpdated += entityManager.createNativeQuery("""
-                            INSERT INTO user_friend_permissions (
-                                user_id, friend_id, share_timeline, share_live_location, created_at, updated_at
-                            ) VALUES (
-                                :userId, :friendId, :shareTimeline, :shareLiveLocation, :createdAt, :updatedAt
-                            )
-                            ON CONFLICT (user_id, friend_id) DO UPDATE SET
-                                share_timeline = EXCLUDED.share_timeline,
-                                share_live_location = EXCLUDED.share_live_location,
-                                updated_at = EXCLUDED.updated_at
-                            """)
-                    .setParameter("userId", user.getId())
-                    .setParameter("friendId", friend.getId())
-                    .setParameter("shareTimeline", Boolean.TRUE.equals(dto.getShareTimeline()))
-                    .setParameter("shareLiveLocation", Boolean.TRUE.equals(dto.getShareLiveLocation()))
-                    .setParameter("createdAt", defaultInstant(dto.getCreatedAt()))
-                    .setParameter("updatedAt", defaultInstant(dto.getUpdatedAt()))
-                    .executeUpdate();
-        }
-        log.info("Imported/updated {} friend permission records", importedOrUpdated);
-    }
-
-    private Optional<UserEntity> resolveUser(UUID userId, String email) {
-        if (userId != null) {
-            UserEntity user = userRepository.findById(userId);
-            if (user != null) {
-                return Optional.of(user);
-            }
-        }
-        return userRepository.findByEmail(email);
     }
 }

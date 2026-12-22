@@ -12,8 +12,6 @@ import org.github.tess1o.geopulse.geofencing.model.entity.GeofenceRuleEntity;
 import org.github.tess1o.geopulse.geofencing.model.entity.NotificationTemplateEntity;
 import org.github.tess1o.geopulse.gps.model.GpsPointEntity;
 import org.github.tess1o.geopulse.gpssource.model.GpsSourceConfigEntity;
-import org.github.tess1o.geopulse.friends.model.UserFriendEntity;
-import org.github.tess1o.geopulse.friends.model.UserFriendPermissionEntity;
 import org.github.tess1o.geopulse.mapmatching.model.TimelineTripPathMatchEntity;
 import org.github.tess1o.geopulse.notes.model.TimelineNoteEntity;
 import org.github.tess1o.geopulse.timelinelabels.model.entity.TimelineLabelEntity;
@@ -253,47 +251,6 @@ public class ExportDataMapper {
                 .dataType("locationSources")
                 .exportDate(Instant.now())
                 .sources(sourceDtos)
-                .build();
-    }
-
-    public FriendsDataDto.FriendDto toFriendDto(UserFriendEntity friend) {
-        return FriendsDataDto.FriendDto.builder()
-                .id(friend.getId())
-                .userId(friend.getUser().getId())
-                .friendId(friend.getFriend().getId())
-                .userEmail(friend.getUser().getEmail())
-                .friendEmail(friend.getFriend().getEmail())
-                .createdAt(friend.getCreatedAt())
-                .build();
-    }
-
-    public FriendsDataDto toFriendsDataDto(List<UserFriendEntity> friends) {
-        return FriendsDataDto.builder()
-                .dataType("friends")
-                .exportDate(Instant.now())
-                .friends(friends.stream().map(this::toFriendDto).collect(Collectors.toList()))
-                .build();
-    }
-
-    public FriendPermissionsDataDto.FriendPermissionDto toFriendPermissionDto(UserFriendPermissionEntity permission) {
-        return FriendPermissionsDataDto.FriendPermissionDto.builder()
-                .id(permission.getId())
-                .userId(permission.getUser().getId())
-                .friendId(permission.getFriend().getId())
-                .userEmail(permission.getUser().getEmail())
-                .friendEmail(permission.getFriend().getEmail())
-                .shareTimeline(permission.getShareTimeline())
-                .shareLiveLocation(permission.getShareLiveLocation())
-                .createdAt(permission.getCreatedAt())
-                .updatedAt(permission.getUpdatedAt())
-                .build();
-    }
-
-    public FriendPermissionsDataDto toFriendPermissionsDataDto(List<UserFriendPermissionEntity> permissions) {
-        return FriendPermissionsDataDto.builder()
-                .dataType("friendPermissions")
-                .exportDate(Instant.now())
-                .permissions(permissions.stream().map(this::toFriendPermissionDto).collect(Collectors.toList()))
                 .build();
     }
 

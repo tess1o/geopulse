@@ -136,11 +136,10 @@ public class GeoPulseImportStrategy implements ImportStrategy {
                     case ExportImportConstants.FileNames.MAP_MATCHING:
                         detectedDataTypes.add(ExportImportConstants.DataTypes.MAP_MATCHING);
                         break;
-                    case ExportImportConstants.FileNames.FRIENDS:
-                        detectedDataTypes.add(ExportImportConstants.DataTypes.FRIENDS);
-                        break;
-                    case ExportImportConstants.FileNames.FRIEND_PERMISSIONS:
-                        detectedDataTypes.add(ExportImportConstants.DataTypes.FRIEND_PERMISSIONS);
+                    case ExportImportConstants.FileNames.LEGACY_FRIENDS:
+                    case ExportImportConstants.FileNames.LEGACY_FRIEND_PERMISSIONS:
+                        // Friendships and sharing need the other user's consent, so they are not imported.
+                        log.debug("Skipping {} - friends and sharing permissions are not imported", fileName);
                         break;
                     default:
                         log.warn("Unknown file in import: {}", fileName);
@@ -332,14 +331,6 @@ public class GeoPulseImportStrategy implements ImportStrategy {
         if (fileContents.containsKey(ExportImportConstants.FileNames.MAP_MATCHING)) {
             timelineDetailsImporter.importMapMatchingData(fileContents.get(ExportImportConstants.FileNames.MAP_MATCHING), job, referenceMaps);
         }
-
-        if (fileContents.containsKey(ExportImportConstants.FileNames.FRIENDS)) {
-            accountImporter.importFriendsData(fileContents.get(ExportImportConstants.FileNames.FRIENDS), job);
-        }
-
-        if (fileContents.containsKey(ExportImportConstants.FileNames.FRIEND_PERMISSIONS)) {
-            accountImporter.importFriendPermissionsData(fileContents.get(ExportImportConstants.FileNames.FRIEND_PERMISSIONS), job);
-        }
     }
 
     /** Timeline labels, manual timeline corrections and notes. */
@@ -446,10 +437,6 @@ public class GeoPulseImportStrategy implements ImportStrategy {
                 return ExportImportConstants.DataTypes.WEATHER_SAMPLES;
             case ExportImportConstants.FileNames.MAP_MATCHING:
                 return ExportImportConstants.DataTypes.MAP_MATCHING;
-            case ExportImportConstants.FileNames.FRIENDS:
-                return ExportImportConstants.DataTypes.FRIENDS;
-            case ExportImportConstants.FileNames.FRIEND_PERMISSIONS:
-                return ExportImportConstants.DataTypes.FRIEND_PERMISSIONS;
             default:
                 return null;
         }

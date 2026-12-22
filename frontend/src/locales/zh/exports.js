@@ -40,8 +40,6 @@ export default {
         exportingGeofencingRules: "正在导出地理围栏规则…",
         exportingNotes: "正在导出笔记…",
         exportingWeatherSamples: "正在导出天气观测记录…",
-        exportingMapMatchingData: "正在导出地图匹配数据…",
-        exportingFriends: "正在导出好友关系…",
-        exportingFriendPermissions: "正在导出好友权限…"
+        exportingMapMatchingData: "正在导出地图匹配数据…"
     }
 }
