@@ -17,6 +17,7 @@ import org.github.tess1o.geopulse.ai.client.exception.ModelUnavailableException;
 import org.github.tess1o.geopulse.ai.client.exception.RateLimitException;
 import org.github.tess1o.geopulse.ai.client.exception.OpenAiApiException;
 import org.github.tess1o.geopulse.ai.model.UserAISettings;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 
 import java.net.URI;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +40,7 @@ public class OpenAIChatClient {
                 logRequest(request, settings);
             }
 
+            OutboundUrlPolicy.requireAllowedUrl(settings.getOpenaiApiUrl());
             RestClientBuilder builder = RestClientBuilder.newBuilder()
                     .baseUri(new URI(settings.getOpenaiApiUrl()))
                     .connectTimeout(10, TimeUnit.SECONDS)

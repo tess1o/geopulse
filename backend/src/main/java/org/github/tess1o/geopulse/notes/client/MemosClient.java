@@ -1,7 +1,6 @@
 package org.github.tess1o.geopulse.notes.client;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -9,6 +8,7 @@ import org.eclipse.microprofile.rest.client.RestClientBuilder;
 import org.github.tess1o.geopulse.notes.model.MemosCreateMemoRequest;
 import org.github.tess1o.geopulse.notes.model.MemosListResponse;
 import org.github.tess1o.geopulse.notes.model.MemosMemo;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 
 import java.net.URI;
 import java.time.Instant;
@@ -81,6 +81,7 @@ public class MemosClient {
             String baseUrl, String apiKey, int pageSize, String pageToken, String filter,
             BiFunction<MemosRestClient, MemosListResponse, T> operation
     ) {
+        OutboundUrlPolicy.requireAllowedUrl(normalizeBaseUri(baseUrl).toString());
         for (String prefix : List.of("/api", "/api/v1")) {
             MemosRestClient client = buildClient(baseUrl, apiKey, prefix);
             try {
@@ -227,13 +228,8 @@ public class MemosClient {
         if (status >= 200 && status < 300) {
             return;
         }
-        String body = "";
-        try {
-            body = response.hasEntity() ? response.readEntity(String.class) : "";
-        } catch (ProcessingException ignored) {
-            // Keep the original HTTP status as the primary error signal.
-        }
-        throw new IllegalStateException("Memos API error: " + status + (body == null || body.isBlank() ? "" : " - " + body));
+        // The body is left out: it would reach the user through the connection test.
+        throw new IllegalStateException("Memos API error: " + status);
     }
 
     private String blankToNull(String value) {

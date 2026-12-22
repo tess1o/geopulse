@@ -14,6 +14,8 @@ import org.github.tess1o.geopulse.ai.client.exception.AISettingsException;
 import org.github.tess1o.geopulse.ai.client.exception.OpenAiApiException;
 import org.github.tess1o.geopulse.ai.model.UserAISettings;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlRejectedException;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 
 import java.net.URI;
@@ -41,6 +43,7 @@ public class UserAISettingsService {
 
     @Transactional
     public void saveAISettings(UUID userId, UserAISettings settings) {
+        requireAllowedApiUrl(settings.getOpenaiApiUrl());
         try {
             UserEntity user = em.find(UserEntity.class, userId);
             if (user == null) {
@@ -103,6 +106,17 @@ public class UserAISettingsService {
         }
     }
 
+    private static void requireAllowedApiUrl(String apiUrl) {
+        if (apiUrl == null || apiUrl.isBlank()) {
+            return;
+        }
+        try {
+            OutboundUrlPolicy.requireAllowedUrl(apiUrl);
+        } catch (OutboundUrlRejectedException e) {
+            throw new GeoPulseException(INVALID_AI_REQUEST, e.getMessage(), e);
+        }
+    }
+
     @SneakyThrows
     public List<String> testConnectionAndFetchModels(UUID userId, UserAISettings settings) {
         UserAISettings dbSettings;
@@ -124,6 +138,7 @@ public class UserAISettingsService {
             throw new GeoPulseException(INVALID_AI_REQUEST, "API key is required");
         }
 
+        requireAllowedApiUrl(settings.getOpenaiApiUrl());
         RestClientBuilder clientBuilder = RestClientBuilder.newBuilder()
                 .baseUri(new URI(settings.getOpenaiApiUrl()));
 

@@ -8,9 +8,12 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.shared.service.SecretMask;
 import org.github.tess1o.geopulse.geocoding.model.GeonamesNormalizedLocation;
 import org.github.tess1o.geopulse.geocoding.service.GeonamesLocationNormalizationService;
+import org.github.tess1o.geopulse.immich.client.ImmichApiException;
 import org.github.tess1o.geopulse.immich.client.ImmichClient;
 import org.github.tess1o.geopulse.immich.model.*;
 import org.github.tess1o.geopulse.shared.geo.GeoUtils;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlRejectedException;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.repository.UserRepository;
 
@@ -24,6 +27,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -186,8 +190,13 @@ public class ImmichService {
             apiKey = user.getImmichPreferences().getApiKey();
         }
 
+        String serverUrl = normalizeServerUrl(request.getServerUrl());
+        if (serverUrl != null && !serverUrl.isBlank()) {
+            OutboundUrlPolicy.requireAllowedUrl(serverUrl);
+        }
+
         ImmichPreferences immichPrefs = ImmichPreferences.builder()
-                .serverUrl(normalizeServerUrl(request.getServerUrl()))
+                .serverUrl(serverUrl)
                 .apiKey(apiKey)
                 .enabled(request.getEnabled())
                 .build();
@@ -265,29 +274,41 @@ public class ImmichService {
                 .exceptionally(throwable -> {
                     log.error("Failed to connect to Immich server at {} for user {}: {}",
                             serverUrl, userId, throwable.getMessage());
-
-                    ImmichConnectionStatus status = ImmichConnectionStatus.CONNECTION_FAILED;
-                    String details = throwable.getMessage();
-
-                    if (throwable.getMessage() != null) {
-                        if (throwable.getMessage().contains("401") || throwable.getMessage().contains("Unauthorized")) {
-                            status = ImmichConnectionStatus.AUTHENTICATION_FAILED;
-                            details = "Invalid API key or unauthorized access";
-                        } else if (throwable.getMessage().contains("404") || throwable.getMessage().contains("Not Found")) {
-                            status = ImmichConnectionStatus.SERVER_NOT_FOUND;
-                            details = "Could not reach the Immich server at the provided URL";
-                        } else if (throwable.getMessage().contains("timeout") || throwable.getMessage().contains("Connection refused")) {
-                            status = ImmichConnectionStatus.CONNECTION_TIMEOUT;
-                            details = "Unable to connect to the server. Please check the URL and network connection";
-                        }
-                    }
-
-                    return TestImmichConnectionResponse.builder()
-                            .success(false)
-                            .status(status)
-                            .details(details)
-                            .build();
+                    return connectionFailure(throwable);
                 });
+    }
+
+    /** Describes a failed connection test by status code or failure type; the server's response body is never shown. */
+    private static TestImmichConnectionResponse connectionFailure(Throwable throwable) {
+        Throwable cause = throwable instanceof CompletionException && throwable.getCause() != null
+                ? throwable.getCause() : throwable;
+
+        ImmichConnectionStatus status = ImmichConnectionStatus.CONNECTION_FAILED;
+        String details = cause.getMessage();
+
+        if (cause instanceof ImmichApiException apiError) {
+            int code = apiError.statusCode();
+            if (code == 401 || code == 403) {
+                status = ImmichConnectionStatus.AUTHENTICATION_FAILED;
+                details = "Invalid API key or unauthorized access";
+            } else if (code == 404) {
+                status = ImmichConnectionStatus.SERVER_NOT_FOUND;
+                details = "Could not reach the Immich server at the provided URL";
+            } else {
+                details = "The Immich server responded with HTTP " + code;
+            }
+        } else if (cause instanceof OutboundUrlRejectedException) {
+            details = cause.getMessage();
+        } else if (details != null && (details.contains("timeout") || details.contains("Connection refused"))) {
+            status = ImmichConnectionStatus.CONNECTION_TIMEOUT;
+            details = "Unable to connect to the server. Please check the URL and network connection";
+        }
+
+        return TestImmichConnectionResponse.builder()
+                .success(false)
+                .status(status)
+                .details(details)
+                .build();
     }
 
     private CompletableFuture<byte[]> getPhotoBytes(UUID userId, String photoId, PhotoAssetSize size) {
