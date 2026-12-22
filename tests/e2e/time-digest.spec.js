@@ -1,7 +1,10 @@
+import fs from 'node:fs/promises';
+import zlib from 'node:zlib';
 import {test, expect} from '../fixtures/isolated-fixture.js';
 import {LoginPage} from '../pages/LoginPage.js';
 import {TimeDigestPage} from '../pages/TimeDigestPage.js';
 import {GeocodingFactory} from '../utils/geocoding-factory.js';
+import {ImmichFactory} from '../utils/immich-factory.js';
 
 test.describe('Time Digest', () => {
 
@@ -263,6 +266,64 @@ test.describe('Time Digest', () => {
       // Must show either bar chart OR placeholder (not both, not neither)
       expect(hasBarChart || hasPlaceholder).toBe(true);
       expect(hasBarChart && hasPlaceholder).toBe(false);
+    });
+
+    // #744: the native image left out the PDFBox/FontBox resources, so the bundled-font load failed, the Helvetica
+    // fallback failed too, and the export returned 500.
+    test('should export the Rewind as a PDF set in the bundled Noto Sans fonts', async ({page, isolatedUsers, dbManager}) => {
+      const loginPage = new LoginPage(page);
+      const digestPage = new TimeDigestPage(page);
+      const testUser = await isolatedUsers.create(page);
+      await loginPage.loginViaApi(testUser.email, testUser.password);
+
+      const user = await dbManager.getUserByEmail(testUser.email);
+      await insertMonthlyDigestTestData(dbManager, user.id, 2024, 1);
+
+      await digestPage.navigate(2024, 1, 'monthly');
+      await digestPage.waitForLoadingComplete();
+      await page.getByRole('button', {name: 'Export PDF', exact: true}).click();
+
+      const exportResponse = page.waitForResponse((response) => response.url().includes('/api/v1/digests/pdf'));
+      const downloading = page.waitForEvent('download');
+      await page.getByRole('button', {name: 'Download PDF', exact: true}).click();
+      expect((await exportResponse).status()).toBe(200);
+
+      const download = await downloading;
+      expect(download.suggestedFilename()).toBe('geopulse-rewind-2024-01.pdf');
+      const pdf = await fs.readFile(await download.path());
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      const fonts = pdfBaseFonts(pdf);
+      expect(fonts.length).toBeGreaterThan(0);
+      expect(fonts.every((font) => /\+NotoSans-/.test(font)), `PDF fonts: ${fonts.join(', ')}`).toBe(true);
+    });
+
+    // #744: the native image has no AWT, so ImageIO-based JPEG embedding failed and the photos were dropped silently.
+    test('should embed Immich photos in the exported Rewind PDF', async ({page, isolatedUsers, dbManager}) => {
+      const loginPage = new LoginPage(page);
+      const digestPage = new TimeDigestPage(page);
+      const testUser = await isolatedUsers.create(page);
+      await loginPage.loginViaApi(testUser.email, testUser.password);
+
+      const user = await dbManager.getUserByEmail(testUser.email);
+      await ImmichFactory.configure(dbManager, user.id);
+      await ImmichFactory.insertPhotoStays(dbManager, user.id);
+      await ImmichFactory.expectSeededPhotos(page);
+
+      await digestPage.navigate(2025, 3, 'monthly');
+      await digestPage.waitForLoadingComplete();
+      await page.getByRole('button', {name: 'Export PDF', exact: true}).click();
+      await expect(page.locator('#rewind-include-photos')).toBeChecked();
+
+      const exportResponse = page.waitForResponse((response) => response.url().includes('/api/v1/digests/pdf'));
+      const downloading = page.waitForEvent('download');
+      await page.getByRole('button', {name: 'Download PDF', exact: true}).click();
+      const response = await exportResponse;
+      expect(response.status()).toBe(200);
+      expect(new URL(response.url()).searchParams.get('includePhotos')).toBe('true');
+
+      const pdf = await fs.readFile(await (await downloading).path());
+      const jpegImages = pdf.toString('latin1').match(/\/Filter\s*\/DCTDecode/g) || [];
+      expect(jpegImages.length).toBeGreaterThan(0);
     });
   });
 
@@ -576,6 +637,27 @@ test.describe('Time Digest', () => {
     });
   });
 });
+
+// The /BaseFont names in a PDF. PDFBox keeps font dictionaries in Flate-compressed object streams, so this inflates
+// every stream it can and searches the result along with the raw file.
+function pdfBaseFonts(pdf) {
+  const sources = [pdf.toString('latin1')];
+  // The lookbehind skips the "stream" inside "endstream".
+  const streamStart = /(?<!end)stream\r?\n/g;
+  let match;
+  while ((match = streamStart.exec(sources[0])) !== null) {
+    const start = match.index + match[0].length;
+    const end = sources[0].indexOf('endstream', start);
+    if (end < 0) break;
+    try {
+      sources.push(zlib.inflateSync(pdf.subarray(start, end), {finishFlush: zlib.constants.Z_SYNC_FLUSH}).toString('latin1'));
+    } catch {
+      // Not a Flate stream, such as an embedded image.
+    }
+    streamStart.lastIndex = end + 'endstream'.length;
+  }
+  return [...new Set(sources.flatMap((source) => [...source.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)].map((m) => m[1])))];
+}
 
 // Helper functions for inserting test data
 
