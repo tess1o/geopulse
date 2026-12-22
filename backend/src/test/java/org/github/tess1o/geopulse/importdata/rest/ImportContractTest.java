@@ -9,6 +9,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.auth.service.AuthenticationService;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
+import org.github.tess1o.geopulse.importdata.service.ImportJobService;
 import org.github.tess1o.geopulse.testsupport.SerializedDatabaseTest;
 import org.github.tess1o.geopulse.testsupport.TestIds;
 import org.github.tess1o.geopulse.user.model.UserEntity;
@@ -58,14 +59,18 @@ class ImportContractTest {
 
     @Inject UserService userService;
     @Inject AuthenticationService authenticationService;
+    @Inject ImportJobService importJobService;
 
+    private UUID ownerId;
     private String ownerToken;
     private String otherToken;
 
     @BeforeEach
     @Transactional
     void setUp() {
-        ownerToken = token(register("import-owner"));
+        UserEntity owner = register("import-owner");
+        ownerId = owner.getId();
+        ownerToken = token(owner);
         otherToken = token(register("import-other"));
     }
 
@@ -176,6 +181,45 @@ class ImportContractTest {
                                 "importFormat", "geojson", "options", "{}"))
                         .when().post(UPLOADS),
                 400, "BAD_REQUEST");
+    }
+
+    /**
+     * Snapshot restore writes timeline and geocoding rows by the ids in the archive; it is server-internal and
+     * must never be switched on by a client (GHSA-f523-6jpf-c2fh).
+     */
+    @Test
+    void snapshotRestoreCannotBeRequestedThroughEitherUploadPath() {
+        Response direct = multipart(ownerToken,
+                        filePart("file", FIXTURE_NAME, fixtureBytes(), "application/geo+json"),
+                        fieldPart("format", "geojson"),
+                        new Part("options", null, "application/json",
+                                "{\"snapshotRestore\":true}".getBytes(StandardCharsets.UTF_8)))
+                .when().post(IMPORTS);
+        assertThat(direct.statusCode()).isEqualTo(200);
+        UUID directJobId = UUID.fromString(direct.jsonPath().getString("importJobId"));
+        try {
+            assertThat(importJobService.getImportJob(directJobId, ownerId).getOptions().isSnapshotRestore()).isFalse();
+        } finally {
+            authenticated(ownerToken).when().delete(IMPORTS + "/" + directJobId);
+        }
+
+        byte[] payload = fixtureBytes();
+        Response initialized = authenticated(ownerToken)
+                .body(Map.of("fileName", FIXTURE_NAME, "fileSize", payload.length,
+                        "importFormat", "geojson", "options", Map.of("snapshotRestore", true)))
+                .when().post(UPLOADS);
+        assertThat(initialized.statusCode()).isEqualTo(200);
+        UUID uploadId = UUID.fromString(initialized.jsonPath().getString("uploadId"));
+        assertThat(multipart(ownerToken, filePart("chunk", FIXTURE_NAME, payload, "application/octet-stream"))
+                .when().put(UPLOADS + "/" + uploadId + "/parts/0").statusCode()).isEqualTo(200);
+        Response completed = authenticated(ownerToken).when().post(UPLOADS + "/" + uploadId + "/completion");
+        assertThat(completed.statusCode()).isEqualTo(200);
+        UUID chunkedJobId = UUID.fromString(completed.jsonPath().getString("importJobId"));
+        try {
+            assertThat(importJobService.getImportJob(chunkedJobId, ownerId).getOptions().isSnapshotRestore()).isFalse();
+        } finally {
+            authenticated(ownerToken).when().delete(IMPORTS + "/" + chunkedJobId);
+        }
     }
 
     @Test

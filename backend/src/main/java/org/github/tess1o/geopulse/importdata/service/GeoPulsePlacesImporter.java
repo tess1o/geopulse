@@ -163,7 +163,7 @@ public class GeoPulsePlacesImporter {
             return false;
         }
 
-        entityManager.createNativeQuery("""
+        int written = entityManager.createNativeQuery("""
                         INSERT INTO reverse_geocoding_location (
                             id, user_id, request_coordinates, result_coordinates, bounding_box,
                             display_name, provider_name, created_at, last_accessed_at, city, country
@@ -205,7 +205,6 @@ public class GeoPulsePlacesImporter {
                             :country
                         )
                         ON CONFLICT (id) DO UPDATE SET
-                            user_id = EXCLUDED.user_id,
                             request_coordinates = EXCLUDED.request_coordinates,
                             result_coordinates = EXCLUDED.result_coordinates,
                             bounding_box = EXCLUDED.bounding_box,
@@ -215,6 +214,7 @@ public class GeoPulsePlacesImporter {
                             last_accessed_at = EXCLUDED.last_accessed_at,
                             city = EXCLUDED.city,
                             country = EXCLUDED.country
+                        WHERE reverse_geocoding_location.user_id = EXCLUDED.user_id
                         """)
                 .setParameter("id", locationDto.getId())
                 .setParameter("userId", userId)
@@ -233,8 +233,28 @@ public class GeoPulsePlacesImporter {
                 .setParameter("city", locationDto.getCity())
                 .setParameter("country", locationDto.getCountry())
                 .executeUpdate();
-        referenceMaps.geocodingIds.put(locationDto.getId(), locationDto.getId());
-        return true;
+        if (written > 0) {
+            referenceMaps.geocodingIds.put(locationDto.getId(), locationDto.getId());
+            return true;
+        }
+
+        // The id is taken by a row the user does not own. A shared row stays as it is and the restored stays may
+        // still point at it, as every user's do; another user's private row is not the user's to restore or link.
+        if (isSharedGeocoding(locationDto.getId())) {
+            referenceMaps.geocodingIds.put(locationDto.getId(), locationDto.getId());
+        } else {
+            log.warn("Skipped reverse geocoding row {} from the snapshot of user {}: the id belongs to another user",
+                    locationDto.getId(), userId);
+        }
+        return false;
+    }
+
+    private boolean isSharedGeocoding(long id) {
+        return !entityManager.createNativeQuery(
+                        "SELECT 1 FROM reverse_geocoding_location WHERE id = :id AND user_id IS NULL")
+                .setParameter("id", id)
+                .getResultList()
+                .isEmpty();
     }
 
     private ReverseGeocodingLocationEntity findExistingUserGeocoding(UUID userId, Point requestCoordinates) {

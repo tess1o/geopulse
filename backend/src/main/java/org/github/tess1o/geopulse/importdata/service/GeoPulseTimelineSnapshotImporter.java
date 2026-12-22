@@ -112,7 +112,7 @@ public class GeoPulseTimelineSnapshotImporter {
             Long geocodingId = resolveMappedId(dto.getGeocodingId(), referenceMaps.geocodingIds);
             String locationSource = favoriteId == null ? LocationSource.GEOCODING.name() : LocationSource.FAVORITE.name();
 
-            entityManager.createNativeQuery("""
+            int written = entityManager.createNativeQuery("""
                             INSERT INTO timeline_stays
                             (id, user_id, timestamp, stay_duration, location, location_name, visit_name,
                              favorite_id, geocoding_id, created_at, last_updated, location_source, explanation)
@@ -121,7 +121,6 @@ public class GeoPulseTimelineSnapshotImporter {
                                     :locationName, :visitName, :favoriteId, :geocodingId, :createdAt, :lastUpdated, :locationSource,
                                     CAST(:explanation AS jsonb))
                             ON CONFLICT (id) DO UPDATE SET
-                                user_id = EXCLUDED.user_id,
                                 timestamp = EXCLUDED.timestamp,
                                 stay_duration = EXCLUDED.stay_duration,
                                 location = EXCLUDED.location,
@@ -133,6 +132,7 @@ public class GeoPulseTimelineSnapshotImporter {
                                 last_updated = EXCLUDED.last_updated,
                                 location_source = EXCLUDED.location_source,
                                 explanation = EXCLUDED.explanation
+                            WHERE timeline_stays.user_id = EXCLUDED.user_id
                             """)
                     .unwrap(NativeQuery.class)
                     .setParameter("explanation", explanationJson(dto.getExplanation()), StandardBasicTypes.STRING)
@@ -150,6 +150,10 @@ public class GeoPulseTimelineSnapshotImporter {
                     .setParameter("lastUpdated", Instant.now())
                     .setParameter("locationSource", locationSource)
                     .executeUpdate();
+            if (written == 0) {
+                logRowOwnedByAnotherUser("timeline_stays", dto.getId(), user.getId());
+                continue;
+            }
 
             referenceMaps.timelineStayIds.put(dto.getId(), dto.getId());
             imported++;
@@ -174,7 +178,7 @@ public class GeoPulseTimelineSnapshotImporter {
             }
 
             MovementTypeSource source = parseEnum(MovementTypeSource.class, dto.getMovementTypeSource(), MovementTypeSource.AUTO);
-            entityManager.createNativeQuery("""
+            int written = entityManager.createNativeQuery("""
                             INSERT INTO timeline_trips
                             (id, user_id, timestamp, trip_duration, start_point, end_point,
                              distance_meters, movement_type, movement_type_source, avg_gps_speed, max_gps_speed,
@@ -191,7 +195,6 @@ public class GeoPulseTimelineSnapshotImporter {
                                     :altitudeSustainedHeightMeters, :altitudeVerticalSpeedP90, :altitudeSampleCount,
                                     CAST(:explanation AS jsonb), :createdAt, :lastUpdated)
                             ON CONFLICT (id) DO UPDATE SET
-                                user_id = EXCLUDED.user_id,
                                 timestamp = EXCLUDED.timestamp,
                                 trip_duration = EXCLUDED.trip_duration,
                                 start_point = EXCLUDED.start_point,
@@ -214,6 +217,7 @@ public class GeoPulseTimelineSnapshotImporter {
                                 explanation = EXCLUDED.explanation,
                                 created_at = EXCLUDED.created_at,
                                 last_updated = EXCLUDED.last_updated
+                            WHERE timeline_trips.user_id = EXCLUDED.user_id
                             """)
                     .unwrap(NativeQuery.class)
                     .setParameter("altitudeSustainedHeightMeters", dto.getAltitudeSustainedHeightMeters(),
@@ -244,6 +248,10 @@ public class GeoPulseTimelineSnapshotImporter {
                     .setParameter("createdAt", Instant.now())
                     .setParameter("lastUpdated", Instant.now())
                     .executeUpdate();
+            if (written == 0) {
+                logRowOwnedByAnotherUser("timeline_trips", dto.getId(), user.getId());
+                continue;
+            }
 
             referenceMaps.timelineTripIds.put(dto.getId(), dto.getId());
             imported++;
@@ -265,18 +273,18 @@ public class GeoPulseTimelineSnapshotImporter {
                 continue;
             }
 
-            entityManager.createNativeQuery("""
+            int written = entityManager.createNativeQuery("""
                             INSERT INTO timeline_data_gaps
                             (id, user_id, start_time, end_time, duration_seconds, created_at, explanation)
                             VALUES (:id, :userId, :startTime, :endTime, :durationSeconds, :createdAt,
                                     CAST(:explanation AS jsonb))
                             ON CONFLICT (id) DO UPDATE SET
-                                user_id = EXCLUDED.user_id,
                                 start_time = EXCLUDED.start_time,
                                 end_time = EXCLUDED.end_time,
                                 duration_seconds = EXCLUDED.duration_seconds,
                                 created_at = EXCLUDED.created_at,
                                 explanation = EXCLUDED.explanation
+                            WHERE timeline_data_gaps.user_id = EXCLUDED.user_id
                             """)
                     .unwrap(NativeQuery.class)
                     .setParameter("explanation", explanationJson(dto.getExplanation()), StandardBasicTypes.STRING)
@@ -287,11 +295,23 @@ public class GeoPulseTimelineSnapshotImporter {
                     .setParameter("durationSeconds", Math.max(1L, dto.getDurationSeconds()))
                     .setParameter("createdAt", defaultInstant(dto.getCreatedAt()))
                     .executeUpdate();
+            if (written == 0) {
+                logRowOwnedByAnotherUser("timeline_data_gaps", dto.getId(), user.getId());
+                continue;
+            }
 
             referenceMaps.timelineDataGapIds.put(dto.getId(), dto.getId());
             imported++;
         }
         return imported;
+    }
+
+    /**
+     * Ids in the archive are global, so one can already belong to another user. The upserts only update rows the
+     * importing user owns; such a row is left alone and dropped from the restore.
+     */
+    private static void logRowOwnedByAnotherUser(String table, long id, UUID userId) {
+        log.warn("Skipped {} row {} from the snapshot of user {}: the id belongs to another user", table, id, userId);
     }
 
     /** The stored explanation as JSON for a {@code jsonb} parameter, or null when the export has none. */
