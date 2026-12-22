@@ -1,8 +1,14 @@
 package org.github.tess1o.geopulse.immich.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.HttpClient;
+import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpMethod;
+import io.vertx.core.http.RequestOptions;
+import io.vertx.ext.web.client.HttpRequest;
 import io.vertx.ext.web.client.HttpResponse;
 import io.vertx.ext.web.client.WebClient;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -15,6 +21,7 @@ import org.github.tess1o.geopulse.immich.model.ImmichAsset;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchRequest;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchResponse;
 import org.github.tess1o.geopulse.immich.model.ImmichUser;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -22,6 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -29,6 +38,8 @@ import java.util.stream.Collectors;
 public class ImmichClient {
     private static final int DEFAULT_PAGE_SIZE = 500;
     private static final int MAX_PAGES = 1000;
+    private static final Pattern IMMICH_ID =
+            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     @Inject
     Vertx vertx;
@@ -52,48 +63,21 @@ public class ImmichClient {
     }
 
     public CompletableFuture<ImmichSearchResponse> searchAssets(String baseUrl, String apiKey, ImmichSearchRequest request) {
-        CompletableFuture<ImmichSearchResponse> future = new CompletableFuture<>();
-        long requestTimeoutMs = Math.max(searchTimeoutSeconds, 1) * 1000L;
-
+        Buffer body;
         try {
-            WebClient client = WebClient.create(vertx);
-            URI uri = URI.create(baseUrl);
-
-            String requestBody = objectMapper.writeValueAsString(request);
-
-            client
-                    .post(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
-                            uri.getHost(), "/api/search/metadata")
-                    .ssl(uri.getScheme().equals("https"))
-                    .timeout(requestTimeoutMs)
-                    .putHeader("Content-Type", "application/json")
-                    .putHeader("x-api-key", apiKey)
-                    .sendBuffer(Buffer.buffer(requestBody))
-                    .onComplete(ar -> {
-                        client.close();
-                        if (ar.succeeded()) {
-                            HttpResponse<Buffer> response = ar.result();
-                            if (response.statusCode() != 200) {
-                                future.completeExceptionally(new RuntimeException("Immich API error: " + response.statusCode() + " - " + response.bodyAsString()));
-                                return;
-                            }
-                            try {
-                                ImmichSearchResponse searchResponse = objectMapper.readValue(response.bodyAsString(), ImmichSearchResponse.class);
-                                future.complete(searchResponse);
-                            } catch (Exception e) {
-                                future.completeExceptionally(new RuntimeException("Failed to parse Immich response", e));
-                            }
-                        } else {
-                            future.completeExceptionally(ar.cause());
-                        }
-                    });
-
+            body = Buffer.buffer(objectMapper.writeValueAsString(request));
         } catch (Exception e) {
-            log.error("Failed to search assets from Immich server {}: {}", baseUrl, e.getMessage(), e);
-            future.completeExceptionally(e);
+            return CompletableFuture.failedFuture(e);
         }
 
-        return future;
+        return send(HttpMethod.POST, baseUrl, apiKey, "/api/search/metadata", Math.max(searchTimeoutSeconds, 1) * 1000L, body)
+                .thenApply(response -> read(response, "Failed to parse Immich response",
+                        json -> objectMapper.readValue(json, ImmichSearchResponse.class)))
+                .whenComplete((ignored, throwable) -> {
+                    if (throwable != null) {
+                        log.error("Failed to search assets from Immich server {}: {}", baseUrl, throwable.getMessage());
+                    }
+                });
     }
 
     /** Completes with false when the page limit stopped the fetch before the last page. */
@@ -208,181 +192,149 @@ public class ImmichClient {
     }
 
     public CompletableFuture<List<ImmichAlbum>> listAlbums(String baseUrl, String apiKey) {
-        CompletableFuture<List<ImmichAlbum>> future = new CompletableFuture<>();
-
-        try {
-            WebClient client = WebClient.create(vertx);
-            URI uri = URI.create(baseUrl);
-
-            client
-                    .get(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
-                            uri.getHost(), "/api/albums")
-                    .ssl(uri.getScheme().equals("https"))
-                    .putHeader("x-api-key", apiKey)
-                    .send()
-                    .onComplete(ar -> {
-                        client.close();
-                        if (ar.succeeded()) {
-                            HttpResponse<Buffer> response = ar.result();
-                            if (response.statusCode() != 200) {
-                                future.completeExceptionally(new RuntimeException("Immich API error: " + response.statusCode() + " - " + response.bodyAsString()));
-                                return;
-                            }
-                            try {
-                                List<ImmichAlbum> albums = objectMapper.readValue(response.bodyAsString(),
-                                        objectMapper.getTypeFactory().constructCollectionType(List.class, ImmichAlbum.class));
-                                future.complete(albums);
-                            } catch (Exception e) {
-                                future.completeExceptionally(new RuntimeException("Failed to parse Immich albums response", e));
-                            }
-                        } else {
-                            future.completeExceptionally(ar.cause());
-                        }
-                    });
-
-        } catch (Exception e) {
-            log.error("Failed to list albums from Immich server {}: {}", baseUrl, e.getMessage(), e);
-            future.completeExceptionally(e);
-        }
-
-        return future;
+        return send(HttpMethod.GET, baseUrl, apiKey, "/api/albums", 0, null)
+                .thenApply(response -> read(response, "Failed to parse Immich albums response",
+                        json -> objectMapper.readValue(json,
+                                objectMapper.getTypeFactory().constructCollectionType(List.class, ImmichAlbum.class))));
     }
 
     /** The ID of the Immich user the API key belongs to. */
     public CompletableFuture<String> getCurrentUserId(String baseUrl, String apiKey) {
-        CompletableFuture<String> future = new CompletableFuture<>();
-
-        try {
-            WebClient client = WebClient.create(vertx);
-            URI uri = URI.create(baseUrl);
-
-            client
-                    .get(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
-                            uri.getHost(), "/api/users/me")
-                    .ssl(uri.getScheme().equals("https"))
-                    .timeout(Math.max(searchTimeoutSeconds, 1) * 1000L)
-                    .putHeader("x-api-key", apiKey)
-                    .send()
-                    .onComplete(ar -> {
-                        client.close();
-                        if (ar.succeeded()) {
-                            HttpResponse<Buffer> response = ar.result();
-                            if (response.statusCode() != 200) {
-                                future.completeExceptionally(new RuntimeException("Immich API error: " + response.statusCode() + " - " + response.bodyAsString()));
-                                return;
-                            }
-                            try {
-                                ImmichUser user = objectMapper.readValue(response.bodyAsString(), ImmichUser.class);
-                                if (user.getId() == null || user.getId().isBlank()) {
-                                    future.completeExceptionally(new RuntimeException("Immich user response has no id"));
-                                    return;
-                                }
-                                future.complete(user.getId());
-                            } catch (Exception e) {
-                                future.completeExceptionally(new RuntimeException("Failed to parse Immich user response", e));
-                            }
-                        } else {
-                            future.completeExceptionally(ar.cause());
-                        }
-                    });
-
-        } catch (Exception e) {
-            log.error("Failed to get the current user from Immich server {}: {}", baseUrl, e.getMessage(), e);
-            future.completeExceptionally(e);
-        }
-
-        return future;
+        return send(HttpMethod.GET, baseUrl, apiKey, "/api/users/me", Math.max(searchTimeoutSeconds, 1) * 1000L, null)
+                .thenApply(response -> {
+                    ImmichUser user = read(response, "Failed to parse Immich user response",
+                            json -> objectMapper.readValue(json, ImmichUser.class));
+                    if (user.getId() == null || user.getId().isBlank()) {
+                        throw new IllegalStateException("Immich user response has no id");
+                    }
+                    return user.getId();
+                });
     }
 
     public CompletableFuture<Set<String>> getAlbumAssetIds(String baseUrl, String apiKey, String albumId) {
-        CompletableFuture<Set<String>> future = new CompletableFuture<>();
-
-        try {
-            WebClient client = WebClient.create(vertx);
-            URI uri = URI.create(baseUrl);
-
-            client
-                    .get(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
-                            uri.getHost(), "/api/albums/" + albumId)
-                    .ssl(uri.getScheme().equals("https"))
-                    .putHeader("x-api-key", apiKey)
-                    .send()
-                    .onComplete(ar -> {
-                        client.close();
-                        if (ar.succeeded()) {
-                            HttpResponse<Buffer> response = ar.result();
-                            if (response.statusCode() != 200) {
-                                future.completeExceptionally(new RuntimeException("Immich API error: " + response.statusCode() + " - " + response.bodyAsString()));
-                                return;
-                            }
-                            try {
-                                ImmichAlbumDetail album = objectMapper.readValue(response.bodyAsString(), ImmichAlbumDetail.class);
-                                Set<String> assetIds = album.getAssets() == null
-                                        ? Collections.emptySet()
-                                        : album.getAssets().stream().map(ImmichAsset::getId).collect(Collectors.toSet());
-                                future.complete(assetIds);
-                            } catch (Exception e) {
-                                future.completeExceptionally(new RuntimeException("Failed to parse Immich album response", e));
-                            }
-                        } else {
-                            future.completeExceptionally(ar.cause());
-                        }
-                    });
-
-        } catch (Exception e) {
-            log.error("Failed to get album {} from Immich server {}: {}", albumId, baseUrl, e.getMessage(), e);
-            future.completeExceptionally(e);
+        if (!isImmichId(albumId)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Immich album ID"));
         }
-
-        return future;
+        return send(HttpMethod.GET, baseUrl, apiKey, "/api/albums/" + albumId, 0, null)
+                .thenApply(response -> {
+                    ImmichAlbumDetail album = read(response, "Failed to parse Immich album response",
+                            json -> objectMapper.readValue(json, ImmichAlbumDetail.class));
+                    return album.getAssets() == null
+                            ? Collections.<String>emptySet()
+                            : album.getAssets().stream().map(ImmichAsset::getId).collect(Collectors.toSet());
+                });
     }
 
     public CompletableFuture<byte[]> getThumbnail(String baseUrl, String apiKey, String assetId) {
-        return getAssetBytes(baseUrl, apiKey, assetId, "/api/assets/" + assetId + "/thumbnail?size=thumbnail");
+        return getAssetBytes(baseUrl, apiKey, assetId, "/thumbnail?size=thumbnail");
     }
 
     public CompletableFuture<byte[]> getPreview(String baseUrl, String apiKey, String assetId) {
-        return getAssetBytes(baseUrl, apiKey, assetId, "/api/assets/" + assetId + "/thumbnail?size=preview");
+        return getAssetBytes(baseUrl, apiKey, assetId, "/thumbnail?size=preview");
     }
 
     public CompletableFuture<byte[]> getOriginal(String baseUrl, String apiKey, String assetId) {
-        return getAssetBytes(baseUrl, apiKey, assetId, "/api/assets/" + assetId + "/original");
+        return getAssetBytes(baseUrl, apiKey, assetId, "/original");
     }
 
-    private CompletableFuture<byte[]> getAssetBytes(String baseUrl, String apiKey, String assetId, String path) {
-        CompletableFuture<byte[]> future = new CompletableFuture<>();
+    /** Immich asset and album IDs are UUIDs; anything else could rewrite the path or query of the upstream request. */
+    public static boolean isImmichId(String id) {
+        return id != null && IMMICH_ID.matcher(id).matches();
+    }
 
+    private CompletableFuture<byte[]> getAssetBytes(String baseUrl, String apiKey, String assetId, String variant) {
+        if (!isImmichId(assetId)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Immich asset ID"));
+        }
+        return send(HttpMethod.GET, baseUrl, apiKey, "/api/assets/" + assetId + variant,
+                Math.max(assetTimeoutSeconds, 1) * 1000L, null)
+                .thenApply(response -> {
+                    if (response.statusCode() != 200) {
+                        throw new ImmichApiException(response.statusCode());
+                    }
+                    return response.bodyAsBuffer().getBytes();
+                })
+                .whenComplete((ignored, throwable) -> {
+                    if (throwable != null) {
+                        log.error("Failed to get asset {} from Immich server {}: {}", assetId, baseUrl, throwable.getMessage());
+                    }
+                });
+    }
+
+    /**
+     * Sends one request to the user's Immich server. The server URL and every redirect target are checked against
+     * {@link OutboundUrlPolicy}, and a non-200 response is left to the caller, whose errors carry only the status.
+     */
+    private CompletableFuture<HttpResponse<Buffer>> send(
+            HttpMethod method, String baseUrl, String apiKey, String path, long timeoutMs, Buffer body) {
+        CompletableFuture<HttpResponse<Buffer>> future = new CompletableFuture<>();
         try {
-            WebClient client = WebClient.create(vertx);
             URI uri = URI.create(baseUrl);
+            boolean https = "https".equals(uri.getScheme());
+            int port = uri.getPort() == -1 ? (https ? 443 : 80) : uri.getPort();
 
-            client
-                    .get(uri.getPort() == -1 ? (uri.getScheme().equals("https") ? 443 : 80) : uri.getPort(),
-                            uri.getHost(), path)
-                    .ssl(uri.getScheme().equals("https"))
-                    .timeout(Math.max(assetTimeoutSeconds, 1) * 1000L)
-                    .putHeader("x-api-key", apiKey)
-                    .send()
-                    .onComplete(ar -> {
-                        client.close();
-                        if (ar.succeeded()) {
-                            HttpResponse<Buffer> response = ar.result();
-                            if (response.statusCode() == 200) {
-                                future.complete(response.bodyAsBuffer().getBytes());
-                            } else {
-                                future.completeExceptionally(new RuntimeException("Failed to get asset: " + response.statusCode()));
+            vertx.executeBlocking(() -> {
+                        OutboundUrlPolicy.requireAllowedUrl(baseUrl);
+                        return null;
+                    }, false)
+                    .compose(ignored -> {
+                        WebClient client = redirectCheckingClient();
+                        try {
+                            HttpRequest<Buffer> request = client.request(method, port, uri.getHost(), path)
+                                    .ssl(https)
+                                    .putHeader("x-api-key", apiKey);
+                            if (timeoutMs > 0) {
+                                request.timeout(timeoutMs);
                             }
+                            Future<HttpResponse<Buffer>> response = body == null
+                                    ? request.send()
+                                    : request.putHeader("Content-Type", "application/json").sendBuffer(body);
+                            return response.onComplete(done -> client.close());
+                        } catch (RuntimeException e) {
+                            client.close();
+                            throw e;
+                        }
+                    })
+                    .onComplete(ar -> {
+                        if (ar.succeeded()) {
+                            future.complete(ar.result());
                         } else {
-                            log.error("Failed to get asset {} from Immich server {}: {}", assetId, baseUrl, ar.cause().getMessage(), ar.cause());
                             future.completeExceptionally(ar.cause());
                         }
                     });
-
         } catch (Exception e) {
-            log.error("Failed to get asset {} from Immich server {}: {}", assetId, baseUrl, e.getMessage(), e);
             future.completeExceptionally(e);
         }
-
         return future;
+    }
+
+    /** Follows redirects as Vert.x does by default, but refuses any redirect target the policy does not allow. */
+    private WebClient redirectCheckingClient() {
+        HttpClient httpClient = vertx.createHttpClient();
+        Function<HttpClientResponse, Future<RequestOptions>> followRedirect = httpClient.redirectHandler();
+        httpClient.redirectHandler(response -> {
+            Future<RequestOptions> next = followRedirect.apply(response);
+            return next == null ? null : next.compose(options -> vertx.executeBlocking(() -> {
+                OutboundUrlPolicy.requireAllowedHost(options.getHost());
+                return options;
+            }, false));
+        });
+        return WebClient.wrap(httpClient);
+    }
+
+    @FunctionalInterface
+    private interface BodyReader<T> {
+        T read(String body) throws Exception;
+    }
+
+    private static <T> T read(HttpResponse<Buffer> response, String parseError, BodyReader<T> reader) {
+        if (response.statusCode() != 200) {
+            throw new ImmichApiException(response.statusCode());
+        }
+        try {
+            return reader.read(response.bodyAsString());
+        } catch (Exception e) {
+            throw new IllegalStateException(parseError, e);
+        }
     }
 }

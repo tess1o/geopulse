@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.notes.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,7 @@ import org.github.tess1o.geopulse.notes.model.TestMemosConnectionRequest;
 import org.github.tess1o.geopulse.notes.model.TestMemosConnectionResponse;
 import org.github.tess1o.geopulse.notes.model.MemosConnectionStatus;
 import org.github.tess1o.geopulse.notes.model.UpdateMemosConfigRequest;
+import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.repository.UserRepository;
 
@@ -180,6 +182,9 @@ public class MemosNoteService {
 
         String serverUrl = preferencesService.normalizeServerUrl(request.getServerUrl());
         boolean enabled = Boolean.TRUE.equals(request.getEnabled());
+        if (serverUrl != null && !serverUrl.isBlank()) {
+            OutboundUrlPolicy.requireAllowedUrl(serverUrl);
+        }
         if (enabled && (serverUrl == null || serverUrl.isBlank())) {
             throw new IllegalArgumentException("Server URL is required when Memos integration is enabled");
         }
@@ -265,8 +270,18 @@ public class MemosNoteService {
             return CompletableFuture.completedFuture(TestMemosConnectionResponse.builder()
                     .success(false)
                     .status(MemosConnectionStatus.CONNECTION_FAILED)
-                    .details(e.getMessage())
+                    .details(connectionFailureDetails(e))
                     .build());
         }
+    }
+
+    /** A response that is not valid JSON would otherwise be quoted back through the parser's error message. */
+    private static String connectionFailureDetails(Exception e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof JsonProcessingException) {
+                return "The server did not return a Memos API response";
+            }
+        }
+        return e.getMessage();
     }
 }
