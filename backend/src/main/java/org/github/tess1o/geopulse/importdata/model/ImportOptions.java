@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.importdata.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
@@ -47,10 +48,12 @@ public class ImportOptions {
     private boolean clearDataBeforeImport = false;
 
     /**
-     * Full admin backup restore mode. When true, timeline rows from the export
-     * are restored as a snapshot and raw GPS import must not trigger timeline
-     * regeneration when timeline data is present.
+     * Snapshot restore mode. When true, timeline rows from the export are restored
+     * with their stored ids instead of being regenerated, and raw GPS import must not
+     * trigger timeline regeneration when timeline data is present.
+     * Server-internal: it writes rows by the ids in the archive, so it is never read from a request.
      */
+    @JsonIgnore
     @Schema(hidden = true)
     private boolean snapshotRestore = false;
 
