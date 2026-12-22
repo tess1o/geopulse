@@ -22,6 +22,7 @@ import org.github.tess1o.geopulse.auth.oidc.repository.UserOidcConnectionReposit
 import org.github.tess1o.geopulse.admin.model.Role;
 import org.github.tess1o.geopulse.admin.service.AdminBootstrapService;
 import org.github.tess1o.geopulse.admin.service.SystemSettingsService;
+import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.shared.security.CryptoUtils;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.service.UserService;
@@ -35,6 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.OIDC_ACCOUNT_LINKING_FAILED;
 
 @ApplicationScoped
 @Slf4j
@@ -318,6 +321,8 @@ public class OidcAuthenticationService {
         } catch (OidcAccountLinkingRequiredException e) {
             // Re-throw the linking exception so the REST controller can handle it properly
             throw e;
+        } catch (GeoPulseException e) {
+            throw e;
         } catch (Exception e) {
             log.error("OIDC callback failed: {}", e.getMessage());
             throw new OIDCAuthFailedException("OIDC authentication failed.", e);
@@ -450,7 +455,7 @@ public class OidcAuthenticationService {
 
         // Check if this is a verification-for-linking flow (has linking token)
         if (sessionState.getLinkingToken() != null) {
-            return handleLinkingVerification(user, sessionState);
+            return handleLinkingVerification(user, userInfo, sessionState);
         }
 
         // Regular linking flow - link the current provider
@@ -472,11 +477,26 @@ public class OidcAuthenticationService {
         return user;
     }
 
-    private UserEntity handleLinkingVerification(UserEntity user, OidcSessionStateEntity sessionState) {
-        // Get the original linking data
+    private UserEntity handleLinkingVerification(UserEntity user, OidcUserInfo verifiedUserInfo,
+                                                 OidcSessionStateEntity sessionState) {
+        // Get the original linking data. A rejected verification consumes the token too: the user starts over.
         OidcLinkingTokenService.LinkingTokenData tokenData = linkingTokenService.validateAndConsumeToken(sessionState.getLinkingToken());
         if (tokenData == null) {
-            throw new IllegalArgumentException("Invalid linking token during verification");
+            throw new GeoPulseException(OIDC_ACCOUNT_LINKING_FAILED, "Invalid or expired linking token");
+        }
+
+        // The verification proves ownership only if the identity that just signed in is the one already linked to
+        // this account; anyone else with an account at the same provider would pass otherwise.
+        String verifiedSubject = verifiedUserInfo.getSubject();
+        boolean ownsAccount = verifiedSubject != null && !verifiedSubject.isBlank()
+                && connectionRepository.findByProviderNameAndExternalUserId(sessionState.getProviderName(), verifiedSubject)
+                .map(connection -> connection.getUserId().equals(user.getId()))
+                .orElse(false);
+        if (!ownsAccount) {
+            log.warn("Rejected OIDC account linking for user {}: the {} identity used for verification is not linked to it",
+                    user.getId(), sessionState.getProviderName());
+            throw new GeoPulseException(OIDC_ACCOUNT_LINKING_FAILED,
+                    "Sign in with the " + sessionState.getProviderName() + " account already linked to this account");
         }
 
         // Link the ORIGINAL provider, not the verification provider.

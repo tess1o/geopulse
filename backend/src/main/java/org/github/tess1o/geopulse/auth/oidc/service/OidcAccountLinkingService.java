@@ -128,11 +128,12 @@ public class OidcAccountLinkingService {
             tokenData.originalUserInfo()
         );
         
-        // Initiate OIDC login for verification with linking context
+        // Initiate OIDC login for verification with linking context. No redirect: the web app picks its usual
+        // landing page once linking completes.
         return oidcAuthenticationService.initiateLogin(
             request.getVerificationProvider(),
             user.getId(),
-            "linking-verification", // Special redirect to handle linking completion
+            null,
             newLinkingToken // Pass the linking token to preserve context
         );
     }

@@ -502,7 +502,8 @@ export const useAuthStore = defineStore('auth', {
                 return this.consumeBrowserAuthResponse(response)
             } catch (error) {
                 if (error?.response?.data?.code === 'OIDC_ACCOUNT_LINKING_REQUIRED') {
-                    this.accountLinking = error.response.data.linking || null
+                    const problem = error.response.data
+                    this.accountLinking = problem.parameters?.linking || problem.linking || null
                 }
                 if (!shouldPreserveCachedProfile(error)) {
                     this.clearUser()
