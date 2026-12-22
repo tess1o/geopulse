@@ -47,9 +47,7 @@ export default {
         exportingGeofencingRules: 'Geofencingregels exporteren...',
         exportingNotes: 'Notities exporteren...',
         exportingWeatherSamples: 'Weergedempte gegevens exporteren...',
-        exportingMapMatchingData: 'Map matchingdata exporteren...',
-        exportingFriends: 'Vrienden exporteren...',
-        exportingFriendPermissions: 'Vriendenmachtigingen exporteren...'
+        exportingMapMatchingData: 'Map matchingdata exporteren...'
     }
 }
 

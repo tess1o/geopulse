@@ -115,6 +115,12 @@ class ExportContractTest {
         assertProblemEnvelope(authenticated(ownerToken).body(unknownDataType).when().post(EXPORTS),
                 400, "INVALID_EXPORT_REQUEST");
 
+        // Friends and sharing permissions are no longer exported; asking for them is like any unknown type.
+        Map<String, Object> removedDataTypes = exportBody();
+        removedDataTypes.put("dataTypes", List.of("rawgps", "friends", "friendpermissions"));
+        assertProblemEnvelope(authenticated(ownerToken).body(removedDataTypes).when().post(EXPORTS),
+                400, "INVALID_EXPORT_REQUEST");
+
         Map<String, Object> noRange = new HashMap<>();
         noRange.put("format", "gpx");
         assertProblemEnvelope(authenticated(ownerToken).body(noRange).when().post(EXPORTS),

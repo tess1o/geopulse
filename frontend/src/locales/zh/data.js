@@ -355,14 +355,6 @@ export default {
             label: "地图匹配",
             description: "已完成地图匹配的时间线行程路线缓存"
         },
-        friends: {
-            label: "好友",
-            description: "有方向的好友关系"
-        },
-        friendpermissions: {
-            label: "好友权限",
-            description: "时间线和实时位置的分享权限"
-        },
         statistics: {
             label: "统计信息"
         },

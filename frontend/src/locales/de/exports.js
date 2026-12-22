@@ -44,8 +44,6 @@ export default {
         exportingGeofencingRules: 'Geofence-Regeln werden exportiert …',
         exportingNotes: 'Notizen werden exportiert …',
         exportingWeatherSamples: 'Wetterdaten werden exportiert …',
-        exportingMapMatchingData: 'Daten des Kartenabgleichs werden exportiert …',
-        exportingFriends: 'Freunde werden exportiert …',
-        exportingFriendPermissions: 'Freigaben für Freunde werden exportiert …'
+        exportingMapMatchingData: 'Daten des Kartenabgleichs werden exportiert …'
     }
 }

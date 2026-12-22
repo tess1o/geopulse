@@ -355,14 +355,6 @@ export default {
             "label": "Kartenabgleich",
             "description": "Zwischenspeicher der angepassten Routen für Strecken in der Zeitleiste"
         },
-        "friends": {
-            "label": "Freunde",
-            "description": "Freundschaftsbeziehungen (jeweils in eine Richtung)"
-        },
-        "friendpermissions": {
-            "label": "Freigaben für Freunde",
-            "description": "Freigaben für Zeitleiste und Live-Standort"
-        },
         "statistics": {
             "label": "Statistiken"
         },

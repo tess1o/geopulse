@@ -318,8 +318,6 @@ export default {
         notes: { label: 'Примітки хронології', description: 'Примітки GeoPulse, прикріплені до місць і дат хронології' },
         weathersamples: { label: 'Зразки погоди', description: 'Отримані спостереження погоди у вибраному діапазоні' },
         mapmatching: { label: 'Зіставлення з картою', description: 'Кеш зіставлених маршрутів для поїздок хронології' },
-        friends: { label: 'Друзі', description: 'Спрямовані стосунки дружби' },
-        friendpermissions: { label: 'Дозволи друзів', description: 'Дозволи на надання доступу до хронології та поточного місцезнаходження' },
         statistics: { label: 'Статистика' },
         mapmatchingImportDescription: 'Відновлює кеш зіставлених маршрутів для поїздок хронології'
     },

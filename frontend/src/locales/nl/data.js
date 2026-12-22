@@ -318,8 +318,6 @@ export default {
         notes: { label: 'Tijdlijnnotities', description: 'GeoPulse-notities gekoppeld aan tijdlijnplaatsen en datums' },
         weathersamples: { label: 'Weermonsters', description: 'Opgehaalde weergegevens in het geselecteerde bereik' },
         mapmatching: { label: 'Map Matching', description: 'Voltooide afgestemde route-cache voor tijdlijnreizen' },
-        friends: { label: 'Vrienden', description: 'Gerichte vriendschapsrelaties' },
-        friendpermissions: { label: 'Vriendenmachtigingen', description: 'Tijdlijn- en live locatiegedeelingsmachtigingen' },
         statistics: { label: 'Statistieken' },
         mapmatchingImportDescription: 'Herstelt voltooide afgestemde route-cache voor tijdlijnreizen'
     },

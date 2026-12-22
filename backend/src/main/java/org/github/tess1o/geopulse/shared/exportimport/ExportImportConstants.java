@@ -32,13 +32,11 @@ public final class ExportImportConstants {
         public static final String NOTES = "notes";
         public static final String WEATHER_SAMPLES = "weathersamples";
         public static final String MAP_MATCHING = "mapmatching";
-        public static final String FRIENDS = "friends";
-        public static final String FRIEND_PERMISSIONS = "friendpermissions";
 
         public static final Set<String> ALL = Set.of(
                 RAW_GPS, TIMELINE, DATA_GAPS, FAVORITES, USER_INFO, LOCATION_SOURCES, REVERSE_GEOCODING_LOCATION,
                 TIMELINE_LABELS, TIMELINE_EDITS, TRIP_WORKSPACE, NOTIFICATION_TEMPLATES, GEOFENCING, NOTES,
-                WEATHER_SAMPLES, MAP_MATCHING, FRIENDS, FRIEND_PERMISSIONS);
+                WEATHER_SAMPLES, MAP_MATCHING);
     }
 
     /**
@@ -62,8 +60,9 @@ public final class ExportImportConstants {
         public static final String NOTES = "notes.json";
         public static final String WEATHER_SAMPLES = "weather-samples.json";
         public static final String MAP_MATCHING = "map-matching.json";
-        public static final String FRIENDS = "friends.json";
-        public static final String FRIEND_PERMISSIONS = "friend-permissions.json";
+        /** Written by exports before friends and sharing permissions were dropped; skipped on import. */
+        public static final String LEGACY_FRIENDS = "friends.json";
+        public static final String LEGACY_FRIEND_PERMISSIONS = "friend-permissions.json";
     }
 
     /**

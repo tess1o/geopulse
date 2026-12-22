@@ -319,8 +319,6 @@ export default {
         notes: { label: 'Timeline Notes', description: 'GeoPulse notes attached to timeline places and dates' },
         weathersamples: { label: 'Weather Samples', description: 'Fetched weather observations in the selected range' },
         mapmatching: { label: 'Map Matching', description: 'Completed matched route cache for timeline trips' },
-        friends: { label: 'Friends', description: 'Directed friend relationships' },
-        friendpermissions: { label: 'Friend Permissions', description: 'Timeline and live location sharing permissions' },
         statistics: { label: 'Statistics' },
         mapmatchingImportDescription: 'Restores completed matched route cache for timeline trips'
     },
