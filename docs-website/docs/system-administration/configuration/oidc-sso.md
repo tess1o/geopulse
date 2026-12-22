@@ -443,15 +443,17 @@ When a user tries to login via OIDC with an email that already exists in GeoPuls
 By default (`GEOPULSE_OIDC_AUTO_LINK_ACCOUNTS=false`), GeoPulse requires manual verification before linking a new OIDC provider to an existing account. The user must verify their identity through:
 
 - **Password verification**: If the account has a password set
-- **OIDC verification**: Login via an already-linked OIDC provider
+- **OIDC verification**: Sign in with the provider account that is already linked to the GeoPulse account. Signing in at that provider with any other account is rejected, and the user has to start over from the login page.
 
 This is the **recommended security setting for public-facing deployments** or when you don't fully control the OIDC providers.
 
 **Example scenario:**
 1. User has account with email `user@example.com` created via password registration
 2. User tries to login via Google OIDC with the same email `user@example.com`
-3. System prompts user to verify identity (enter password OR login via another linked OIDC provider)
+3. System prompts user to verify identity (enter password OR sign in with the account already linked at another OIDC provider)
 4. After verification, Google is linked to the account
+
+If the account is already linked to the same provider with a different subject (for example after the provider was migrated), the user verifies by signing in with the old provider account, and the link moves to the new subject.
 
 ### Auto-Link Enabled
 
@@ -461,6 +463,7 @@ When `GEOPULSE_OIDC_AUTO_LINK_ACCOUNTS=true`, the system automatically links OID
 - Only enable this if you **fully trust your OIDC providers** to verify email ownership
 - Recommended **only for self-hosted environments** with centralized SSO (Keycloak, Authentik, etc.)
 - If an attacker can control an OIDC provider or compromise one, they could gain access to any account by claiming the email
+- GeoPulse trusts the email in the ID token as is; it does not require the `email_verified` claim. Do not enable auto-link for a provider that lets users set or change their own email address without verifying it
 
 **Use cases for enabling auto-link:**
 - Self-hosted environments with enterprise SSO
@@ -618,5 +621,6 @@ For more details on Helm configuration, see the [Helm Configuration Guide](/docs
 **Account linking errors:**
 
 - If auto-link is disabled, users must verify identity before linking new OIDC providers
+- "Sign in with the ... account already linked to this account": the user verified with a different account at the linked provider than the one linked to GeoPulse. Sign in from the login page again and verify with the linked account, or with the password
 - Check that the email from OIDC provider matches the existing account email exactly
 - Review application logs for security warnings related to account linking

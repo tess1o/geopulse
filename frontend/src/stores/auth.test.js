@@ -33,6 +33,7 @@ import { useDigestStore } from './digest'
 vi.mock('../utils/apiService', () => ({
   default: {
     get: vi.fn(),
+    post: vi.fn(),
     logout: vi.fn(),
     put: vi.fn(),
     patch: vi.fn(),
@@ -393,5 +394,44 @@ describe('auth store cached profile reconciliation', () => {
     // rather than assume it has landed synchronously.
     await vi.waitFor(() => expect(i18n.global.locale.value).toBe('uk'))
     expect(authStore.isAuthenticated).toBe(false)
+  })
+})
+
+describe('auth store OIDC account linking', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    vi.clearAllMocks()
+  })
+
+  const linking = {
+    email: 'regular@example.com',
+    newProvider: 'other',
+    linkingToken: 'linking-token',
+    verificationMethods: { password: true, oidcProviders: ['corp'] }
+  }
+
+  const linkingRequired = (body) => Object.assign(new Error('Account linking required'), {
+    response: { status: 409, data: { code: 'OIDC_ACCOUNT_LINKING_REQUIRED', ...body } }
+  })
+
+  it('reads the linking details from the error parameters', async () => {
+    apiService.post.mockRejectedValue(linkingRequired({ parameters: { linking } }))
+    const authStore = useAuthStore()
+
+    await expect(authStore.handleOidcCallback('code', 'state')).rejects.toMatchObject({
+      code: 'OIDC_ACCOUNT_LINKING_REQUIRED'
+    })
+
+    expect(authStore.accountLinking).toEqual(linking)
+  })
+
+  it('still reads linking details sent at the top level', async () => {
+    apiService.post.mockRejectedValue(linkingRequired({ linking }))
+    const authStore = useAuthStore()
+
+    await expect(authStore.handleOidcCallback('code', 'state')).rejects.toBeTruthy()
+
+    expect(authStore.accountLinking).toEqual(linking)
   })
 })

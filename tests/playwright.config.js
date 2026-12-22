@@ -60,6 +60,7 @@ const isolatedSpecs = [
 // break every other spec's password sign-in, so they run in their own project after all the others.
 const oidcSpecs = [
   '**/oidc-auto-launch.spec.js',
+  '**/oidc-account-linking.spec.js',
 ];
 
 // The backend reaches the fake OIDC provider (demo-integrations) by its compose service name, and so must
@@ -163,11 +164,13 @@ export default defineConfig({
 
     {
       // Runs once the projects above have finished (a failure there skips it), one test at a time:
-      // each test owns the global auth settings while it runs.
+      // each test owns the global auth settings while it runs. One worker, so the spec files do not
+      // overlap either.
       name: 'chromium-oidc',
       testMatch: oidcSpecs,
       dependencies: ['chromium', 'chromium-vector', 'chromium-timeline-vector', 'chromium-timeline-mobile', ...(process.env.DEMO_BASE_URL ? ['chromium-timeline-demo'] : [])],
       fullyParallel: false,
+      workers: 1,
       use: {
         ...devices['Desktop Chrome'],
         mapMode: 'RASTER',
