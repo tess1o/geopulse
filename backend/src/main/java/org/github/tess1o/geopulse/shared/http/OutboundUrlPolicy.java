@@ -4,7 +4,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
-import java.util.Set;
+import java.util.List;
 
 /**
  * Decides whether GeoPulse may send a request to a server URL a user configured for an integration such as Immich,
@@ -14,14 +14,18 @@ import java.util.Set;
  */
 public final class OutboundUrlPolicy {
 
-    /** Cloud instance metadata endpoints: AWS EC2, ECS and EKS Pod Identity (IPv4 and IPv6), GCP, Azure, Alibaba. */
-    private static final Set<InetAddress> METADATA_ADDRESSES = Set.of(
-            literal("169.254.169.254"),
-            literal("169.254.170.2"),
-            literal("169.254.170.23"),
-            literal("100.100.100.200"),
-            literal("fd00:ec2::254"),
-            literal("fd00:ec2::23"));
+    /**
+     * Cloud instance metadata endpoints: AWS EC2, ECS and EKS Pod Identity (IPv4 and IPv6), GCP, Azure, Alibaba.
+     * Kept as text and parsed when checked: the native image initializes this class at build time, and InetAddress
+     * objects may not be stored in the image heap.
+     */
+    private static final List<String> METADATA_ADDRESSES = List.of(
+            "169.254.169.254",
+            "169.254.170.2",
+            "169.254.170.23",
+            "100.100.100.200",
+            "fd00:ec2::254",
+            "fd00:ec2::23");
 
     static final String METADATA_REJECTION = "This server address is not allowed: it points to a cloud metadata endpoint";
 
@@ -71,10 +75,19 @@ public final class OutboundUrlPolicy {
             return;
         }
         for (InetAddress address : addresses) {
-            if (METADATA_ADDRESSES.contains(address)) {
+            if (isMetadataAddress(address)) {
                 throw new OutboundUrlRejectedException(METADATA_REJECTION);
             }
         }
+    }
+
+    private static boolean isMetadataAddress(InetAddress address) {
+        for (String metadataAddress : METADATA_ADDRESSES) {
+            if (literal(metadataAddress).equals(address)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@link URI#getHost()} is null for names it considers invalid, such as Docker service names with underscores. */
