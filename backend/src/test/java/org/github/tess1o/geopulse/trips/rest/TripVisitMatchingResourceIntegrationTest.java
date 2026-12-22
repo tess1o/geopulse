@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.trips.rest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.auth.model.AuthResponse;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.UUID;
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 @QuarkusTest
 @QuarkusTestResource(value = PostgisTestResource.class)
@@ -102,7 +104,7 @@ class TripVisitMatchingResourceIntegrationTest {
     }
     @Test
     void getVisitSuggestions_shouldReturnStoredSuggestions() {
-        given()
+        JsonPath body = given()
                 .contentType(ContentType.JSON)
                 .header("Authorization", "Bearer " + accessToken)
                 .queryParam("applyAuto", true)
@@ -110,10 +112,13 @@ class TripVisitMatchingResourceIntegrationTest {
                 .get("/api/v1/trips/{tripId}/visit-suggestions", tripId)
                 .then()
                 .statusCode(200)
-                .body("[0].planItemId", equalTo(planItemId.intValue()))
-                .body("[0].matchedStayId", equalTo(stayId.intValue()))
                 .body("[0].decision", equalTo("AUTO_MATCHED"))
-                .body("[0].applied", equalTo(true));
+                .body("[0].applied", equalTo(true))
+                .extract().jsonPath();
+
+        // IDs are compared as longs: on a shared CI database they can be above Integer.MAX_VALUE.
+        assertThat(body.getLong("[0].planItemId")).isEqualTo(planItemId);
+        assertThat(body.getLong("[0].matchedStayId")).isEqualTo(stayId);
     }
     @Test
     void getVisitSuggestions_shouldReturnNotFoundForUnknownTrip() {
