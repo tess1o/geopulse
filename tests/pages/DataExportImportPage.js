@@ -71,9 +71,7 @@ export class DataExportImportPage {
           geofencing: '#geofencing',
           notes: '#notes',
           weathersamples: '#weathersamples',
-          mapmatching: '#mapmatching',
-          friends: '#friends',
-          friendpermissions: '#friendpermissions'
+          mapmatching: '#mapmatching'
         },
 
         // Date range
