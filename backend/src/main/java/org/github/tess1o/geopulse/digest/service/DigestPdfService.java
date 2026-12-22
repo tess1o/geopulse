@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.digest.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -11,7 +12,9 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
-import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.github.tess1o.geopulse.digest.model.ActivityChartData;
 import org.github.tess1o.geopulse.digest.model.DigestHighlight;
@@ -26,9 +29,9 @@ import org.github.tess1o.geopulse.statistics.model.TopPlace;
 import org.github.tess1o.geopulse.user.model.DistanceUnit;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 
-import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,12 +50,12 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class DigestPdfService {
     private static final float PAGE_MARGIN = 42;
-    private static final Color INK = new Color(30, 41, 59);
-    private static final Color MUTED = new Color(100, 116, 139);
-    private static final Color BRAND = new Color(37, 99, 235);
-    private static final Color WALK = new Color(16, 185, 129);
-    private static final Color AMBER = new Color(245, 158, 11);
-    private static final Color SURFACE = new Color(248, 250, 252);
+    private static final Rgb INK = new Rgb(30, 41, 59);
+    private static final Rgb MUTED = new Rgb(100, 116, 139);
+    private static final Rgb BRAND = new Rgb(37, 99, 235);
+    private static final Rgb WALK = new Rgb(16, 185, 129);
+    private static final Rgb AMBER = new Rgb(245, 158, 11);
+    private static final Rgb SURFACE = new Rgb(248, 250, 252);
     private static final int PHOTO_LIMIT = 6;
     private static final int PHOTO_CANDIDATE_LIMIT = 250;
 
@@ -103,14 +106,14 @@ public class DigestPdfService {
 
     private void drawHeader(PDPageContentStream stream, TimeDigest digest, UserEntity user, Fonts fonts, float width) throws Exception {
         float pageHeight = PDRectangle.A4.getHeight();
-        stream.setNonStrokingColor(BRAND);
+        BRAND.fill(stream);
         stream.addRect(0, pageHeight - 152, width, 152);
         stream.fill();
-        text(stream, "GEOPULSE REWIND", PAGE_MARGIN, pageHeight - 58, 10, fonts.bold, new Color(219, 234, 254));
-        text(stream, periodLabel(digest), PAGE_MARGIN, pageHeight - 98, 28, fonts.bold, Color.WHITE);
+        text(stream, "GEOPULSE REWIND", PAGE_MARGIN, pageHeight - 58, 10, fonts.bold, new Rgb(219, 234, 254));
+        text(stream, periodLabel(digest), PAGE_MARGIN, pageHeight - 98, 28, fonts.bold, Rgb.WHITE);
         String subtitle = formatDistance(digest.getMetrics().getTotalDistance(), user.getUiPreferences().getDistanceUnit()) + "  ·  "
                 + digest.getMetrics().getTripCount() + " trips  ·  " + digest.getMetrics().getActiveDays() + " active days";
-        text(stream, subtitle, PAGE_MARGIN, pageHeight - 123, 11, fonts.regular, new Color(219, 234, 254));
+        text(stream, subtitle, PAGE_MARGIN, pageHeight - 123, 11, fonts.regular, new Rgb(219, 234, 254));
     }
 
     private static String periodLabel(TimeDigest digest) {
@@ -153,7 +156,7 @@ public class DigestPdfService {
         float itemWidth = (width - PAGE_MARGIN * 2 - 20) / 3;
         for (int i = 0; i < items.size(); i++) {
             float x = PAGE_MARGIN + i * (itemWidth + 10);
-            fillRoundRect(stream, x, y - 60, itemWidth, 46, 5, new Color(239, 246, 255));
+            fillRoundRect(stream, x, y - 60, itemWidth, 46, 5, new Rgb(239, 246, 255));
             drawHighlightIcon(stream, i, x + 13, y - 31, metricColor(i));
             text(stream, items.get(i)[0], x + 28, y - 33, 8, fonts.bold, BRAND);
             text(stream, truncate(items.get(i)[1], 31), x + 12, y - 51, 9, fonts.regular, INK);
@@ -205,7 +208,7 @@ public class DigestPdfService {
         float chartY = 112;
         float chartWidth = width - PAGE_MARGIN - chartX;
         float chartHeight = 188;
-        stream.setStrokingColor(new Color(226, 232, 240));
+        new Rgb(226, 232, 240).stroke(stream);
         for (int tick = 0; tick <= 4; tick++) {
             float tickY = chartY + chartHeight * tick / 4;
             stream.moveTo(chartX, tickY);
@@ -241,7 +244,7 @@ public class DigestPdfService {
         int rank = 1;
         for (TopPlace place : places.stream().limit(5).toList()) {
             fillRoundRect(stream, x, y - 28, width, 32, 4, SURFACE);
-            fillRoundRect(stream, x + 10, y - 20, 14, 14, 7, new Color(219, 234, 254));
+            fillRoundRect(stream, x + 10, y - 20, 14, 14, 7, new Rgb(219, 234, 254));
             textCenter(stream, String.valueOf(rank++), x + 17, y - 16, 7, fonts.bold, BRAND);
             text(stream, truncate(safe(place.getName()), 27), x + 32, y - 15, 9, fonts.regular, INK);
             textRight(stream, place.getVisits() + " visits", x + width - 10, y - 15, 8, fonts.regular, MUTED);
@@ -255,7 +258,7 @@ public class DigestPdfService {
         text(stream, "Milestones", x, y, 13, fonts.bold, INK);
         y -= 39;
         for (Milestone milestone : milestones.stream().limit(4).toList()) {
-            fillRoundRect(stream, x, y - 34, width, 39, 4, new Color(255, 251, 235));
+            fillRoundRect(stream, x, y - 34, width, 39, 4, new Rgb(255, 251, 235));
             fillRoundRect(stream, x + 10, y - 20, 12, 12, 6, AMBER);
             text(stream, truncate(safe(milestone.getTitle().fallback()), 27), x + 30, y - 13, 9, fonts.bold, INK);
             text(stream, truncate(safe(milestone.getDescription().fallback()), 35), x + 30, y - 27, 7.5f, fonts.regular, MUTED);
@@ -269,7 +272,7 @@ public class DigestPdfService {
         float top = y - 34;
         float gap = 8;
         float availableWidth = width - PAGE_MARGIN * 2;
-        for (PhotoRow row : justifiedPhotoRows(document, photos, availableWidth, 120, gap)) {
+        for (PhotoRow row : justifiedPhotoRows(photos, availableWidth, 120, gap)) {
             float x = PAGE_MARGIN;
             float rowY = top - row.height();
             for (PhotoLayout item : row.photos()) {
@@ -280,8 +283,8 @@ public class DigestPdfService {
         }
     }
 
-    private List<PhotoRow> justifiedPhotoRows(PDDocument document, List<Photo> photos, float availableWidth, float targetHeight, float gap) {
-        List<PhotoAspect> photoAspects = photos.stream().map(photo -> new PhotoAspect(photo, photoAspectRatio(document, photo))).toList();
+    private List<PhotoRow> justifiedPhotoRows(List<Photo> photos, float availableWidth, float targetHeight, float gap) {
+        List<PhotoAspect> photoAspects = photos.stream().map(photo -> new PhotoAspect(photo, photoAspectRatio(photo))).toList();
         float totalRatio = (float) photoAspects.stream().mapToDouble(PhotoAspect::aspectRatio).sum();
         int rowCount = Math.max(1, (int) Math.ceil(totalRatio * targetHeight / availableWidth));
         float targetRatio = totalRatio / rowCount;
@@ -309,21 +312,57 @@ public class DigestPdfService {
         }).toList();
     }
 
-    private float photoAspectRatio(PDDocument document, Photo photo) {
-        try (ByteArrayInputStream image = new ByteArrayInputStream(photo.bytes())) {
-            PDImageXObject object = JPEGFactory.createFromStream(document, image);
-            return object.getHeight() > 0 ? (float) object.getWidth() / object.getHeight() : 4f / 3f;
+    private float photoAspectRatio(Photo photo) {
+        try {
+            JpegInfo info = JpegInfo.read(photo.bytes());
+            return (float) info.width() / info.height();
         } catch (Exception exception) {
             return 4f / 3f;
         }
     }
 
     private void drawPhoto(PDDocument document, PDPageContentStream stream, Photo photo, float x, float y, float width, float height) {
-        try (ByteArrayInputStream image = new ByteArrayInputStream(photo.bytes())) {
-            PDImageXObject object = JPEGFactory.createFromStream(document, image);
-            stream.drawImage(object, x, y, width, height);
+        try {
+            stream.drawImage(jpegImage(document, photo.bytes()), x, y, width, height);
         } catch (Exception exception) {
             log.debug("Skipping unreadable Immich preview in PDF", exception);
+        }
+    }
+
+    // Embeds the JPEG as is. PDFBox's JPEGFactory reads it with ImageIO, which the native image does not have (#744).
+    static PDImageXObject jpegImage(PDDocument document, byte[] jpeg) throws IOException {
+        JpegInfo info = JpegInfo.read(jpeg);
+        PDColorSpace colorSpace = switch (info.components()) {
+            case 1 -> PDDeviceGray.INSTANCE;
+            case 3 -> PDDeviceRGB.INSTANCE;
+            default -> throw new IOException("Unsupported JPEG with " + info.components() + " colour components");
+        };
+        return new PDImageXObject(document, new ByteArrayInputStream(jpeg), COSName.DCT_DECODE, info.width(), info.height(), info.bitsPerComponent(), colorSpace);
+    }
+
+    // Size and colour components from the JPEG's start-of-frame segment.
+    record JpegInfo(int width, int height, int components, int bitsPerComponent) {
+        static JpegInfo read(byte[] jpeg) throws IOException {
+            if (jpeg.length < 4 || (jpeg[0] & 0xFF) != 0xFF || (jpeg[1] & 0xFF) != 0xD8) throw new IOException("Not a JPEG");
+            int offset = 2;
+            while (offset + 3 < jpeg.length) {
+                if ((jpeg[offset] & 0xFF) != 0xFF) throw new IOException("Malformed JPEG marker at " + offset);
+                int marker = jpeg[offset + 1] & 0xFF;
+                if (marker == 0xFF) { offset++; continue; }
+                if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { offset += 2; continue; }
+                if (marker == 0xD9 || marker == 0xDA) break;
+                int length = ((jpeg[offset + 2] & 0xFF) << 8) | (jpeg[offset + 3] & 0xFF);
+                boolean startOfFrame = marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+                if (startOfFrame && offset + 9 < jpeg.length) {
+                    int bits = jpeg[offset + 4] & 0xFF;
+                    int height = ((jpeg[offset + 5] & 0xFF) << 8) | (jpeg[offset + 6] & 0xFF);
+                    int width = ((jpeg[offset + 7] & 0xFF) << 8) | (jpeg[offset + 8] & 0xFF);
+                    if (width <= 0 || height <= 0) throw new IOException("JPEG without dimensions");
+                    return new JpegInfo(width, height, jpeg[offset + 9] & 0xFF, bits);
+                }
+                offset += 2 + length;
+            }
+            throw new IOException("JPEG without a start-of-frame segment");
         }
     }
 
@@ -412,7 +451,7 @@ public class DigestPdfService {
     }
 
     private List<Mode> modes(DigestMetrics metrics) {
-        return List.of(new Mode("Car", metrics.getCarDistance(), BRAND), new Mode("Walk", metrics.getWalkDistance(), WALK), new Mode("Bicycle", metrics.getBicycleDistance(), AMBER), new Mode("Running", metrics.getRunningDistance(), new Color(139, 92, 246)), new Mode("Train", metrics.getTrainDistance(), new Color(100, 116, 139)), new Mode("Flight", metrics.getFlightDistance(), new Color(239, 68, 68))).stream().filter(mode -> mode.distance() > 0).toList();
+        return List.of(new Mode("Car", metrics.getCarDistance(), BRAND), new Mode("Walk", metrics.getWalkDistance(), WALK), new Mode("Bicycle", metrics.getBicycleDistance(), AMBER), new Mode("Running", metrics.getRunningDistance(), new Rgb(139, 92, 246)), new Mode("Train", metrics.getTrainDistance(), new Rgb(100, 116, 139)), new Mode("Flight", metrics.getFlightDistance(), new Rgb(239, 68, 68))).stream().filter(mode -> mode.distance() > 0).toList();
     }
 
     private List<TrendSeries> trendSeries(ActivityChartData chart, DistanceUnit unit) {
@@ -429,7 +468,7 @@ public class DigestPdfService {
         return result;
     }
 
-    private void addTrendSeries(List<TrendSeries> target, Map<String, BarChartData> charts, String key, String label, Color color, DistanceUnit unit) {
+    private void addTrendSeries(List<TrendSeries> target, Map<String, BarChartData> charts, String key, String label, Rgb color, DistanceUnit unit) {
         BarChartData chart = charts.get(key);
         if (chart == null || chart.getData() == null || chart.getData().length == 0) return;
         double[] values = java.util.Arrays.stream(chart.getData()).map(value -> unit == DistanceUnit.MILES ? value * 0.621371 : value).toArray();
@@ -450,18 +489,18 @@ public class DigestPdfService {
         return clean.isEmpty() ? clean : Character.toUpperCase(clean.charAt(0)) + clean.substring(1);
     }
 
-    private Color metricColor(int index) {
+    private Rgb metricColor(int index) {
         return switch (index) {
             case 1 -> AMBER;
             case 2 -> WALK;
-            case 3 -> new Color(139, 92, 246);
+            case 3 -> new Rgb(139, 92, 246);
             default -> BRAND;
         };
     }
 
-    private void drawMetricIcon(PDPageContentStream stream, int index, float x, float y, Color color) throws Exception {
+    private void drawMetricIcon(PDPageContentStream stream, int index, float x, float y, Rgb color) throws Exception {
         fillRoundRect(stream, x - 7, y - 7, 14, 14, 7, color);
-        stream.setStrokingColor(Color.WHITE);
+        Rgb.WHITE.stroke(stream);
         stream.setLineWidth(1.1f);
         if (index == 0) {
             stream.moveTo(x, y - 4); stream.lineTo(x, y + 4);
@@ -480,9 +519,9 @@ public class DigestPdfService {
         stream.stroke();
     }
 
-    private void drawHighlightIcon(PDPageContentStream stream, int index, float x, float y, Color color) throws Exception {
+    private void drawHighlightIcon(PDPageContentStream stream, int index, float x, float y, Rgb color) throws Exception {
         fillRoundRect(stream, x - 5, y - 5, 10, 10, 5, color);
-        stream.setStrokingColor(Color.WHITE);
+        Rgb.WHITE.stroke(stream);
         stream.setLineWidth(1f);
         if (index == 0) {
             stream.moveTo(x - 3, y - 2); stream.lineTo(x, y + 2); stream.lineTo(x + 3, y - 2);
@@ -505,11 +544,11 @@ public class DigestPdfService {
         };
         return DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.of(user.getTimezone())).format(instant);
     }
-    private void fillRect(PDPageContentStream stream, float x, float y, float width, float height, Color color) throws Exception { stream.setNonStrokingColor(color); stream.addRect(x, y, width, height); stream.fill(); }
-    private void fillRoundRect(PDPageContentStream stream, float x, float y, float width, float height, float radius, Color color) throws Exception {
+    private void fillRect(PDPageContentStream stream, float x, float y, float width, float height, Rgb color) throws Exception { color.fill(stream); stream.addRect(x, y, width, height); stream.fill(); }
+    private void fillRoundRect(PDPageContentStream stream, float x, float y, float width, float height, float radius, Rgb color) throws Exception {
         float r = Math.min(radius, Math.min(width, height) / 2);
         float curve = r * 0.55228475f;
-        stream.setNonStrokingColor(color);
+        color.fill(stream);
         stream.moveTo(x + r, y);
         stream.lineTo(x + width - r, y);
         stream.curveTo(x + width - r + curve, y, x + width, y + r - curve, x + width, y + r);
@@ -522,15 +561,21 @@ public class DigestPdfService {
         stream.closePath();
         stream.fill();
     }
-    private void text(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Color color) throws Exception { stream.beginText(); stream.setFont(font, size); stream.setNonStrokingColor(color); stream.newLineAtOffset(x, y); stream.showText(safe(value)); stream.endText(); }
-    private void textRight(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Color color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 1000 * size, y, size, font, color); }
-    private void textCenter(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Color color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 2000 * size, y, size, font, color); }
+    private void text(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { stream.beginText(); stream.setFont(font, size); color.fill(stream); stream.newLineAtOffset(x, y); stream.showText(safe(value)); stream.endText(); }
+    private void textRight(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 1000 * size, y, size, font, color); }
+    private void textCenter(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 2000 * size, y, size, font, color); }
     private String safe(String value) { return value == null ? "" : value.replace('\n', ' ').replace('\r', ' '); }
     private String truncate(String value, int max) { String clean = safe(value); return clean.length() <= max ? clean : clean.substring(0, Math.max(0, max - 1)) + "…"; }
     private <T> List<T> safeList(List<T> value) { return value == null ? List.of() : value; }
     private record Fonts(PDFont regular, PDFont bold) {}
-    private record Mode(String label, double distance, Color color) {}
-    private record TrendSeries(String label, String[] labels, double[] data, Color color) {}
+    // An sRGB colour. java.awt.Color does not work in the native image (#744).
+    private record Rgb(int red, int green, int blue) {
+        static final Rgb WHITE = new Rgb(255, 255, 255);
+        void fill(PDPageContentStream stream) throws IOException { stream.setNonStrokingColor(red / 255f, green / 255f, blue / 255f); }
+        void stroke(PDPageContentStream stream) throws IOException { stream.setStrokingColor(red / 255f, green / 255f, blue / 255f); }
+    }
+    private record Mode(String label, double distance, Rgb color) {}
+    private record TrendSeries(String label, String[] labels, double[] data, Rgb color) {}
     private record Photo(byte[] bytes) {}
     private record PhotoAspect(Photo photo, float aspectRatio) {}
     private record PhotoLayout(Photo photo, float width) {}

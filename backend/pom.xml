@@ -481,6 +481,8 @@
                     --initialize-at-run-time=org.hibernate.validator.internal.constraintvalidators.bv.time.future.FutureValidatorForReadableInstant,
                     --initialize-at-run-time=org.hibernate.validator.internal.constraintvalidators.bv.time.past.PastValidatorForReadableInstant,
                     --initialize-at-run-time=org.hibernate.validator.internal.constraintvalidators.bv.time.pastorpresent.PastOrPresentValidatorForReadablePartial,
+                    --initialize-at-run-time=org.apache.pdfbox,
+                    --initialize-at-run-time=org.apache.fontbox,
                     -H:IncludeResourceBundles=org.eclipse.paho.client.mqttv3.internal.nls.logcat,
                     -H:IncludeResourceBundles=org.eclipse.paho.client.mqttv3.internal.nls.messages,
                     -H:+UnlockExperimentalVMOptions,

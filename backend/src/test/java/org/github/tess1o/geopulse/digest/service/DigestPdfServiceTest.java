@@ -2,6 +2,10 @@ package org.github.tess1o.geopulse.digest.service;
 
 import org.github.tess1o.geopulse.user.model.UserUiPreferences;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.github.tess1o.geopulse.digest.model.ActivityChartData;
 import org.github.tess1o.geopulse.digest.model.DigestMetrics;
@@ -23,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.Instant;
 import java.util.List;
@@ -32,6 +37,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -109,6 +115,29 @@ class DigestPdfServiceTest {
     }
 
     @Test
+    void readsJpegSizeAndComponentsFromTheFrameHeader() throws Exception {
+        assertThat(DigestPdfService.JpegInfo.read(jpegBytes(3, 2, BufferedImage.TYPE_INT_RGB)))
+                .isEqualTo(new DigestPdfService.JpegInfo(3, 2, 3, 8));
+        assertThat(DigestPdfService.JpegInfo.read(jpegBytes(5, 7, BufferedImage.TYPE_BYTE_GRAY)))
+                .isEqualTo(new DigestPdfService.JpegInfo(5, 7, 1, 8));
+    }
+
+    @Test
+    void embedsJpegsAsDctImagesAndRejectsOtherFormats() throws Exception {
+        try (PDDocument document = new PDDocument()) {
+            PDImageXObject image = DigestPdfService.jpegImage(document, jpegBytes(3, 2, BufferedImage.TYPE_INT_RGB));
+            assertThat(image.getCOSObject().getCOSName(COSName.FILTER)).isEqualTo(COSName.DCT_DECODE);
+            assertThat(image.getWidth()).isEqualTo(3);
+            assertThat(image.getHeight()).isEqualTo(2);
+            assertThat(image.getColorSpace()).isEqualTo(PDDeviceRGB.INSTANCE);
+
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", png);
+            assertThatThrownBy(() -> DigestPdfService.jpegImage(document, png.toByteArray())).isInstanceOf(IOException.class);
+        }
+    }
+
+    @Test
     void selectsOnePhotoPerDayAcrossThePeriod() {
         List<ImmichPhotoDto> photos = List.of(
                 photo("latest", "2025-07-30T18:00:00+03:00"), photo("duplicate", "2025-07-30T12:00:00+03:00"),
@@ -145,7 +174,11 @@ class DigestPdfServiceTest {
     }
 
     private byte[] jpegBytes() throws Exception {
-        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        return jpegBytes(2, 2, BufferedImage.TYPE_INT_RGB);
+    }
+
+    private byte[] jpegBytes(int width, int height, int type) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, type);
         image.setRGB(0, 0, 0x2563eb);
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             ImageIO.write(image, "jpeg", output);
