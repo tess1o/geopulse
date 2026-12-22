@@ -357,6 +357,39 @@ class StatisticsRepositoryTest {
         assertTrue(statisticsRepository.getTripHeatmapPlaces(UUID.randomUUID(), from, to, 75, 300).isEmpty());
     }
 
+    /**
+     * The current period's points are usually newer than the last ANALYZE, so the planner expects almost none and
+     * starts from the points. Each point then must not be compared against every earlier trip: that made the query
+     * quadratic in history size, and it ran for minutes on real data.
+     */
+    @Test
+    @Transactional
+    void tripHeatmapStaysFastWhenThePeriodsPointsAreNewerThanTheStatistics() {
+        entityManager.createNativeQuery("""
+                INSERT INTO timeline_trips (user_id, timestamp, trip_duration, distance_meters, start_point, end_point,
+                                            last_updated, created_at)
+                SELECT :user, '2023-01-01T00:00:00Z'::timestamptz + n * interval '1 hour', 600, 1000,
+                       ST_SetSRID(ST_MakePoint(-74,40),4326), ST_SetSRID(ST_MakePoint(-74,40),4326), now(), now()
+                FROM generate_series(1, 5000) n
+                """).setParameter("user", testUserId).executeUpdate();
+        createTrip(testUser, "2024-02-01T00:00:00Z", 1000, 6000, "WALK");
+        entityManager.flush();
+        entityManager.createNativeQuery("ANALYZE timeline_trips, gps_points").executeUpdate();
+        entityManager.createNativeQuery("""
+                INSERT INTO gps_points (user_id, coordinates, timestamp, source_type, created_at)
+                SELECT :user, ST_SetSRID(ST_MakePoint(-74,40),4326),
+                       '2024-02-01T00:00:00Z'::timestamptz + n * interval '1 second', 'OWNTRACKS', now()
+                FROM generate_series(1, 5000) n
+                """).setParameter("user", testUserId).executeUpdate();
+        entityManager.createNativeQuery("SET LOCAL statement_timeout = '2s'").executeUpdate();
+
+        var places = statisticsRepository.getTripHeatmapPlaces(testUserId,
+                Instant.parse("2024-02-01T00:00:00Z"), Instant.parse("2024-02-29T23:59:59Z"), 75, 300);
+        assertEquals(1, places.size());
+        assertEquals(4999L, places.getFirst().getVisits());
+        assertEquals(4999L, places.getFirst().getDurationSeconds());
+    }
+
     // Helper methods to create test data
     private void createStay(UserEntity user, String timestamp, String locationName, double lat, double lon, long durationSeconds) {
         TimelineStayEntity stay = new TimelineStayEntity();

@@ -201,15 +201,22 @@ public class StatisticsRepository {
                         gp.timestamp   AS ts,
                         t.id           AS trip_id,
                         LEAD(gp.timestamp) OVER (PARTITION BY t.id ORDER BY gp.timestamp) AS next_ts
-                    FROM gps_points gp
-                    JOIN timeline_trips t
-                      ON gp.user_id = t.user_id
-                     AND gp.timestamp >= t.timestamp
-                     AND gp.timestamp <= (t.timestamp + (t.trip_duration || ' seconds')::interval)
-                    WHERE gp.user_id = ?
-                      AND gp.timestamp >= ?
-                      AND gp.timestamp <= ?
-                      AND gp.coordinates IS NOT NULL
+                    FROM timeline_trips t
+                    -- Each trip reads only its own points. Joining points to trips by time alone let the planner
+                    -- compare every point with every earlier trip when it underestimated the period's points.
+                    -- OFFSET 0 stops the planner flattening this back into that join.
+                    JOIN LATERAL (
+                        SELECT g.coordinates, g.timestamp
+                        FROM gps_points g
+                        WHERE g.user_id = t.user_id
+                          AND g.timestamp >= GREATEST(t.timestamp, ?)
+                          AND g.timestamp <= LEAST(t.timestamp + (t.trip_duration || ' seconds')::interval, ?)
+                          AND g.coordinates IS NOT NULL
+                        OFFSET 0
+                    ) gp ON true
+                    WHERE t.user_id = ?
+                      AND t.timestamp <= ?
+                      AND t.timestamp + (t.trip_duration || ' seconds')::interval >= ?
                 ),
                 weighted AS (
                     SELECT
@@ -240,11 +247,15 @@ public class StatisticsRepository {
         session.flush();
         return session.doReturningWork(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setObject(1, userId);
-                statement.setObject(2, startTime.atOffset(ZoneOffset.UTC));
-                statement.setObject(3, endTime.atOffset(ZoneOffset.UTC));
-                statement.setInt(4, gridSizeMeters);
-                statement.setInt(5, maxGapSeconds);
+                OffsetDateTime start = startTime.atOffset(ZoneOffset.UTC);
+                OffsetDateTime end = endTime.atOffset(ZoneOffset.UTC);
+                statement.setObject(1, start);
+                statement.setObject(2, end);
+                statement.setObject(3, userId);
+                statement.setObject(4, end);
+                statement.setObject(5, start);
+                statement.setInt(6, gridSizeMeters);
+                statement.setInt(7, maxGapSeconds);
                 return readHeatmapPlaces(statement);
             }
         });
