@@ -40,6 +40,16 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
     private static final String IMMICH_SOURCE = GpsSourceType.IMMICH.name();
+    static final String ESSENTIAL_POINTS_IN_INTERVAL_SQL = """
+            SELECT gp.timestamp as timestamp_utc, ST_Y(gp.coordinates) as latitude, ST_X(gp.coordinates) as longitude,
+                   COALESCE(gp.velocity, 0.0) / 3.6 as speed, COALESCE(gp.accuracy, 0.0) as accuracy,
+                   %s as on_water, gp.altitude as altitude
+            FROM gps_points gp
+            %s
+            WHERE (gp.user_id, gp.timestamp) >= (:userId, :start)
+              AND (gp.user_id, gp.timestamp) <= (:userId, :end)
+            ORDER BY gp.user_id, gp.timestamp, gp.id
+            """;
 
     /**
      * Find GPS points for a specific user within a time period.
@@ -649,20 +659,14 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
 
     public List<GPSPoint> findEssentialPointsInInterval(UUID userId, Instant start, Instant end, String environmentDatasetVersion) {
         String environmentSelect = environmentDatasetVersion == null
-                ? "NULL::boolean as on_water "
-                : "env.on_water as on_water ";
+                ? "NULL::boolean"
+                : "env.on_water";
         String environmentJoin = environmentDatasetVersion == null
                 ? ""
-                : "LEFT JOIN gps_point_environment env ON env.gps_point_id = gp.id AND env.environment_dataset_version = :environmentDatasetVersion ";
+                : "LEFT JOIN gps_point_environment env ON env.gps_point_id = gp.id AND env.environment_dataset_version = :environmentDatasetVersion";
 
         Query query = getEntityManager().createNativeQuery(
-                        "SELECT gp.timestamp as timestamp_utc, ST_Y(gp.coordinates) as latitude, ST_X(gp.coordinates) as longitude, " +
-                                "COALESCE(gp.velocity, 0.0) / 3.6 as speed, COALESCE(gp.accuracy, 0.0) as accuracy, " +
-                                environmentSelect + ", gp.altitude as altitude " +
-                                "FROM gps_points gp " +
-                                environmentJoin +
-                                "WHERE gp.user_id = :userId AND gp.timestamp >= :start AND gp.timestamp <= :end " +
-                                "ORDER BY gp.timestamp ASC, gp.id ASC")
+                        ESSENTIAL_POINTS_IN_INTERVAL_SQL.formatted(environmentSelect, environmentJoin))
                 .setParameter("userId", userId)
                 .setParameter("start", start)
                 .setParameter("end", end);
