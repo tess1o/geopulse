@@ -12,6 +12,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.ext.Provider;
 import org.github.tess1o.geopulse.auth.model.ApiTokenScope;
 import org.github.tess1o.geopulse.auth.security.RequiresApiTokenScope;
+import org.github.tess1o.geopulse.shared.api.MatchedRoutePath;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -26,6 +27,9 @@ import java.util.Locale;
  *     <li>Safe methods need {@code read}; everything else needs {@code write}.</li>
  * </ol>
  * The MCP endpoint is not JAX-RS and is covered by {@link ApiTokenReadHttpPolicy}.
+ *
+ * <p>Paths are the matched route templates from {@link MatchedRoutePath}, never the request URI, so encoded dot
+ * segments and other URI tricks cannot make the filter check a different endpoint than the one that runs.</p>
  *
  * <p>{@code @ApplicationScoped} rather than the default singleton: Quarkus REST creates global filters during
  * static init, which a native build runs at image build time. A singleton would be stored in the image heap
@@ -70,8 +74,10 @@ public class ApiTokenScopeFilter implements ContainerRequestFilter {
         }
 
         String method = requestContext.getMethod().toUpperCase(Locale.ROOT);
-        String path = normalizePath(requestContext.getUriInfo().getRequestUri().getPath());
-        ApiTokenScope[] required = requiredScopes(method, path);
+        String path = MatchedRoutePath.of(resourceInfo);
+        ApiTokenScope[] required = path.isEmpty()
+                ? new ApiTokenScope[]{ApiTokenScope.ALL}
+                : requiredScopes(method, path);
         if (required.length > 0) {
             scopeChecker.requireAnyScope(securityIdentity, required);
         }
@@ -91,7 +97,7 @@ public class ApiTokenScopeFilter implements ContainerRequestFilter {
             return annotation.value();
         }
 
-        if (matchesPrefix(path, "api/v1/gps/ingest") || path.startsWith("api/homeassistant")) {
+        if (matchesPrefix(path, "api/v1/gps/ingest")) {
             return new ApiTokenScope[]{ApiTokenScope.GPS_INGEST};
         }
         if ("POST".equals(method) && path.equals("api/v1/gps/points")) {
@@ -139,16 +145,5 @@ public class ApiTokenScopeFilter implements ContainerRequestFilter {
 
     private static boolean matchesPrefix(String path, String prefix) {
         return path.equals(prefix) || path.startsWith(prefix + "/");
-    }
-
-    private static String normalizePath(String path) {
-        if (path == null) {
-            return "";
-        }
-        String normalized = path.startsWith("/") ? path.substring(1) : path;
-        while (normalized.endsWith("/") && normalized.length() > 1) {
-            normalized = normalized.substring(0, normalized.length() - 1);
-        }
-        return normalized;
     }
 }

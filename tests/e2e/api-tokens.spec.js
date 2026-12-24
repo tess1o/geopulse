@@ -1,3 +1,5 @@
+import http from 'node:http';
+import https from 'node:https';
 import {test, expect} from '../fixtures/isolated-fixture.js';
 import {LoginPage} from '../pages/LoginPage.js';
 import {UserProfilePage} from '../pages/UserProfilePage.js';
@@ -45,6 +47,37 @@ async function withTokenClient(playwright, run) {
 }
 
 const bearer = (secret) => ({Authorization: `Bearer ${secret}`});
+
+/**
+ * Sends a request with the path exactly as written. Playwright and fetch parse URLs with the WHATWG parser,
+ * which turns `/a/%2e%2e/b` into `/b` before sending, so they cannot send the paths an attacker would.
+ */
+function rawRequest(origin, method, path, {headers = {}, body} = {}) {
+  const url = new URL(origin);
+  const transport = url.protocol === 'https:' ? https : http;
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  const payloadHeaders = payload === undefined ? {}
+    : {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload)};
+  return new Promise((resolve, reject) => {
+    const request = transport.request({
+      host: url.hostname,
+      port: url.port || (url.protocol === 'https:' ? 443 : 80),
+      method,
+      path,
+      headers: {...headers, ...payloadHeaders},
+    }, (response) => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => { text += chunk; });
+      response.on('end', () => resolve({status: response.statusCode, headers: response.headers, text}));
+    });
+    request.on('error', reject);
+    if (payload !== undefined) {
+      request.write(payload);
+    }
+    request.end();
+  });
+}
 
 test.describe('API Tokens', () => {
 
@@ -224,5 +257,91 @@ test.describe('API Tokens', () => {
       expect(ownerMe.status()).toBe(200);
       expect(unwrap(await ownerMe.json()).email).toBe(owner.email);
     });
+  });
+
+  // GHSA-r3m9-95fw-whmm: the router resolves encoded dot segments, so the scope check must too.
+  // Runs against the backend directly and through the UI's nginx, which forwards the raw path.
+  test('a limited token cannot create or list tokens through dot segments in the path', async ({page, playwright, isolatedUsers, dbManager, baseURL}) => {
+    const testUser = await isolatedUsers.create(page);
+    const {limitedSecret, fullSecret, homeAssistantSecret} = await withTokenClient(playwright, async (client) => {
+      const login = await client.post(TestConfig.API_ENDPOINTS.login, {
+        data: {email: testUser.email, password: testUser.password}
+      });
+      expect(login.ok()).toBe(true);
+      const createToken = async (name, scopes) => {
+        const created = await client.post(API_TOKENS_URL, {data: {name, scopes}});
+        expect(created.status()).toBe(201);
+        return unwrap(await created.json()).token;
+      };
+      // The token of a Home Assistant source: the "Home Assistant" preset (read, gps:ingest) from the advisory
+      const source = await client.post(`${TestConfig.API_BASE_URL}/api/v1/gps/sources/`, {
+        data: {type: 'HOME_ASSISTANT', connectionType: 'HTTP', newApiToken: {name: 'E2E Home Assistant'}}
+      });
+      expect(source.status()).toBe(201);
+      return {
+        limitedSecret: await createToken('E2E every limited scope', ['read', 'write', 'gps:ingest', 'export', 'import']),
+        fullSecret: await createToken('E2E full access', ['all']),
+        homeAssistantSecret: unwrap(await source.json()).apiTokenSecret,
+      };
+    });
+    const user = await dbManager.getUserByEmail(testUser.email);
+
+    const homeAssistantToken = await rawRequest(new URL(TestConfig.API_BASE_URL).origin, 'GET',
+      '/api/v1/api-tokens/current', {headers: bearer(homeAssistantSecret)});
+    expect(homeAssistantToken.status).toBe(200);
+    expect(unwrap(JSON.parse(homeAssistantToken.text)).scopes.sort()).toEqual(['gps:ingest', 'read']);
+
+    const escalation = {name: 'E2E escalated', scopes: ['all']};
+    const disguisedTokenPaths = [
+      '/api/homeassistant/%2e%2e/v1/api-tokens',
+      '/api/v1/exports/%2e%2e/api-tokens',
+      '/api/v1/%2e/api-tokens',
+    ];
+    const origins = [['backend', new URL(TestConfig.API_BASE_URL).origin], ['nginx', new URL(baseURL).origin]];
+    const expectScopeDenied = (response, label) => {
+      expect(response.status, `${label} -> ${response.text}`).toBe(403);
+      expect(response.headers['x-geopulse-required-scope'], label).toBe('all');
+    };
+
+    for (const [via, origin] of origins) {
+      for (const path of disguisedTokenPaths) {
+        // Control: the disguised path really reaches the token endpoint, so a 403 below is the scope check
+        const routed = await rawRequest(origin, 'POST', path,
+          {headers: bearer(fullSecret), body: {name: 'E2E routing control', scopes: ['read']}});
+        expect(routed.status, `${via}: full-access token, POST ${path} -> ${routed.text}`).toBe(201);
+
+        expectScopeDenied(await rawRequest(origin, 'POST', path, {headers: bearer(limitedSecret), body: escalation}),
+          `${via}: limited token, POST ${path}`);
+      }
+      expectScopeDenied(await rawRequest(origin, 'POST', '/api/v1/api-tokens',
+        {headers: bearer(limitedSecret), body: escalation}), `${via}: limited token, POST /api/v1/api-tokens`);
+      expectScopeDenied(await rawRequest(origin, 'POST', '/api/homeassistant/%2e%2e/v1/api-tokens',
+        {headers: bearer(homeAssistantSecret), body: escalation}), `${via}: Home Assistant token, POST via /api/homeassistant`);
+      expectScopeDenied(await rawRequest(origin, 'GET', '/api/v1/%2e/api-tokens', {headers: bearer(limitedSecret)}),
+        `${via}: limited token, GET /api/v1/%2e/api-tokens`);
+    }
+
+    const tokenNames = (await getApiTokensFromDb(dbManager, user.id)).map(token => token.name);
+    expect(tokenNames).not.toContain('E2E escalated');
+    expect(tokenNames.filter(name => name === 'E2E routing control')).toHaveLength(origins.length * disguisedTokenPaths.length);
+
+    // The tokens still work where their scopes allow it, including the legacy Home Assistant URL
+    const timestamps = ['2026-05-29T12:00:00Z', '2026-05-29T12:05:00Z'];
+    for (const [index, [via, origin]] of origins.entries()) {
+      const current = await rawRequest(origin, 'GET', '/api/v1/api-tokens/current', {headers: bearer(limitedSecret)});
+      expect(current.status, `${via}: GET /api/v1/api-tokens/current`).toBe(200);
+
+      const me = await rawRequest(origin, 'GET', '/api/v1/users/me', {headers: bearer(limitedSecret)});
+      expect(me.status, `${via}: GET /api/v1/users/me`).toBe(200);
+
+      const ingest = await rawRequest(origin, 'POST', '/api/homeassistant', {
+        headers: bearer(homeAssistantSecret),
+        body: {device_id: 'phone', timestamp: timestamps[index],
+          location: {latitude: 50.45, longitude: 30.52, accuracy: 6.0}},
+      });
+      expect(ingest.status, `${via}: POST /api/homeassistant -> ${ingest.text}`).toBe(200);
+    }
+    const points = await dbManager.client.query('SELECT count(*)::int AS count FROM gps_points WHERE user_id = $1', [user.id]);
+    expect(points.rows[0].count).toBe(origins.length);
   });
 });

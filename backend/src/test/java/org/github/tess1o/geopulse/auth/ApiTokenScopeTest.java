@@ -46,6 +46,7 @@ class ApiTokenScopeTest {
     private String ingestToken;
     private String exportToken;
     private String importToken;
+    private String allLimitedScopesToken;
 
     @BeforeEach
     @Transactional
@@ -62,6 +63,8 @@ class ApiTokenScopeTest {
         ingestToken = token(user, "ingest", List.of("gps:ingest"), expires);
         exportToken = token(user, "export", List.of("export"), expires);
         importToken = token(user, "import", List.of("import"), expires);
+        allLimitedScopesToken = token(user, "every-limited-scope",
+                List.of("read", "write", "gps:ingest", "export", "import"), expires);
     }
 
     @Test
@@ -113,6 +116,60 @@ class ApiTokenScopeTest {
                 .contentType(ContentType.JSON)
                 .body(Map.of("name", "escalated", "scopes", List.of("all")))
                 .when().post("/api/v1/api-tokens"), "all");
+    }
+
+    /**
+     * GHSA-r3m9-95fw-whmm: the router matches the decoded path with dot segments resolved, so the scope
+     * check must not be fooled by encoded dot segments, matrix parameters or duplicate slashes. The token
+     * holds every scope except {@code all}, so any path the filter misreads would get through.
+     */
+    @Test
+    void scopeCheckCannotBeBypassedWithPathTricks() {
+        List<String> disguisedTokenPaths = List.of(
+                "/api/homeassistant/%2e%2e/v1/api-tokens",
+                "/api/v1/exports/%2e%2e/api-tokens",
+                "/api/v1/%2e/api-tokens",
+                "/api/v1/api-tokens;x=1",
+                "/api/v1/api-tokens/;x=1",
+                "/api/v1;x=1/api-tokens",
+                "/api//v1/api-tokens",
+                "/api/v1/API-TOKENS");
+        Map<String, Integer> statusByPath = new java.util.LinkedHashMap<>();
+        for (String path : disguisedTokenPaths) {
+            statusByPath.put(path, given().urlEncodingEnabled(false)
+                    .header("Authorization", "Bearer " + allLimitedScopesToken)
+                    .contentType(ContentType.JSON)
+                    .body(Map.of("name", "escalated", "scopes", List.of("all")))
+                    .when().post(path)
+                    .statusCode());
+        }
+        assertThat(statusByPath).as("no disguised path may create a token").doesNotContainValue(201);
+
+        assertScopeDenied(given().urlEncodingEnabled(false)
+                .header("X-API-Key", allLimitedScopesToken)
+                .when().get("/api/v1/%2e/api-tokens"), "all");
+        assertScopeDenied(given().urlEncodingEnabled(false)
+                .header("Authorization", "Bearer " + allLimitedScopesToken)
+                .contentType(ContentType.JSON)
+                .body(Map.of("name", "escalated", "scopes", List.of("all")))
+                .when().post("/api/homeassistant/%2e%2e/v1/api-tokens"), "all");
+    }
+
+    @Test
+    void legacyIngestPathKeepsTheIngestScope() {
+        // The legacy URL is rerouted before matching, so the filter sees the canonical ingest route
+        for (String path : List.of("/api/homeassistant", "/api/v1/gps/ingest/home-assistant")) {
+            Response ingest = given().header("Authorization", "Bearer " + ingestToken)
+                    .contentType(ContentType.JSON)
+                    .body(Map.of())
+                    .when().post(path);
+            assertThat(ingest.getHeader("X-GeoPulse-Required-Scope")).as("POST %s", path).isNull();
+
+            assertScopeDenied(given().header("Authorization", "Bearer " + readToken)
+                    .contentType(ContentType.JSON)
+                    .body(Map.of())
+                    .when().post(path), "gps:ingest");
+        }
     }
 
     @Test

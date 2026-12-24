@@ -6,13 +6,21 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.ResourceInfo;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.ext.Provider;
 import io.quarkiverse.httpproblem.HttpProblem;
+import org.github.tess1o.geopulse.shared.api.MatchedRoutePath;
 
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.ACCESS_DENIED;
 
 import java.util.Locale;
 
+/**
+ * Blocks writes in demo mode. Paths are matched route templates ({@link MatchedRoutePath}), never the request URI.
+ * Legacy device URLs such as {@code /api/owntracks} are rerouted before matching, so only their canonical
+ * {@code api/v1/gps/ingest/*} templates appear here.
+ */
 @Provider
 @Priority(Priorities.AUTHORIZATION)
 public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
@@ -24,6 +32,9 @@ public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
     @Inject
     SecurityIdentity securityIdentity;
 
+    @Context
+    ResourceInfo resourceInfo;
+
     @Override
     public void filter(ContainerRequestContext requestContext) {
         if (!demoModeService.isEnabled()) {
@@ -31,7 +42,7 @@ public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
         }
 
         String method = requestContext.getMethod().toUpperCase(Locale.ROOT);
-        String path = normalizePath(requestContext.getUriInfo().getRequestUri().getPath());
+        String path = MatchedRoutePath.of(resourceInfo);
 
         if (isBlocked(method, path, securityIdentity)) {
             throw HttpProblem.builder()
@@ -84,14 +95,7 @@ public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
                 || path.equals("api/v1/gps/ingest/gpslogger")
                 || path.equals("api/v1/gps/ingest/home-assistant")
                 || path.equals("api/v1/gps/ingest/colota")
-                || path.equals("api/v1/gps/ingest/dawarich/points")
-                || path.equals("api/owntracks")
-                || path.equals("api/overland")
-                || path.equals("api/traccar")
-                || path.equals("api/gpslogger")
-                || path.equals("api/homeassistant")
-                || path.equals("api/colota")
-                || path.equals("api/dawarich/api/v1/points");
+                || path.equals("api/v1/gps/ingest/dawarich/points");
     }
 
     private boolean isExportRead(String method, String path) {
@@ -120,16 +124,5 @@ public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
         }
 
         return false;
-    }
-
-    private String normalizePath(String path) {
-        if (path == null) {
-            return "";
-        }
-        String normalized = path.startsWith("/") ? path.substring(1) : path;
-        while (normalized.endsWith("/") && normalized.length() > 1) {
-            normalized = normalized.substring(0, normalized.length() - 1);
-        }
-        return normalized;
     }
 }
