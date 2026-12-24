@@ -5,15 +5,19 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.ResourceInfo;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.ext.Provider;
 import org.github.tess1o.geopulse.admin.service.BackupMaintenanceService;
 import io.quarkiverse.httpproblem.HttpProblem;
+import org.github.tess1o.geopulse.shared.api.MatchedRoutePath;
 
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.RESTORE_IN_PROGRESS;
 
 import java.util.Locale;
 import java.util.Set;
 
+/** Blocks the API during a stuck restore. Paths are matched route templates ({@link MatchedRoutePath}). */
 @Provider
 @Priority(Priorities.AUTHORIZATION)
 public class BackupRestoreGuardFilter implements ContainerRequestFilter {
@@ -30,12 +34,15 @@ public class BackupRestoreGuardFilter implements ContainerRequestFilter {
 
     @Inject BackupMaintenanceService maintenanceService;
 
+    @Context
+    ResourceInfo resourceInfo;
+
     @Override
     public void filter(ContainerRequestContext requestContext) {
         if (!maintenanceService.isRestoreBlocked()) return;
         String method = requestContext.getMethod().toUpperCase(Locale.ROOT);
-        String path = normalizePath(requestContext.getUriInfo().getRequestUri().getPath());
-        if (!path.startsWith("api/") || "OPTIONS".equals(method)
+        String path = MatchedRoutePath.of(resourceInfo);
+        if ("OPTIONS".equals(method)
                 || ("GET".equals(method) && PUBLIC_GET_PATHS.contains(path))
                 || ("GET".equals(method) && ADMIN_STATUS_PATH.equals(path))
                 || ("POST".equals(method) && RECOVERY_POST_PATHS.contains(path))
@@ -50,14 +57,5 @@ public class BackupRestoreGuardFilter implements ContainerRequestFilter {
                 .withHeader(RESTORE_BLOCK_HEADER, "true")
                 .withHeader("Cache-Control", "no-store")
                 .build();
-    }
-
-    private String normalizePath(String path) {
-        if (path == null) return "";
-        String normalized = path.startsWith("/") ? path.substring(1) : path;
-        while (normalized.endsWith("/") && normalized.length() > 1) {
-            normalized = normalized.substring(0, normalized.length() - 1);
-        }
-        return normalized;
     }
 }

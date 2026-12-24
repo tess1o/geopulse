@@ -235,6 +235,19 @@ class DemoAuthenticationEnabledIntegrationTest {
                 .header("X-GeoPulse-Demo-Blocked", "true");
     }
 
+    /** GHSA-r3m9-95fw-whmm: an encoded dot segment must not hide the export route from the demo guard. */
+    @Test
+    void demoMode_BlocksExportReadsBehindEncodedDotSegments() {
+        given()
+                .urlEncodingEnabled(false)
+                .header("Authorization", "Bearer " + demoAccessToken)
+                .when()
+                .get("/api/v1/%2e/exports")
+                .then()
+                .statusCode(403)
+                .header("X-GeoPulse-Demo-Blocked", "true");
+    }
+
     @Test
     void demoUser_WhenInitializingImportUpload_IsBlockedByDemoGuard() {
         given()

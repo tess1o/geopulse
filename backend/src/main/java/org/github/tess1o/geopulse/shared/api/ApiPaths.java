@@ -21,7 +21,8 @@ public final class ApiPaths {
     public static final String ADMIN_BACKUPS = "/admin/backups";
     public static final String ADMIN_SETTINGS_BACKUPS = ADMIN_BACKUPS + "/settings";
 
-    private static final String API_V1 = "/api/v1";
+    /** Must match {@code quarkus.rest.path}: every JAX-RS resource is mounted below it. */
+    public static final String API_V1 = "/api/v1";
 
     /**
      * Absolute legacy ingestion paths mapped to their canonical {@code /api/v1/gps/ingest/*} targets.
