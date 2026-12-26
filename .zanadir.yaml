@@ -1,0 +1,7 @@
+rules:
+  # PMD runs in PR CI (error-contract job); zanadir-action v1.45 does not recognise it yet.
+  - id: pmd-check
+    name: PMD
+    applyOn: [Job.Run]
+    categories: [Linter]
+    regex: '\bpmd:check\b'

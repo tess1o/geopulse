@@ -176,6 +176,27 @@ jobs:
         # docs/openapi is committed by release.sh, so drift between releases is expected; only generation must succeed.
         run: make openapi
 
+  zanadir:
+    name: Zanadir Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Report only: lists which kinds of checks the workflows run and whether each can fail the build.
+    # Not in pr-ci-summary; add fail-on-weakened: true under with: to make it a gate.
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run zanadir
+        uses: MustacheCase/zanadir-action@2cc2be8f0565dd5101fe54652398ad4005eff8ec # v1.45
+        with:
+          dir: .
+          config: .zanadir.yaml
+
   # Stage 2: Smoke E2E Tests
   smoke-e2e-tests:
     name: Smoke E2E Tests
