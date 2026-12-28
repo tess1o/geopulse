@@ -46,7 +46,7 @@ class LocationPointResolverCacheTest {
         when(cacheGeocodingService.getCachedPlace(userId, point)).thenReturn(Optional.of(
                 new ReverseGeocodingLocationRepository.CachedPlace(42L, "Bukit Timah Rd, Singapore")));
         when(managementService.normalizeGeocodingForResolution(userId, 42L))
-                .thenReturn(ReverseGeocodingDTO.builder().id(42L).build());
+                .thenReturn(ReverseGeocodingDTO.builder().id(43L).displayName("My Bukit Timah place").build());
 
         LocationPointResolver resolver = new LocationPointResolver(
                 geocodingService,
@@ -59,8 +59,8 @@ class LocationPointResolverCacheTest {
 
         LocationResolutionResult result = resolver.resolveLocationWithReferences(userId, point);
 
-        assertThat(result.getLocationName()).isEqualTo("Bukit Timah Rd, Singapore");
-        assertThat(result.getGeocodingId()).isEqualTo(42L);
+        assertThat(result.getLocationName()).isEqualTo("My Bukit Timah place");
+        assertThat(result.getGeocodingId()).isEqualTo(43L);
         verify(geocodingService, never()).getLocationName(point);
     }
 

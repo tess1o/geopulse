@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.shared.service;
 import org.github.tess1o.geopulse.favorites.service.FavoriteLocationService;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.model.common.SimpleFormattableResult;
+import org.github.tess1o.geopulse.geocoding.repository.ReverseGeocodingLocationRepository.CachedPlace;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingBatchService;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingService;
 import org.github.tess1o.geopulse.geocoding.service.GeocodingService;
@@ -49,7 +50,7 @@ class LocationPointResolverProgressTest {
         when(favoriteLocationService.findByPointsBatch(eq(userId), anyList(), anyList())).thenAnswer(invocation -> java.util.Collections.nCopies(((List<?>) invocation.getArgument(1)).size(), null));
         when(batchService.getCachedPlacesBatch(eq(userId), anyList()))
                 .thenReturn(new CacheGeocodingBatchService.CachedPlaces(Map.of(), List.of()));
-        when(cacheGeocodingService.getCachedGeocodingResultId(eq(userId), any(Point.class)))
+        when(cacheGeocodingService.getCachedPlace(eq(userId), any(Point.class)))
                 .thenReturn(Optional.empty());
         when(configurationService.getPrimaryProviderDelayMs()).thenReturn(0);
         when(geocodingService.getLocationName(any(Point.class)))
@@ -105,7 +106,7 @@ class LocationPointResolverProgressTest {
         when(favoriteLocationService.findByPointsBatch(eq(userId), anyList(), anyList())).thenAnswer(invocation -> java.util.Collections.nCopies(((List<?>) invocation.getArgument(1)).size(), null));
         when(batchService.getCachedPlacesBatch(eq(userId), anyList()))
                 .thenReturn(new CacheGeocodingBatchService.CachedPlaces(Map.of(), List.of()));
-        when(cacheGeocodingService.getCachedGeocodingResultId(eq(userId), any(Point.class))).thenReturn(Optional.empty());
+        when(cacheGeocodingService.getCachedPlace(eq(userId), any(Point.class))).thenReturn(Optional.empty());
         when(configurationService.getPrimaryProviderDelayMs()).thenReturn(300);
         List<Long> requestTimes = new java.util.ArrayList<>();
         when(geocodingService.getLocationName(any(Point.class))).thenAnswer(invocation -> {
@@ -120,14 +121,17 @@ class LocationPointResolverProgressTest {
         resolver.jobProgressService = progressService;
 
         Point first = GeoUtils.createPoint(30.5234, 50.4501);
+        Point reused = GeoUtils.createPoint(30.5234, 50.45014);
         Point second = GeoUtils.createPoint(30.6234, 50.5501);
-        LocationPointResolver.LocationBatch batch = resolver.startBatch(userId, jobId, 2);
+        when(cacheGeocodingService.getCachedPlace(userId, reused)).thenReturn(Optional.of(new CachedPlace(42L, "Nearby")));
+        LocationPointResolver.LocationBatch batch = resolver.startBatch(userId, jobId, 3);
         java.time.Instant now = java.time.Instant.now();
-        List<LocationResolutionResult> firstChunk = resolver.resolveChunk(batch, List.of(first), List.of(now));
+        List<LocationResolutionResult> firstChunk = resolver.resolveChunk(batch, List.of(first, reused), List.of(now, now));
         List<LocationResolutionResult> secondChunk = resolver.resolveChunk(batch, List.of(second), List.of(now));
         resolver.finishBatch(batch);
 
         assertThat(firstChunk.getFirst().getLocationName()).isEqualTo("Place 50.4501");
+        assertThat(firstChunk.getLast().getGeocodingId()).isEqualTo(42L);
         assertThat(secondChunk.getFirst().getLocationName()).isEqualTo("Place 50.5501");
         // The second chunk's request waits for the provider delay after the first chunk's
         assertThat(requestTimes).hasSize(2);
@@ -139,7 +143,8 @@ class LocationPointResolverProgressTest {
                 eq(jobId), any(MessageDescriptor.class), eq(4), percentages.capture(), details.capture());
         assertThat(percentages.getAllValues()).first().isEqualTo(55);
         assertThat(percentages.getAllValues()).isSorted().last().isEqualTo(70);
-        assertThat(details.getAllValues()).allSatisfy(d -> assertThat(d).containsEntry("totalLocations", 2));
-        assertThat(details.getAllValues().getLast()).containsEntry("externalCompleted", 2).containsEntry("totalResolved", 2);
+        assertThat(details.getAllValues()).allSatisfy(d -> assertThat(d).containsEntry("totalLocations", 3));
+        assertThat(details.getAllValues().getLast()).containsEntry("externalCompleted", 2)
+                .containsEntry("individualResolved", 1).containsEntry("totalResolved", 3);
     }
 }
