@@ -1267,54 +1267,144 @@ sudo nginx -t
 
 ### Manual Upgrade Process
 
-#### 1. Download New Version
+An upgrade replaces two things: the backend (the native binary or the JVM `quarkus-app` folder) and the frontend files. Everything else stays as it is: the configuration in `/etc/geopulse/geopulse.env`, the keys in `/opt/geopulse/keys`, the systemd service, the Nginx configuration and the database. The backend updates the database schema by itself when it starts.
+
+:::tip Read the release notes first
+Check the [GitHub Releases](https://github.com/tess1o/geopulse/releases) page for every version between yours and the new one. Some releases ask for a change to `geopulse.env` or the Nginx configuration.
+:::
+
+Run all the steps below in **one terminal session**. They use the `NEW_VERSION` and `BACKEND_FILE` variables; if you log out or open a new terminal, set them again (steps 3 and 4).
+
+#### 1. Check What You Are Running
 
 ```bash
-# Set new version
-NEW_VERSION=2.6.0
+# Version of the running GeoPulse
+curl -s http://localhost:8080/api/v1/system/version
 
-# Create temporary directory
+# CPU architecture of this machine
+uname -m
+
+# CPU architecture of the installed backend binary (native backend only)
+file /opt/geopulse/backend/geopulse-backend
+```
+
+If `file` is not installed, install it with `sudo apt-get install -y file` (Ubuntu/Debian) or `sudo dnf install -y file` (RHEL/Rocky/Fedora).
+
+| `uname -m` shows | `file` should show | Backend files for this machine |
+|------------------|--------------------|--------------------------------|
+| `x86_64` | `x86-64` | `geopulse-backend-native-amd64-…` or `geopulse-backend-native-amd64-compat-…` |
+| `aarch64` or `arm64` | `ARM aarch64` | `geopulse-backend-native-arm64-…` or `geopulse-backend-native-arm64-compat-…` |
+
+:::warning Download the binary for your machine
+A native binary built for another architecture does not start: `amd64` files run only on Intel/AMD (`x86_64`) machines, `arm64` files run only on ARM machines. Most servers and virtual machines are `x86_64`.
+:::
+
+#### 2. Back Up the Database
+
+```bash
+sudo -u postgres pg_dump -F c -d geopulse > ~/geopulse-backup-$(date +%Y%m%d-%H%M%S).dump
+```
+
+The new version may change the database schema when it starts. With this backup you can return to the old version if something goes wrong (see [Rolling Back](#rolling-back)). You can also make an encrypted full backup from the admin UI instead; see [Backup and Restore](../../system-administration/maintenance/backup-restore.md).
+
+#### 3. Set the New Version
+
+```bash
+NEW_VERSION=2.6.0
+```
+
+#### 4. Choose the Backend File
+
+**Native backend:** run this block. It uses the same checks as [Step 2](#2-determine-your-cpu-architecture) and picks the right binary for this machine:
+
+```bash
+case "$(uname -m)" in
+  x86_64)
+    if grep -q avx2 /proc/cpuinfo && grep -q bmi2 /proc/cpuinfo && grep -q fma /proc/cpuinfo; then
+      BACKEND_FILE=geopulse-backend-native-amd64-${NEW_VERSION}
+    else
+      BACKEND_FILE=geopulse-backend-native-amd64-compat-${NEW_VERSION}
+    fi
+    ;;
+  aarch64|arm64)
+    if grep -qi "raspberry\|bcm" /proc/cpuinfo; then
+      BACKEND_FILE=geopulse-backend-native-arm64-compat-${NEW_VERSION}
+    else
+      BACKEND_FILE=geopulse-backend-native-arm64-${NEW_VERSION}
+    fi
+    ;;
+  *)
+    echo "Unsupported architecture: $(uname -m)"
+    BACKEND_FILE=
+    ;;
+esac
+echo "Backend file: ${BACKEND_FILE}"
+```
+
+If you installed a different variant on purpose (for example the `compat` build on a modern CPU), set it yourself instead:
+
+```bash
+BACKEND_FILE=geopulse-backend-native-amd64-compat-${NEW_VERSION}
+```
+
+**JVM backend:**
+
+```bash
+BACKEND_FILE=geopulse-backend-jvm-${NEW_VERSION}.tar.gz
+```
+
+#### 5. Download and Verify
+
+```bash
 mkdir -p /tmp/geopulse-upgrade
 cd /tmp/geopulse-upgrade
 
-# Download new artifacts
 wget https://github.com/tess1o/geopulse/releases/download/v${NEW_VERSION}/geopulse-frontend-${NEW_VERSION}.tar.gz
-wget https://github.com/tess1o/geopulse/releases/download/v${NEW_VERSION}/geopulse-backend-native-arm64-${NEW_VERSION}  # or your architecture
+wget https://github.com/tess1o/geopulse/releases/download/v${NEW_VERSION}/${BACKEND_FILE}
 wget https://github.com/tess1o/geopulse/releases/download/v${NEW_VERSION}/SHA256SUMS
 
-# Verify checksums
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-:::note Architecture Selection
-Adjust download links to match your architecture (arm64, amd64, compatible images, jvm, etc).
-:::
+You should see `OK` for both downloaded files. If a check fails, **do not continue**: delete the files and download them again.
 
-#### 2. Stop Services
+**Native backend:** check that the new binary matches this machine before you install it:
+
+```bash
+file ${BACKEND_FILE}
+```
+
+The output must show `x86-64` on an `x86_64` machine, or `ARM aarch64` on an `aarch64` machine (see the table in step 1). If it does not, go back to step 4.
+
+#### 6. Stop the Backend
 
 ```bash
 sudo systemctl stop geopulse-backend
 ```
 
-#### 3. Upgrade Backend
+#### 7. Replace the Backend
+
+The current backend is kept with a `.previous` suffix, so you can roll back.
+
+**Native backend:**
 
 ```bash
-# For native backend
-sudo cp geopulse-backend-native-arm64-${NEW_VERSION} /opt/geopulse/backend/geopulse-backend
+sudo cp /opt/geopulse/backend/geopulse-backend /opt/geopulse/backend/geopulse-backend.previous
+sudo cp ${BACKEND_FILE} /opt/geopulse/backend/geopulse-backend
 sudo chmod +x /opt/geopulse/backend/geopulse-backend
 sudo chown geopulse:geopulse /opt/geopulse/backend/geopulse-backend
+```
 
-# For JVM backend
-sudo rm -rf /opt/geopulse/backend/quarkus-app
-sudo tar -xzf geopulse-backend-jvm-${NEW_VERSION}.tar.gz -C /opt/geopulse/backend
+**JVM backend:**
+
+```bash
+sudo rm -rf /opt/geopulse/backend/quarkus-app.previous
+sudo mv /opt/geopulse/backend/quarkus-app /opt/geopulse/backend/quarkus-app.previous
+sudo tar -xzf ${BACKEND_FILE} -C /opt/geopulse/backend
 sudo chown -R geopulse:geopulse /opt/geopulse/backend
 ```
 
-:::note Architecture Selection
-Adjust filename (`geopulse-backend-native-arm64-${NEW_VERSION}`) to match your architecture (arm64, amd64, compatible images, jvm, etc).
-:::
-
-#### 4. Upgrade Frontend
+#### 8. Replace the Frontend
 
 ```bash
 # Remove old frontend files
@@ -1337,34 +1427,63 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 :::
 
-#### 5. Start Services
+#### 9. Start the Backend and Verify
 
 ```bash
-# Start backend
 sudo systemctl start geopulse-backend
-
-# Check status
 sudo systemctl status geopulse-backend
-
-# Verify health
-curl http://localhost:8080/api/v1/system/health
 ```
 
-#### 6. Verify Upgrade
+The status should show `active (running)`. The first start after an upgrade can take longer while the database schema is updated. Then check the backend:
 
 ```bash
-# Check logs for successful startup
+curl http://localhost:8080/api/v1/system/health
+curl http://localhost:8080/api/v1/system/version   # should show the new version
+```
+
+Open GeoPulse in your browser and reload the page.
+
+If the status shows `activating (auto-restart)` or `failed`, or `curl` cannot connect, see [Troubleshooting](#troubleshooting). Two places to look:
+
+```bash
+# Errors from systemd, for example when the binary cannot be started at all
 sudo journalctl -u geopulse-backend -n 50
 
-# Access frontend in browser
-# Version should be visible in UI (bottom right corner or About page)
+# Errors from GeoPulse itself
+sudo tail -n 100 /var/log/geopulse/backend/geopulse-stderr.log
+sudo tail -n 100 /var/log/geopulse/backend/geopulse-stdout.log
 ```
 
-#### 7. Cleanup
+#### 10. Clean Up
 
 ```bash
 rm -rf /tmp/geopulse-upgrade
 ```
+
+When the new version has been working for a while, remove the previous backend (`/opt/geopulse/backend/geopulse-backend.previous` or `/opt/geopulse/backend/quarkus-app.previous`) and the database backup from step 2 if you no longer need it.
+
+### Rolling Back
+
+To go back to the version you had before:
+
+1. Stop the backend: `sudo systemctl stop geopulse-backend`
+2. Put the previous backend back:
+   ```bash
+   # Native backend
+   sudo mv /opt/geopulse/backend/geopulse-backend.previous /opt/geopulse/backend/geopulse-backend
+
+   # JVM backend
+   sudo rm -rf /opt/geopulse/backend/quarkus-app
+   sudo mv /opt/geopulse/backend/quarkus-app.previous /opt/geopulse/backend/quarkus-app
+   ```
+3. Install the frontend of the old version: download its `geopulse-frontend-<version>.tar.gz` from [GitHub Releases](https://github.com/tess1o/geopulse/releases) and repeat [step 8](#8-replace-the-frontend).
+4. If the new version started at least once, it may have updated the database schema, and the old version may not work correctly with it. Restore the database backup from step 2. This replaces all GeoPulse data with the state at the time of the backup:
+   ```bash
+   sudo -u postgres dropdb geopulse
+   sudo -u postgres createdb -O geopulse geopulse
+   sudo -u postgres pg_restore -d geopulse < ~/geopulse-backup-YYYYMMDD-HHMMSS.dump  # your backup file
+   ```
+5. Start the backend: `sudo systemctl start geopulse-backend`
 
 ---
 
@@ -1409,13 +1528,43 @@ sudo chmod +x /opt/geopulse/backend/geopulse-backend
 sudo chown geopulse:geopulse /opt/geopulse/backend/geopulse-backend
 ```
 
-#### 4. Keys Not Found
+#### 4. Exec Format Error (Wrong Architecture)
+
+`sudo journalctl -u geopulse-backend` shows:
+
+```
+geopulse-backend.service: Failed to execute /opt/geopulse/backend/geopulse-backend: Exec format error
+geopulse-backend.service: Main process exited, code=exited, status=203/EXEC
+```
+
+The service restarts every 10 seconds, `curl http://localhost:8080/api/v1/system/health` cannot connect, and the browser shows `502 Bad Gateway`.
+
+The installed binary was built for a different CPU architecture, for example an `arm64` binary on an Intel/AMD machine. Compare the two:
+
+```bash
+uname -m                                      # x86_64 = Intel/AMD, aarch64 = ARM
+file /opt/geopulse/backend/geopulse-backend   # x86-64 or ARM aarch64
+```
+
+Download the binary for this machine (see [Step 2](#2-determine-your-cpu-architecture), or step 4 of the [upgrade process](#4-choose-the-backend-file)) and install it as in [Step 9](#9-install-backend).
+
+#### 5. Backend Exits at Start: CPU Features Not Supported
+
+`/var/log/geopulse/backend/geopulse-stderr.log` shows:
+
+```
+The current machine does not support all of the following CPU features that are required by the image: [...]
+```
+
+The standard `amd64` or `arm64` binary needs a newer CPU than this machine has. This also happens on virtual machines whose hypervisor hides CPU features from the guest. Install the `compat` binary for your architecture instead (`geopulse-backend-native-amd64-compat-…` or `geopulse-backend-native-arm64-compat-…`).
+
+#### 6. Keys Not Found
 
 - Verify files exist: `sudo ls -la /opt/geopulse/keys/`
 - Check paths in `/etc/geopulse/geopulse.env` use `file:` prefix
 - Regenerate if needed (see Step 7)
 
-#### 5. Timezone Error
+#### 7. Timezone Error
 
 Error: `could not stat file "/usr/share/zoneinfo/localtime"`
 
@@ -1426,7 +1575,7 @@ sudo ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 sudo systemctl restart postgresql geopulse-backend
 ```
 
-#### 6. Extension Permission Denied
+#### 8. Extension Permission Denied
 
 Error: `permission denied to create extension "postgis_topology"`
 
