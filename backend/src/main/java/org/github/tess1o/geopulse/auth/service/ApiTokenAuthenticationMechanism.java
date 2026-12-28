@@ -28,6 +28,7 @@ import java.util.Set;
 @Slf4j
 public class ApiTokenAuthenticationMechanism implements HttpAuthenticationMechanism {
     private static final String API_KEY_HEADER = "X-API-Key";
+    private static final String DEVICE_ID_HEADER = "X-Device-Id";
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String INVALID_SERVICE_ACCOUNT_TOKEN = "Invalid service account token";
@@ -58,15 +59,16 @@ public class ApiTokenAuthenticationMechanism implements HttpAuthenticationMechan
         context.put(AuthenticationChallenge.FAILURE_DETAIL, INVALID_SERVICE_ACCOUNT_TOKEN);
         String token = apiKeyIsPresent ? apiKeyToken : bearerToken;
         String ipAddress = UserIpAddress.resolve(context.request());
+        String deviceId = trimToNull(context.request().getHeader(DEVICE_ID_HEADER));
         return Uni.createFrom()
-                .item(() -> authenticateServiceToken(token, ipAddress))
+                .item(() -> authenticateServiceToken(token, ipAddress, deviceId))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToUni(identity -> identity
                         .map(securityIdentity -> Uni.createFrom().item(securityIdentity))
                         .orElseGet(() -> Uni.createFrom().nullItem()));
     }
 
-    private Optional<SecurityIdentity> authenticateServiceToken(String token, String ipAddress) {
+    private Optional<SecurityIdentity> authenticateServiceToken(String token, String ipAddress, String deviceId) {
         Optional<ApiTokenAuthenticationResult> result = apiTokenService.authenticate(token);
         if (result.isEmpty()) {
             return Optional.empty();
@@ -85,7 +87,7 @@ public class ApiTokenAuthenticationMechanism implements HttpAuthenticationMechan
                 .addAttribute(IdentityAttributes.API_TOKEN_SCOPES, auth.apiToken().getScopeSet())
                 .build();
 
-        apiTokenService.recordUsage(auth.apiToken().getId(), ipAddress);
+        apiTokenService.recordUsage(auth.apiToken().getId(), ipAddress, deviceId);
         return Optional.of(identity);
     }
 

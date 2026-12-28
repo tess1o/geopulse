@@ -58,7 +58,7 @@ final class SignInLiveTests: XCTestCase {
 
         // What AccountModel does next: the upload token, then the session for everything else.
         let token = try await client.createIngestToken(name: "GeoPulse iPhone app (live test)", using: session.tokens)
-        let info = await client.tokenInfo(ingestToken: token.secret)
+        let info = await client.tokenInfo(ingestToken: token.secret, deviceId: "ios-live-test")
         XCTAssertEqual(info?.userId, session.user.id)
         let stored = await client.adopt(session.tokens)
         XCTAssertTrue(stored)

@@ -23,6 +23,9 @@ public class ApiTokenResponse {
     private UUID revokedBy;
     private Instant lastUsedAt;
     private String lastUsedIp;
+    @Schema(description = "The GeoPulse iPhone app install that uses this token. Absent for other clients.",
+            examples = "ios-0f8fad5b-d9cb-469f-a165-70867728950e", nullable = true)
+    private String appDeviceId;
     private ApiTokenStatus status;
     @Schema(description = "What the token may do, e.g. `all` or `read`, `gps:ingest`.")
     private List<String> scopes;

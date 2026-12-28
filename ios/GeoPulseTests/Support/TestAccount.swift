@@ -42,6 +42,7 @@ final class TestAccount {
             sessionTokens: store,
             transport: backend,
             uploadToken: { [unowned self] in uploadToken },
+            deviceId: { "ios-test" },
             accountUserId: { [unowned self] in userId },
             accountEmail: { [unowned self] in userId.map { "\($0)@example.com" } },
             rememberAccount: { [unowned self] id, _ in userId = id },

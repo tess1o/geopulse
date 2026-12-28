@@ -18,7 +18,6 @@ export default {
         button: 'iPhone verbinden',
         connected: 'iPhone verbunden · letzter Kontakt: {time}',
         connectedMany: '{count} iPhones verbunden · letzter Kontakt: {time}',
-        waiting: 'iPhone verbunden · noch keine Standorte gesendet. Starte die Aufzeichnung in GeoPulse auf dem iPhone.',
         silent: 'iPhone verbunden, aber letzter Kontakt: {time}. Öffne GeoPulse auf dem iPhone und prüfe, ob die Aufzeichnung läuft.',
         another: 'Weiteres iPhone verbinden',
         manage: 'Zugriff verwalten'

@@ -52,7 +52,6 @@ const tokensRoute = { path: '/app/profile', query: { tab: 'security', setting: '
 
 const statusText = computed(() => {
   const { state, phones, lastContactAt } = connection.value
-  if (state === 'waiting') return t('connectApp.card.waiting')
   const time = timezone.timeAgo(lastContactAt)
   if (state === 'silent') return t('connectApp.card.silent', { time })
   return phones > 1 ? t('connectApp.card.connectedMany', { count: phones, time }) : t('connectApp.card.connected', { time })
@@ -61,7 +60,7 @@ const statusText = computed(() => {
 const refresh = async () => {
   if (demoReadOnly.value) return
   try {
-    connection.value = describeIphoneConnection(await authStore.listApiTokens('gps:ingest'))
+    connection.value = describeIphoneConnection(await authStore.listApiTokens())
   } catch (error) {
     // The card still connects a phone; what was known before stays.
     console.warn('Failed to load the iPhone connection', error)
@@ -121,8 +120,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshWh
   font-size: 0.9rem;
 }
 
-.connect-iphone-text .connection--active,
-.connect-iphone-text .connection--waiting {
+.connect-iphone-text .connection--active {
   color: var(--gp-success-text);
 }
 

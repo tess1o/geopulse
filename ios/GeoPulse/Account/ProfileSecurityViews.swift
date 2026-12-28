@@ -520,7 +520,7 @@ struct APITokensView: View {
             if tokens == nil { failure = error.localizedDescription }
         }
         if thisPhone == nil, let token = AppConfig.token {
-            thisPhone = await client.tokenInfo(ingestToken: token)?.id
+            thisPhone = await client.tokenInfo(ingestToken: token, deviceId: AppConfig.deviceId)?.id
         }
     }
 

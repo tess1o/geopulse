@@ -18,7 +18,6 @@ export default {
         button: 'Підключити iPhone',
         connected: 'iPhone підключено · останній зв’язок: {time}',
         connectedMany: 'Підключено iPhone: {count} · останній зв’язок: {time}',
-        waiting: 'iPhone підключено · геодані ще не надходили. Увімкніть запис у GeoPulse на iPhone.',
         silent: 'iPhone підключено, але останній зв’язок: {time}. Відкрийте GeoPulse на iPhone і перевірте, чи ввімкнено запис.',
         another: 'Підключити ще один iPhone',
         manage: 'Керувати доступом'

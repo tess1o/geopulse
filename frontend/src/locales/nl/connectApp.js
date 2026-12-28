@@ -18,7 +18,6 @@ export default {
         button: 'iPhone verbinden',
         connected: 'iPhone verbonden · laatste contact: {time}',
         connectedMany: '{count} iPhones verbonden · laatste contact: {time}',
-        waiting: 'iPhone verbonden · nog geen locaties verzonden. Start de opname in GeoPulse op de iPhone.',
         silent: 'iPhone verbonden, maar laatste contact: {time}. Open GeoPulse op de iPhone en controleer of de opname aanstaat.',
         another: 'Nog een iPhone verbinden',
         manage: 'Toegang beheren'

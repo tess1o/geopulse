@@ -60,6 +60,9 @@ final class ConnectionFlowTests: XCTestCase {
 
         XCTAssertTrue(account.model.isSignedIn)
         XCTAssertEqual(account.connections, ["user-b-upload"])
+        let checkIn = account.backend.requests.last { $0.url?.path == "/api/v1/api-tokens/current" }
+        XCTAssertEqual(checkIn?.value(forHTTPHeaderField: "X-Device-Id"), "ios-test", "the web UI finds the phone by it")
+        XCTAssertEqual(checkIn?.value(forHTTPHeaderField: "Authorization"), "Bearer user-b-upload")
     }
 
     func testTheSameConnectionChangesNothing() async {

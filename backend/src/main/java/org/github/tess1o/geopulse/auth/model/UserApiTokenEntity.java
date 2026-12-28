@@ -61,6 +61,10 @@ public class UserApiTokenEntity extends PanacheEntityBase {
     @Column(name = "last_used_ip", length = 45)
     private String lastUsedIp;
 
+    /** The install of the iPhone app that uses this token; null for any other client. */
+    @Column(name = "app_device_id", length = 64)
+    private String appDeviceId;
+
     /** Comma-separated {@link ApiTokenScope} values; fixed at creation. */
     @Column(name = "scopes", nullable = false, length = 200)
     @Builder.Default

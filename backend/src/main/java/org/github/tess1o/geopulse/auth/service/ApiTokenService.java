@@ -20,9 +20,12 @@ import org.github.tess1o.geopulse.user.repository.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class ApiTokenService {
+    /** What the iPhone app sends as {@code X-Device-Id}: "ios-" and a UUID. */
+    private static final Pattern APP_DEVICE_ID = Pattern.compile("ios-[0-9a-f-]{36}");
     private static final Duration LAST_USED_UPDATE_INTERVAL = Duration.ofMinutes(5);
 
     @Inject
@@ -186,22 +189,32 @@ public class ApiTokenService {
         return Optional.of(new ApiTokenAuthenticationResult(token, user));
     }
 
+    /**
+     * Remembers when, from where and by which iPhone app a token was used.
+     *
+     * @param deviceId the request's {@code X-Device-Id}; ids of other clients are ignored
+     */
     @Transactional
-    public void recordUsage(UUID tokenId, String ipAddress) {
+    public void recordUsage(UUID tokenId, String ipAddress, String deviceId) {
         UserApiTokenEntity token = apiTokenRepository.findById(tokenId);
         if (token == null) {
             return;
         }
 
+        String appDeviceId = deviceId != null && APP_DEVICE_ID.matcher(deviceId).matches()
+                ? deviceId
+                : token.getAppDeviceId();
         Instant now = Instant.now();
         if (token.getLastUsedAt() != null
                 && token.getLastUsedAt().isAfter(now.minus(LAST_USED_UPDATE_INTERVAL))
-                && Objects.equals(token.getLastUsedIp(), ipAddress)) {
+                && Objects.equals(token.getLastUsedIp(), ipAddress)
+                && Objects.equals(token.getAppDeviceId(), appDeviceId)) {
             return;
         }
 
         token.setLastUsedAt(now);
         token.setLastUsedIp(ipAddress);
+        token.setAppDeviceId(appDeviceId);
         apiTokenRepository.persist(token);
     }
 
@@ -219,6 +232,7 @@ public class ApiTokenService {
                 .revokedBy(entity.getRevokedBy())
                 .lastUsedAt(entity.getLastUsedAt())
                 .lastUsedIp(entity.getLastUsedIp())
+                .appDeviceId(entity.getAppDeviceId())
                 .status(entity.getStatus())
                 .scopes(entity.getScopeSet().stream().sorted().map(ApiTokenScope::value).toList())
                 .build();

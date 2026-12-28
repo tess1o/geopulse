@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ConnectIphoneCard from './ConnectIphoneCard.vue'
-import { IPHONE_TOKEN_NAME, describeIphoneConnection } from './iphoneConnection'
+import { describeIphoneConnection } from './iphoneConnection'
 import { useAuthStore } from '@/stores/auth'
 
 const get = vi.hoisted(() => vi.fn())
@@ -10,16 +10,24 @@ vi.mock('@/utils/apiService', () => ({ default: { get } }))
 
 const MINUTE = 60 * 1000
 const DAY = 24 * 60 * MINUTE
-const phone = (ago, name = IPHONE_TOKEN_NAME) =>
-  ({ name, lastUsedAt: ago === null ? null : new Date(Date.now() - ago).toISOString() })
+let nextId = 0
+/** A phone's token; its name says nothing. */
+const phone = (ago, token = {}) => ({
+  name: 'mobile app',
+  status: 'ACTIVE',
+  appDeviceId: `ios-${nextId++}`,
+  lastUsedAt: new Date(Date.now() - ago).toISOString(),
+  ...token
+})
 
 describe('describeIphoneConnection', () => {
   it.each([
     ['no tokens', [], 'none', 0],
-    ['only other tokens', [phone(MINUTE, 'Home Assistant')], 'none', 0],
-    ['a phone that never sent anything', [phone(null)], 'waiting', 0],
+    ['a token no phone uses, whatever its name', [phone(MINUTE, { name: 'GeoPulse iPhone app', appDeviceId: null })], 'none', 0],
+    ['a revoked phone', [phone(MINUTE, { status: 'REVOKED' })], 'none', 0],
     ['a phone in contact', [phone(5 * MINUTE)], 'active', 1],
     ['two phones in contact', [phone(5 * MINUTE), phone(MINUTE)], 'active', 2],
+    ['two tokens of one phone', [phone(MINUTE, { appDeviceId: 'ios-x' }), phone(5 * MINUTE, { appDeviceId: 'ios-x' })], 'active', 1],
     ['the token of a deleted app next to the phone', [phone(40 * DAY), phone(MINUTE)], 'active', 1],
     ['a silent phone', [phone(3 * DAY)], 'silent', 0]
   ])('%s', (_, tokens, state, phones) => {
@@ -28,7 +36,7 @@ describe('describeIphoneConnection', () => {
 
   it('reports the newest contact', () => {
     const newest = phone(MINUTE)
-    expect(describeIphoneConnection([phone(3 * DAY), newest, phone(null)]).lastContactAt).toBe(newest.lastUsedAt)
+    expect(describeIphoneConnection([phone(3 * DAY), newest, phone(5 * MINUTE)]).lastContactAt).toBe(newest.lastUsedAt)
   })
 })
 
@@ -64,7 +72,7 @@ describe('ConnectIphoneCard', () => {
 
     expect(wrapper.text()).toContain('Connect the app to this account.')
     expect(button(wrapper)).toBe('Connect iPhone')
-    expect(get).toHaveBeenCalledWith('/api-tokens', { scope: 'gps:ingest' })
+    expect(get).toHaveBeenCalledWith('/api-tokens', {})
   })
 
   it('says a phone is connected instead of inviting again', async () => {
@@ -95,12 +103,12 @@ describe('ConnectIphoneCard', () => {
   it('looks again when the dialog closes and when the page is shown again', async () => {
     get.mockResolvedValue([])
     const wrapper = await open()
-    get.mockResolvedValue([phone(null)])
+    get.mockResolvedValue([phone(2 * MINUTE)])
 
     await wrapper.find('[data-testid="connect-iphone"]').trigger('click')
     wrapper.findComponent({ name: 'ConnectIphoneDialog' }).vm.$emit('update:visible', false)
     await flushPromises()
-    expect(wrapper.text()).toContain('no locations sent yet')
+    expect(wrapper.text()).toContain('last contact 2 min ago')
 
     get.mockResolvedValue([phone(MINUTE)])
     document.dispatchEvent(new Event('visibilitychange'))

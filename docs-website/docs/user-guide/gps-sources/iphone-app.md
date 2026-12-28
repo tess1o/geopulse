@@ -38,13 +38,13 @@ address in your browser. Change it in the dialog when the iPhone needs another o
 ## Checking the connection
 
 **Location Sources** shows whether an iPhone is connected and when it last contacted GeoPulse. After 24 hours without contact it
-shows a warning: open GeoPulse on the iPhone and check that recording is on. GeoPulse recognizes the iPhone by its API token
-"GeoPulse iPhone app", so keep that name.
+shows a warning: open GeoPulse on the iPhone and check that recording is on. After an
+update from an older GeoPulse version, a connected iPhone appears once it uploads again.
 
 ## Changing or removing the connection
 
 - Connecting to another server or account asks first and shows both. Points that were not uploaded yet stay on the iPhone until you send or delete them in **Library → Tracking**.
-- To disconnect, sign out in the app (**Library → Profile**) and revoke the token named "GeoPulse iPhone app" in **Profile → Security → API tokens**.
+- To disconnect, sign out in the app (**Library → Profile**) and revoke its token (usually named "GeoPulse iPhone app") in **Profile → Security → API tokens**.
 
 ## If it doesn't connect
 

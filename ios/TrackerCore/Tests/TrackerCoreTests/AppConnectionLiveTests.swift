@@ -68,7 +68,7 @@ final class AppConnectionLiveTests: XCTestCase {
         // What the app does next with either session.
         let tokens = try XCTUnwrap(session?.tokens)
         let upload = try await client.createIngestToken(name: "GeoPulse iPhone app (live test)", using: tokens)
-        let owner = await client.tokenInfo(ingestToken: upload.secret)
+        let owner = await client.tokenInfo(ingestToken: upload.secret, deviceId: "ios-live-test")
         XCTAssertEqual(owner?.userId, session?.user.id)
     }
 }

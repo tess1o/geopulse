@@ -10,6 +10,7 @@ struct AccountEnvironment {
     var transport: UploadTransport
     /// The tracker's current upload token.
     var uploadToken: () -> String?
+    var deviceId: () -> String
     var accountUserId: () -> String?
     var accountEmail: () -> String?
     var rememberAccount: (_ userId: String?, _ email: String?) -> Void
@@ -29,6 +30,7 @@ struct AccountEnvironment {
             sessionTokens: AppConfig.sessionTokens,
             transport: URLSessionTransport(session: .shared),
             uploadToken: { AppConfig.token },
+            deviceId: { AppConfig.deviceId },
             accountUserId: { AppConfig.accountUserId },
             accountEmail: { AppConfig.accountEmail },
             rememberAccount: { userId, email in
@@ -57,7 +59,6 @@ struct AccountEnvironment {
 @MainActor
 final class AccountModel: ObservableObject {
     static let shared = AccountModel(environment: .live)
-    /// The web UI recognizes a connected iPhone by this name (`iphoneConnection.js`).
     static let ingestTokenName = "GeoPulse iPhone app"
 
     @Published private(set) var isSignedIn = false
@@ -199,6 +200,8 @@ final class AccountModel: ObservableObject {
                 throw APIError.invalidResponse("the Keychain refused to store the upload token")
             }
             environment.setTokenOwner(session.user.id)
+            // Tells the server which phone uses the new token, so the web UI shows it as connected right away.
+            _ = await client.tokenInfo(ingestToken: created.secret, deviceId: environment.deviceId())
             environment.log("Signed in; created the upload token \"\(Self.ingestTokenName)\"")
         } else {
             environment.log("Signed in; keeping the existing upload token")
@@ -233,7 +236,7 @@ final class AccountModel: ObservableObject {
     /// user who just signed in (another account on the same server must not receive this phone's track).
     func canReuseUploadToken(server: URL, userId: String?, client: GeoPulseClient) async -> Bool {
         guard environment.serverURL() == server, let token = environment.uploadToken(), let userId else { return false }
-        guard let info = await client.tokenInfo(ingestToken: token), info.isActive else { return false }
+        guard let info = await client.tokenInfo(ingestToken: token, deviceId: environment.deviceId()), info.isActive else { return false }
         if info.userId == userId {
             environment.setTokenOwner(userId)
             return true

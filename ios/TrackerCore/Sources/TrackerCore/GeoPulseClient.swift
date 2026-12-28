@@ -239,13 +239,15 @@ public actor GeoPulseClient {
                 token: session.accessToken))
     }
 
-    /// Who owns an upload token and whether it still works. Nil when the server refuses the token.
-    public func tokenInfo(ingestToken: String) async -> APITokenInfo? {
+    /// Who owns an upload token and whether it still works. Nil when the server refuses the token. The server notes
+    /// `deviceId` as the phone that uses the token.
+    public func tokenInfo(ingestToken: String, deviceId: String) async -> APITokenInfo? {
+        var request = request(
+            "api/v1/api-tokens/current", method: "GET", query: [], body: nil,
+            token: ingestToken)
+        request.setValue(deviceId, forHTTPHeaderField: "X-Device-Id")
         guard
-            let result = try? await send(
-                request(
-                    "api/v1/api-tokens/current", method: "GET", query: [], body: nil,
-                    token: ingestToken)),
+            let result = try? await send(request),
             (200..<300).contains(result.status)
         else { return nil }
         return try? Self.decode(result.body)

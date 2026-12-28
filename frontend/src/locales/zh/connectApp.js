@@ -18,7 +18,6 @@ export default {
         button: '连接 iPhone',
         connected: 'iPhone 已连接 · 上次联系：{time}',
         connectedMany: '已连接 {count} 部 iPhone · 上次联系：{time}',
-        waiting: 'iPhone 已连接 · 尚未发送位置。请在 iPhone 上的 GeoPulse 中开始记录。',
         silent: 'iPhone 已连接，但上次联系：{time}。请在 iPhone 上打开 GeoPulse 并检查是否已开启记录。',
         another: '连接另一部 iPhone',
         manage: '管理访问权限'
