@@ -1,7 +1,8 @@
 import SwiftUI
 import TrackerCore
 
-struct SettingsView: View {
+/// Tracking Settings (Library → Tracking, or Settings): how this iPhone records and uploads.
+struct TrackingSettingsView: View {
     @EnvironmentObject private var tracker: TrackerController
     @ObservedObject private var alerts = TrackerController.shared.alerts
     @Environment(\.openURL) private var openURL
@@ -11,7 +12,6 @@ struct SettingsView: View {
     private let heartbeatChoices = [0, 1, 2, 5, 10, 15, 30, 60]
     private let maxIntervalChoices: [Double] = [0, 5, 10, 30, 60, 120, 300]
 
-    /// Library → Tracking Settings: how this iPhone records and uploads. The account is in Library → Profile.
     var body: some View {
         Form {
             Section {

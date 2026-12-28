@@ -16,6 +16,7 @@ struct TrackingStatusView: View {
                 recordingSection
                 sendLocationSection
                 healthSection
+                toolsSection
                 trackerSection(now: context.date)
                 uploadSection(now: context.date)
                 batterySection
@@ -71,6 +72,18 @@ struct TrackingStatusView: View {
                 "Low Power Mode", tracker.lowPowerMode ? "on" : "off", ok: !tracker.lowPowerMode,
                 hint: tracker.settings.lowPowerBehavior == .batterySaver
                     ? "Recording uses the Battery saver values." : "Recording keeps your settings.")
+        }
+    }
+
+    /// Above the diagnostics, which are long.
+    private var toolsSection: some View {
+        Section("Tools") {
+            NavigationLink(value: TimelineRoute.trackingSettings) {
+                LibraryRow("Tracking Settings", icon: "gearshape.fill", tint: .gray, subtitle: "Accuracy, intervals, uploads, alerts")
+            }
+            NavigationLink(value: TimelineRoute.log) {
+                LibraryRow("Log", icon: "list.bullet.rectangle.fill", tint: .gray, subtitle: "Tracker events and diagnostics export")
+            }
         }
     }
 

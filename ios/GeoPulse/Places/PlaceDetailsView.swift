@@ -16,18 +16,26 @@ enum TimelineRoute: Hashable {
     case stays(StaysSource)
     /// Every photo of one, in a grid.
     case photos(PhotoQuery, title: String)
-    /// The points stored on the server (also on Status), opened from the search.
+    // Library's pages, opened from Library or the search.
+    /// The points stored on the server.
     case gpsData
-    /// Reverse geocoding management, opened from the search.
+    /// Addresses (reverse geocoding management).
     case geocoding
-    /// The profile and preferences, opened from the search.
-    case profile
-    /// How stays, trips and movement types are found, opened from the search.
-    case timelinePreferences
-    /// Geofence rules, events and templates, opened from the search.
+    case favorites
+    /// Geofence rules, events and templates.
     case geofences
-    /// Export & Import, opened from the search.
+    case sharedLinks
+    /// Paste a received link; needs no account.
+    case openSharedLink
     case dataExportImport
+    /// The account, preferences and connected apps.
+    case settings
+    /// Timeline Processing: how stays, trips and movement types are found.
+    case timelinePreferences
+    // This iPhone's tracker.
+    case tracking, trackingSettings, log
+    /// Administration and its pages.
+    case admin(AdminRoute)
 }
 
 /// How these screens open each other and go back to the Timeline.
@@ -64,10 +72,17 @@ struct TimelineRouteDestination: View {
         case let .photos(query, title): PhotoGridView(query: query, title: title, calendar: model.calendar)
         case .gpsData: GpsDataView()
         case .geocoding: GeocodingView()
-        case .profile: ProfileView()
-        case .timelinePreferences: TimelinePreferencesView()
+        case .favorites: FavoritesView()
         case .geofences: GeofencesView()
+        case .sharedLinks: SharedLinksView()
+        case .openSharedLink: SharedLinkEntryView()
         case .dataExportImport: DataExportImportView()
+        case .settings: SettingsView()
+        case .timelinePreferences: TimelinePreferencesView()
+        case .tracking: TrackingStatusView()
+        case .trackingSettings: TrackingSettingsView()
+        case .log: LogView()
+        case .admin(let page): AdminRouteDestination(route: page)
         }
     }
 }

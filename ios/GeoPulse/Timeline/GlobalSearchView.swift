@@ -77,7 +77,7 @@ struct GlobalSearchView: View {
     /// Pages at once; locations after a pause in typing (the web waits 250 ms too).
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        pages = GlobalSearch.pages(text, admin: account.profile?.canViewAdmin == true)
+        pages = GlobalSearch.pages(text, access: .init(signedIn: account.isSignedIn, profile: account.profile))
         guard text.count >= GlobalSearch.minimumLength else {
             locations = []
             searched = ""
@@ -158,7 +158,8 @@ struct GlobalSearchView: View {
         case let .label(label): return ("tag.fill", Color(hex: label.hexColor))
         case let .page(page):
             switch page {
-            case .web: return (hit.admin ? "shield" : "globe", .gray)
+            case .web: return ("globe", .gray)
+            case .admin: return ("shield", .gray)
             case let .app(screen):
                 switch screen {
                 case .timeline: return ("map", .accentColor)
@@ -169,7 +170,12 @@ struct GlobalSearchView: View {
                 case .rewind: return ("film", .accentColor)
                 case .gpsData: return ("location.circle", .accentColor)
                 case .geocoding: return ("mappin.circle", .accentColor)
-                case .profile: return ("person.crop.circle", .accentColor)
+                case .favorites: return ("star", .accentColor)
+                case .sharedLinks, .openSharedLink: return ("link", .accentColor)
+                case .settings: return ("gearshape", .accentColor)
+                case .tracking: return ("location", .accentColor)
+                case .trackingSettings: return ("gearshape", .accentColor)
+                case .log: return ("list.bullet.rectangle", .accentColor)
                 case .timelinePreferences: return ("slider.horizontal.3", .accentColor)
                 case .geofences: return ("square.dashed", .accentColor)
                 case .dataExportImport: return ("square.and.arrow.up.on.square", .accentColor)

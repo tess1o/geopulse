@@ -206,7 +206,7 @@ struct TimelinePreferencesView: View {
         LoadingState(failure: model.loadFailure, loaded: model.saved != nil, retry: { await model.load() }) {
             if let saved = model.saved { list(saved) }
         }
-        .navigationTitle("Timeline Preferences")
+        .navigationTitle("Timeline Processing")
         // Always shown, like the app's other searchable pages: the automatic placement shows the field while the page
         // loads, then folds it under the title once the list appears.
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search timeline settings")

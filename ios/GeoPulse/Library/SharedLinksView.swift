@@ -19,38 +19,26 @@ struct SharedLinksView: View {
     }
 
     var body: some View {
-        LoadingState(failure: loadFailure, loaded: list != nil, retry: load) {
-            if let list {
-                List {
-                    if let loadFailure {
-                        Section {
-                            FieldProblem(text: loadFailure)
-                            Button("Try Again") { Task { await load() } }
-                        }
-                    }
-                    let now = Date.now
-                    let active = list.links.filter { $0.isActive(at: now) }
-                    let expired = list.links.filter { !$0.isActive(at: now) }
-                    if list.links.isEmpty {
-                        ContentUnavailableView(
-                            "No Shared Links", systemImage: "link",
-                            description: Text("Create a link to share your live location or a timeline range."))
-                    }
-                    if !active.isEmpty { linkSection("Active", links: active) }
-                    if !expired.isEmpty { linkSection("Expired", links: expired) }
-                    Section {
-                        ForEach(SharedLinkType.allCases, id: \.self) { type in
-                            LabeledContent(type.title, value: "\(list.activeCount(for: type, at: now)) of \(list.maxLinks)")
-                        }
-                    } header: {
-                        Text("Active Link Limits")
-                    }
+        List {
+            // Needs nothing from this account: stays while the links load, fail to, or are at their limit.
+            Section {
+                NavigationLink(value: TimelineRoute.openSharedLink) {
+                    LibraryRow("Open Shared Link", icon: "link.badge.plus", tint: .green, subtitle: "One that someone sent you")
                 }
-                .listStyle(.insetGrouped)
-                .refreshable { await load() }
-                .disabled(deleting)
+            }
+            if let list {
+                links(list)
+            } else {
+                Section {
+                    LoadingState(failure: loadFailure, loaded: false, retry: load) { EmptyView() }
+                        .frame(maxWidth: .infinity, minHeight: 160)
+                }
+                .listRowBackground(Color.clear)
             }
         }
+        .listStyle(.insetGrouped)
+        .refreshable { await load() }
+        .disabled(deleting)
         .navigationTitle("Shared Links")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -85,6 +73,33 @@ struct SharedLinksView: View {
             Text("“\(link.name)” will stop working immediately.")
         }
         .saveFailure($deleteFailure, title: "Couldn't Delete Link")
+    }
+
+    @ViewBuilder
+    private func links(_ list: SharedLinks) -> some View {
+        if let loadFailure {
+            Section {
+                FieldProblem(text: loadFailure)
+                Button("Try Again") { Task { await load() } }
+            }
+        }
+        let now = Date.now
+        let active = list.links.filter { $0.isActive(at: now) }
+        let expired = list.links.filter { !$0.isActive(at: now) }
+        if list.links.isEmpty {
+            ContentUnavailableView(
+                "No Shared Links", systemImage: "link",
+                description: Text("Create a link to share your live location or a timeline range."))
+        }
+        if !active.isEmpty { linkSection("Active", links: active) }
+        if !expired.isEmpty { linkSection("Expired", links: expired) }
+        Section {
+            ForEach(SharedLinkType.allCases, id: \.self) { type in
+                LabeledContent(type.title, value: "\(list.activeCount(for: type, at: now)) of \(list.maxLinks)")
+            }
+        } header: {
+            Text("Active Link Limits")
+        }
     }
 
     private func linkSection(_ title: String, links: [SharedLink]) -> some View {
@@ -323,7 +338,7 @@ private struct SharedLinkEditor: View {
             } else if albums == nil {
                 ProgressView("Loading Albums")
             } else if albums?.isEmpty == true {
-                Text("No albums found. Connect Immich in Profile to share photos.").font(.footnote)
+                Text("No albums found. Connect Immich in Settings to share photos.").font(.footnote)
             }
         }
     }

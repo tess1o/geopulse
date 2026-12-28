@@ -3,7 +3,7 @@ import Foundation
 /// The web's global search (`LocationSearchBar.vue`): places, cities and countries from
 /// `/location-analytics/search` and the user's timeline labels ("Locations"), then the app's pages, scored like
 /// `globalSearchScoring.js`. The web's settings index (every profile, timeline and admin setting) isn't ported:
-/// settings are in the web UI, which the pages open.
+/// the words of the settings are keywords of the pages they are on.
 public enum GlobalSearch {
     /// What a result opens.
     public enum Target: Equatable, Sendable {
@@ -15,15 +15,64 @@ public enum GlobalSearch {
         case page(Page)
     }
 
-    /// A page: one of the app's screens, or a page of the web UI (`/app/…`).
+    /// A page: one of the app's screens, an admin page of the app, or a page of the web UI (`/app/…`).
     public enum Page: Equatable, Sendable {
         case app(Screen)
+        case admin(AdminPage)
         case web(String)
     }
 
     public enum Screen: String, Sendable {
-        case timeline, friends, trips, dashboard, places, journeys, rewind, gpsData, geocoding, profile, timelinePreferences, geofences
-        case dataExportImport
+        case timeline, friends, trips, dashboard, places, journeys, rewind
+        case gpsData, geocoding, favorites, geofences, sharedLinks, dataExportImport
+        case settings, timelinePreferences
+        case tracking, trackingSettings, log, openSharedLink
+
+        /// Shows data of the signed-in account and has no sign-in prompt of its own (the tabs do; tracking and a
+        /// received link work without a session).
+        var needsAccount: Bool {
+            switch self {
+            case .gpsData, .geocoding, .favorites, .geofences, .sharedLinks, .dataExportImport, .settings, .timelinePreferences:
+                return true
+            case .timeline, .friends, .trips, .dashboard, .places, .journeys, .rewind, .tracking, .trackingSettings, .log,
+                .openSharedLink:
+                return false
+            }
+        }
+    }
+
+    public enum AdminPage: String, Sendable {
+        case overview, settings, backups, users, invitations, oidcProviders, auditLogs, campaigns
+
+        /// The web and the server keep these from the demo admin.
+        var needsFullAdmin: Bool { self == .auditLogs || self == .backups }
+    }
+
+    /// Who searches: decides which pages are offered, like the rows of Library and Administration.
+    public struct Access: Equatable, Sendable {
+        var signedIn: Bool
+        var admin: Bool
+        var adminReadOnly: Bool
+
+        public init(signedIn: Bool, admin: Bool = false, adminReadOnly: Bool = false) {
+            self.signedIn = signedIn
+            self.admin = admin
+            self.adminReadOnly = adminReadOnly
+        }
+
+        public init(signedIn: Bool, profile: UserProfile?) {
+            self.init(
+                signedIn: signedIn, admin: signedIn && profile?.showsAdmin == true,
+                adminReadOnly: profile?.adminIsReadOnly ?? false)
+        }
+
+        func allows(_ page: Page) -> Bool {
+            switch page {
+            case .app(let screen): return signedIn || !screen.needsAccount
+            case .admin(let page): return admin && !(adminReadOnly && page.needsFullAdmin)
+            case .web: return true
+            }
+        }
     }
 
     public struct Hit: Identifiable, Equatable, Sendable {
@@ -125,7 +174,11 @@ public enum GlobalSearch {
         let title: String
         let page: Page
         var keywords: [String] = []
-        var admin = false
+
+        var admin: Bool {
+            if case .admin = page { return true }
+            return false
+        }
     }
 
     /// The web's pages (router titles and keywords); the ones the app has natively open here.
@@ -138,25 +191,35 @@ public enum GlobalSearch {
         PageEntry(title: "Friends", page: .app(.friends)),
         // Native, with the words of its settings (the web's profileSettingsSearchIndex.js names them one by one).
         PageEntry(
-            title: "Profile", page: .app(.profile),
+            title: "Settings", page: .app(.settings),
             keywords: [
-                "account", "user", "preferences", "name", "avatar", "language", "timezone", "date format", "time format",
+                "profile", "account", "user", "preferences", "name", "avatar", "language", "timezone", "date format", "time format",
                 "units", "distance", "temperature", "home page", "password", "security", "api token", "sign-in",
-                "map style", "map matching", "appearance", "colors", "color blind", "notifications", "immich", "memos",
+                "timeline & map", "map style", "map matching", "road matching", "map & paths", "appearance", "map colors", "colors",
+                "color blind", "notifications", "immich", "memos",
                 "ai assistant", "mcp"
             ]),
         PageEntry(title: "Notifications", page: .web("/app/notifications")),
         PageEntry(title: "Location Sources", page: .web("/app/location-sources")),
         // Native, with the words of its settings (the page also has its own search, TimelinePreferencesSearch).
         PageEntry(
-            title: "Timeline Preferences", page: .app(.timelinePreferences),
+            title: "Timeline Processing", page: .app(.timelinePreferences),
             keywords: [
-                "detection", "classification", "timeline settings", "stay detection", "stay radius", "merge stays",
+                "timeline preferences", "detection", "classification", "timeline settings", "stay detection", "stay radius", "merge stays",
                 "trip detection", "arrival", "movement types", "speed thresholds", "walking", "cycling", "running", "train",
                 "flight", "boat detection", "data gaps settings", "gap inference", "regenerate timeline", "rebuild timeline"
             ]),
         PageEntry(title: "Timeline Generation Jobs", page: .web("/app/timeline/jobs")),
-        PageEntry(title: "Share Links", page: .web("/app/share-links")),
+        PageEntry(title: "Shared Links", page: .app(.sharedLinks), keywords: ["share links", "share location"]),
+        PageEntry(title: "Open Shared Link", page: .app(.openSharedLink)),
+        // This iPhone's tracker: only the app has these.
+        PageEntry(
+            title: "Tracking", page: .app(.tracking),
+            keywords: ["recording", "send current location", "upload queue", "battery", "device id", "change server", "status"]),
+        PageEntry(
+            title: "Tracking Settings", page: .app(.trackingSettings),
+            keywords: ["preset", "accuracy", "heartbeat", "upload settings", "cellular", "tracking alerts", "low power mode"]),
+        PageEntry(title: "Log", page: .app(.log), keywords: ["diagnostics", "tracker events"]),
         PageEntry(
             title: "Data Export & Import", page: .app(.dataExportImport),
             keywords: [
@@ -170,31 +233,31 @@ public enum GlobalSearch {
         PageEntry(title: "Rewind", page: .app(.rewind)),
         PageEntry(title: "GPS Points", page: .app(.gpsData), keywords: ["gps data"]),
         PageEntry(title: "Addresses", page: .app(.geocoding), keywords: ["reverse geocoding", "geocoding"]),
-        PageEntry(title: "Favorites", page: .web("/app/favorites-management")),
+        PageEntry(title: "Favorites", page: .app(.favorites)),
         PageEntry(title: "Geofences", page: .app(.geofences), keywords: ["geofence events", "notification templates"]),
         PageEntry(title: "Timeline Labels", page: .web("/app/timeline-labels")),
         PageEntry(title: "Trip Plans", page: .app(.trips)),
         PageEntry(title: "AI Assistant", page: .web("/app/ai/chat")),
         PageEntry(title: "Location Analytics", page: .app(.places), keywords: ["places", "cities", "countries", "analytics"]),
         PageEntry(title: "Coverage Explorer", page: .web("/app/coverage")),
-        PageEntry(title: "Overview", page: .web("/app/admin"), admin: true),
+        PageEntry(title: "Administration", page: .admin(.overview), keywords: ["overview", "admin dashboard", "instance health"]),
         PageEntry(
-            title: "System Settings", page: .web("/app/admin/settings"),
-            keywords: ["system settings", "admin settings", "configuration"], admin: true),
-        PageEntry(title: "Backups & Restore", page: .web("/app/admin/backups"), admin: true),
-        PageEntry(title: "Manage Users", page: .web("/app/admin/users"), admin: true),
-        PageEntry(title: "Invitations", page: .web("/app/admin/invitations"), admin: true),
-        PageEntry(title: "OIDC Providers", page: .web("/app/admin/oidc-providers"), admin: true),
-        PageEntry(title: "Audit Logs", page: .web("/app/admin/audit-logs"), admin: true),
-        PageEntry(title: "Timeline Regeneration Campaigns", page: .web("/app/admin/timeline-regeneration-campaigns"), admin: true)
+            title: "System Settings", page: .admin(.settings),
+            keywords: ["system settings", "admin settings", "configuration"]),
+        PageEntry(title: "Backups & Restore", page: .admin(.backups)),
+        PageEntry(title: "Manage Users", page: .admin(.users)),
+        PageEntry(title: "User Invitations", page: .admin(.invitations)),
+        PageEntry(title: "OIDC Providers", page: .admin(.oidcProviders)),
+        PageEntry(title: "Audit Logs", page: .admin(.auditLogs)),
+        PageEntry(title: "Timeline Regeneration", page: .admin(.campaigns), keywords: ["timeline regeneration campaigns"])
     ]
 
-    /// The pages part: scored at least 120, best first, at most 8; admin pages only for users who may see them.
-    public static func pages(_ query: String, admin: Bool) -> [Hit] {
+    /// The pages part: scored at least 120, best first, at most 8; only pages this user can open.
+    public static func pages(_ query: String, access: Access) -> [Hit] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= minimumLength else { return [] }
         var scored: [(entry: PageEntry, score: Int)] = []
-        for entry in pageIndex where admin || !entry.admin {
+        for entry in pageIndex where access.allows(entry.page) {
             let value = score(text, title: entry.title, subtitle: entry.admin ? "Administration" : "Page", keywords: entry.keywords)
             if value >= 120 { scored.append((entry, value)) }
         }

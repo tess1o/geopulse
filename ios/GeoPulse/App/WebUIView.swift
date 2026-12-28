@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// The existing GeoPulse web UI, full screen over the tabs (Library → GeoPulse Web, or a page marked ↗). It signs in on its own (cookie
+/// The existing GeoPulse web UI, full screen over the tabs (Settings → GeoPulse Web, or a page marked ↗). It signs in on its own (cookie
 /// session); the upload token never enters it. Native screens open a page here through `AppRouter.openWeb`.
 struct WebUIView: View {
     @EnvironmentObject private var router: AppRouter

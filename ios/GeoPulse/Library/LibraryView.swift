@@ -1,81 +1,25 @@
 import SwiftUI
 import TrackerCore
 
-/// The Library tab: this iPhone's tracking, your GeoPulse data and account, as a grouped list like the Settings
-/// app. The sections follow the web's navigation (Data, Organize & Share, Account, Administration); pages the app
-/// doesn't have natively yet open the GeoPulse web UI at that page (marked with ↗).
+/// The Library tab: Settings, this iPhone's tracking and what you own on GeoPulse, as a grouped list like the
+/// Settings app. Everything that is configured is on the Settings page (`SettingsView`). Pages the app doesn't have
+/// natively yet open the GeoPulse web UI at that page (marked with ↗). Signed out it keeps what works without an account.
 struct LibraryView: View {
     @EnvironmentObject private var tracker: TrackerController
     @EnvironmentObject private var account: AccountModel
     @EnvironmentObject private var router: AppRouter
-    /// Library pages and the place pages Addresses opens.
-    @State private var path = NavigationPath()
+    @State private var path: [TimelineRoute] = []
     @State private var signingIn = false
     #if DEBUG
     @State private var debugShown = false
     #endif
 
-    /// The app's own pages here.
-    enum Page: Hashable {
-        case tracking, settings, log, gpsPoints, addresses, profile, favorites, timelinePreferences, sharedLinks, openSharedLink, geofences
-        case exportImport
-        case admin
-    }
-
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section("This iPhone") {
-                    NavigationLink(value: Page.tracking) {
-                        TimelineView(.periodic(from: .now, by: 15)) { context in trackingRow(now: context.date) }
-                    }
-                    SendCurrentLocationButton()
-                    NavigationLink(value: Page.settings) { LibraryRow("Tracking Settings", icon: "gearshape.fill", tint: .gray) }
-                    NavigationLink(value: Page.log) { LibraryRow("Log", icon: "list.bullet.rectangle.fill", tint: .gray) }
-                }
-                Section("Your Data") {
-                    NavigationLink(value: Page.favorites) {
-                        LibraryRow(
-                            "Favorites", icon: "star.fill", tint: Color(GeoPulseMapView.Coordinator.favoriteColor),
-                            subtitle: "Places and areas that name your stays")
-                    }
-                    NavigationLink(value: Page.addresses) {
-                        LibraryRow("Addresses", icon: "mappin.and.ellipse", tint: .orange, subtitle: "Names from reverse geocoding")
-                    }
-                    NavigationLink(value: Page.gpsPoints) {
-                        LibraryRow(
-                            "GPS Points", icon: "point.3.connected.trianglepath.dotted", tint: .blue, subtitle: "Stored on your server")
-                    }
-                    web("Timeline Labels", icon: "tag.fill", tint: .purple, path: "/app/timeline-labels")
-                    web("Location Sources", icon: "antenna.radiowaves.left.and.right", tint: .teal, path: "/app/location-sources")
-                    NavigationLink(value: Page.exportImport) {
-                        LibraryRow(
-                            "Export & Import", icon: "square.and.arrow.up.on.square.fill", tint: .indigo,
-                            subtitle: "Back up your data or bring in other trackers'")
-                    }
-                }
-                .disabled(!account.isSignedIn)
-                Section("Organize & Share") {
-                    Group {
-                        NavigationLink(value: Page.geofences) {
-                            LibraryRow(
-                                "Geofences", icon: "square.dashed", tint: .pink, subtitle: "Know when someone enters or leaves an area")
-                        }
-                        NavigationLink(value: Page.sharedLinks) { LibraryRow("Shared Links", icon: "link", tint: .green) }
-                    }
-                    .disabled(!account.isSignedIn)
-                    NavigationLink(value: Page.openSharedLink) {
-                        LibraryRow("Open Shared Link", icon: "link.badge.plus", tint: .green)
-                    }
-                }
                 Section {
                     if account.isSignedIn {
-                        NavigationLink(value: Page.profile) { profileRow }
-                        NavigationLink(value: Page.timelinePreferences) {
-                            LibraryRow(
-                                "Timeline Preferences", icon: "slider.horizontal.3", tint: .gray,
-                                subtitle: "How stays, trips and movement types are found")
-                        }
+                        NavigationLink(value: TimelineRoute.settings) { settingsRow }
                     } else {
                         Button {
                             signingIn = true
@@ -84,77 +28,30 @@ struct LibraryView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Button {
-                        router.openWeb()
-                    } label: {
-                        LibraryRow("GeoPulse Web", icon: "globe", tint: .blue, web: true)
-                    }
-                    .buttonStyle(.plain)
-                } header: {
-                    Text("Account")
-                } footer: {
-                    if let server = AppConfig.serverURL?.host() { Text(server) }
                 }
-                if account.isSignedIn, account.profile?.showsAdmin == true {
-                    Section("Administration") {
-                        NavigationLink(value: Page.admin) {
-                            LibraryRow(
-                                "Administration", icon: "shield.fill", tint: .gray,
-                                subtitle: "Users, health, backups and system settings")
-                        }
+                Section("This iPhone") {
+                    NavigationLink(value: TimelineRoute.tracking) {
+                        TimelineView(.periodic(from: .now, by: 15)) { context in trackingRow(now: context.date) }
                     }
+                    SendCurrentLocationButton()
                 }
+                if account.isSignedIn { accountSections } else { signedOutSection }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Library")
-            .navigationDestination(for: Page.self) { page in
-                switch page {
-                case .tracking: TrackingStatusView()
-                case .settings: SettingsView()
-                case .log: LogView()
-                case .gpsPoints: GpsDataView()
-                case .addresses: GeocodingView()
-                case .profile: ProfileView()
-                case .favorites: FavoritesView()
-                case .timelinePreferences: TimelinePreferencesView()
-                case .sharedLinks: SharedLinksView()
-                case .openSharedLink: SharedLinkEntryView()
-                case .geofences: GeofencesView()
-                case .exportImport: DataExportImportView()
-                case .admin: AdminView()
-                }
-            }
             .navigationDestination(for: TimelineRoute.self) { route in
                 TimelineRouteDestination(route: route, model: TimelineModel.shared)
             }
             .sheet(isPresented: $signingIn) { SignInFlow() }
+            // The Settings row's name and Administration need it, also when no other tab has loaded it yet.
+            .task(id: account.identity) { await account.loadProfileIfNeeded() }
             #if DEBUG
             .onAppear {
-                // Screenshots: `-debugStatusPage tracking|settings|log|gps|geocoding|profile|favorites|timelinePreferences|sharedLinks|openSharedLink|geofences|exportImport|importData|admin` (with
-                // `-debugProfilePage` or `-debugTimelinePreferencesPage` for one of its pages).
+                // Screenshots: `-debugStatusPage settings|tracking|…` (`debugRoute`), with `-debugProfilePage` or
+                // `-debugTimelinePreferencesPage` for one of its pages.
                 guard !debugShown else { return }
                 debugShown = true
-                switch UserDefaults.standard.string(forKey: "debugStatusPage") {
-                case "tracking": path.append(Page.tracking)
-                case "settings": path.append(Page.settings)
-                case "log": path.append(Page.log)
-                case "gps": path.append(Page.gpsPoints)
-                case "geocoding": path.append(Page.addresses)
-                case "profile": path.append(Page.profile)
-                case "favorites": path.append(Page.favorites)
-                case "timelinePreferences": path.append(Page.timelinePreferences)
-                case "sharedLinks": path.append(Page.sharedLinks)
-                case "openSharedLink": path.append(Page.openSharedLink)
-                case "geofences": path.append(Page.geofences)
-                case "exportImport", "importData": path.append(Page.exportImport)
-                case "admin":
-                    path.append(Page.admin)
-                    // `-debugAdminPage users|user:<id>|invitations|oidc|audit|campaigns|backups|settings|<settings section>`.
-                    if let route = UserDefaults.standard.string(forKey: "debugAdminPage").flatMap(AdminRoute.debug) {
-                        path.append(route)
-                    }
-                default: break
-                }
+                path = Self.debugPath
             }
             #endif
         }
@@ -163,25 +60,100 @@ struct LibraryView: View {
             TimelineNavigation(
                 open: { path.append($0) },
                 showStay: { id, start in AppRouter.shared.showOnTimeline(.stay(id, start)) },
-                close: { path = NavigationPath() })
+                close: { path = [] })
         )
-        .onChange(of: account.identity) { _, _ in path = NavigationPath() }
+        .onChange(of: account.identity) { _, _ in path = [] }
     }
 
-    /// The signed-in account like the Settings app's: avatar, name, email.
-    private var profileRow: some View {
-        HStack(spacing: 12) {
+    #if DEBUG
+    private static var debugPath: [TimelineRoute] {
+        switch UserDefaults.standard.string(forKey: "debugStatusPage") {
+        case "settings", "profile": return [.settings]
+        case "tracking": return [.tracking]
+        case "trackingSettings": return [.tracking, .trackingSettings]
+        case "log": return [.tracking, .log]
+        case "gps": return [.gpsData]
+        case "geocoding": return [.geocoding]
+        case "favorites": return [.favorites]
+        case "timelinePreferences": return [.settings, .timelinePreferences]
+        case "sharedLinks": return [.sharedLinks]
+        case "openSharedLink": return [.openSharedLink]
+        case "geofences": return [.geofences]
+        case "exportImport", "importData": return [.dataExportImport]
+        case "admin":
+            // `-debugAdminPage users|user:<id>|invitations|oidc|audit|campaigns|backups|settings|<settings section>`.
+            let page = UserDefaults.standard.string(forKey: "debugAdminPage").flatMap(AdminRoute.debug)
+            return [.admin(.overview)] + (page.map { [.admin($0)] } ?? [])
+        default: return []
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private var accountSections: some View {
+        Section("Places & Labels") {
+            NavigationLink(value: TimelineRoute.favorites) {
+                LibraryRow(
+                    "Favorites", icon: "star.fill", tint: Color(GeoPulseMapView.Coordinator.favoriteColor),
+                    subtitle: "Places and areas that name your stays")
+            }
+            NavigationLink(value: TimelineRoute.geocoding) {
+                LibraryRow("Addresses", icon: "mappin.and.ellipse", tint: .orange, subtitle: "Names from reverse geocoding")
+            }
+            web("Timeline Labels", icon: "tag.fill", tint: .purple, path: "/app/timeline-labels")
+        }
+        Section("Sharing & Alerts") {
+            NavigationLink(value: TimelineRoute.sharedLinks) { LibraryRow("Shared Links", icon: "link", tint: .green) }
+            NavigationLink(value: TimelineRoute.geofences) {
+                LibraryRow("Geofences", icon: "square.dashed", tint: .pink, subtitle: "Alerts when someone enters or leaves")
+            }
+        }
+        Section("Data") {
+            NavigationLink(value: TimelineRoute.gpsData) {
+                LibraryRow(
+                    "GPS Points", icon: "point.3.connected.trianglepath.dotted", tint: .blue, subtitle: "Stored on your server")
+            }
+            NavigationLink(value: TimelineRoute.dataExportImport) {
+                LibraryRow(
+                    "Export & Import", icon: "square.and.arrow.up.on.square.fill", tint: .indigo,
+                    subtitle: "Back up or bring in other trackers")
+            }
+        }
+        if account.profile?.showsAdmin == true {
+            Section {
+                NavigationLink(value: TimelineRoute.admin(.overview)) {
+                    LibraryRow(
+                        "Administration", icon: "shield.fill", tint: .gray, subtitle: "Users, health, backups, system settings")
+                }
+            }
+        }
+    }
+
+    /// Without a session (signed out, or only an API token for tracking).
+    private var signedOutSection: some View {
+        Section("Access") {
+            NavigationLink(value: TimelineRoute.openSharedLink) {
+                LibraryRow("Open Shared Link", icon: "link.badge.plus", tint: .green)
+            }
+            web("GeoPulse Web", icon: "globe", tint: .blue, path: nil)
+        }
+    }
+
+    /// Settings with whose they are: the avatar, then the name and server.
+    private var settingsRow: some View {
+        let name = account.profile?.fullName.flatMap { $0.isEmpty ? nil : $0 } ?? account.profile?.email
+        let detail = [name, AppConfig.serverURL?.host()].compactMap { $0 }.joined(separator: " · ")
+        return HStack(spacing: 12) {
             ProfileAvatar(path: account.profile?.avatar, size: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(account.profile?.fullName.flatMap { $0.isEmpty ? nil : $0 } ?? "Profile & Preferences")
-                    .foregroundStyle(Color(.label))
-                Text(account.profile?.email ?? "Name, formats, security, connected apps")
-                    .font(.footnote).foregroundStyle(Color(.secondaryLabel)).lineLimit(1)
+                Text("Settings").foregroundStyle(Color(.label))
+                if !detail.isEmpty {
+                    Text(detail).font(.footnote).foregroundStyle(Color(.secondaryLabel)).lineLimit(1)
+                }
             }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Profile and preferences")
     }
 
     /// Signed out: like the Settings app's "Sign in to your iPhone".
@@ -229,8 +201,8 @@ struct LibraryView: View {
         return formatter.string(from: seconds) ?? ""
     }
 
-    /// A page of the web UI, opened full screen at its path.
-    private func web(_ title: String, icon: String, tint: Color, path: String) -> some View {
+    /// A page of the web UI, opened full screen (its home page without a path).
+    private func web(_ title: String, icon: String, tint: Color, path: String?) -> some View {
         Button {
             router.openWeb(path)
         } label: {

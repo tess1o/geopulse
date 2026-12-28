@@ -294,7 +294,7 @@ final class GeofencesTests: XCTestCase {
     }
 
     func testSearchOpensTheNativePage() {
-        XCTAssertEqual(GlobalSearch.pages("geofences", admin: false).first?.target, .page(.app(.geofences)))
+        XCTAssertEqual(GlobalSearch.pages("geofences", access: .init(signedIn: true)).first?.target, .page(.app(.geofences)))
     }
 
     // MARK: Fixtures

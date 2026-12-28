@@ -30,7 +30,8 @@ import json, sys
 devices = json.load(open(sys.argv[1]))["result"]["devices"]
 wanted = sys.argv[2]
 phones = [d for d in devices
-          if d.get("hardwareProperties", {}).get("reality") == "physical"
+          # Simulators say "simulated"; Xcode 27.3 leaves the field out for a connected iPhone.
+          if d.get("hardwareProperties", {}).get("reality", "physical") == "physical"
           and d.get("hardwareProperties", {}).get("platform") == "iOS"]
 if wanted:
     phones = [d for d in phones if wanted in (d.get("identifier"), d.get("deviceProperties", {}).get("name"),

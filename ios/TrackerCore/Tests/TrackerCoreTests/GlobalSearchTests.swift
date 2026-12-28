@@ -4,6 +4,9 @@ import XCTest
 
 /// The web's global search (`LocationSearchBar.vue`, `globalSearchScoring.js`, `globalSearchRegistry.js`).
 final class GlobalSearchTests: XCTestCase {
+    private let user = GlobalSearch.Access(signedIn: true)
+    private let admin = GlobalSearch.Access(signedIn: true, admin: true)
+
     private func results(_ json: String) throws -> [PlaceSearchResult] {
         try JSONDecoder().decode([PlaceSearchResult].self, from: Data(json.utf8))
     }
@@ -45,31 +48,78 @@ final class GlobalSearchTests: XCTestCase {
         XCTAssertTrue(GlobalSearch.locations("Л", results: found, labels: labels).isEmpty, "at least 2 characters")
     }
 
-    func testProfileAndItsSettingsOpenTheNativeProfilePage() {
-        XCTAssertEqual(GlobalSearch.pages("profile", admin: false).first?.target, .page(.app(.profile)))
-        for query in ["timezone", "password", "api token", "immich", "units"] {
-            XCTAssertEqual(GlobalSearch.pages(query, admin: false).first?.target, .page(.app(.profile)), query)
+    func testSettingsAndItsPagesOpenTheNativeSettings() {
+        XCTAssertEqual(GlobalSearch.pages("settings", access: user).first?.target, .page(.app(.settings)))
+        for query in ["profile", "timezone", "password", "api token", "immich", "units", "appearance", "timeline & map"] {
+            XCTAssertEqual(GlobalSearch.pages(query, access: user).first?.target, .page(.app(.settings)), query)
         }
     }
 
-    func testTimelinePreferencesAndItsSettingsOpenTheNativePage() {
-        XCTAssertEqual(GlobalSearch.pages("timeline preferences", admin: false).first?.target, .page(.app(.timelinePreferences)))
-        for query in ["timeline settings", "stay detection", "classification", "boat detection", "merge stays", "gap inference"] {
-            XCTAssertEqual(GlobalSearch.pages(query, admin: false).first?.target, .page(.app(.timelinePreferences)), query)
+    func testTimelineProcessingIsFoundByItsOldNameAndItsSettings() {
+        XCTAssertEqual(GlobalSearch.pages("timeline processing", access: user).first?.target, .page(.app(.timelinePreferences)))
+        for query in [
+            "timeline preferences", "timeline settings", "stay detection", "classification", "boat detection", "merge stays",
+            "gap inference"
+        ] {
+            XCTAssertEqual(GlobalSearch.pages(query, access: user).first?.target, .page(.app(.timelinePreferences)), query)
         }
     }
 
     func testPagesOpenTheAppsScreenOrTheWebAndAdminPagesOnlyForAdmins() {
-        XCTAssertEqual(GlobalSearch.pages("gps", admin: false).first?.target, .page(.app(.gpsData)))
-        XCTAssertEqual(GlobalSearch.pages("rewind", admin: false).first?.target, .page(.app(.rewind)))
+        XCTAssertEqual(GlobalSearch.pages("gps", access: user).first?.target, .page(.app(.gpsData)))
+        XCTAssertEqual(GlobalSearch.pages("rewind", access: user).first?.target, .page(.app(.rewind)))
         XCTAssertEqual(
-            GlobalSearch.pages("geocoding", admin: false).first?.target, .page(.app(.geocoding)),
+            GlobalSearch.pages("geocoding", access: user).first?.target, .page(.app(.geocoding)),
             "Reverse Geocoding Management is native now")
         for query in ["export", "import", "takeout", "data export"] {
-            XCTAssertEqual(GlobalSearch.pages(query, admin: false).first?.target, .page(.app(.dataExportImport)), query)
+            XCTAssertEqual(GlobalSearch.pages(query, access: user).first?.target, .page(.app(.dataExportImport)), query)
         }
-        XCTAssertTrue(GlobalSearch.pages("system settings", admin: false).isEmpty)
-        XCTAssertEqual(GlobalSearch.pages("system settings", admin: true).first?.target, .page(.web("/app/admin/settings")))
-        XCTAssertLessThanOrEqual(GlobalSearch.pages("a", admin: true).count, 8)
+        XCTAssertTrue(GlobalSearch.pages("system settings", access: user).isEmpty)
+        XCTAssertEqual(GlobalSearch.pages("system settings", access: admin).first?.target, .page(.admin(.settings)))
+        XCTAssertLessThanOrEqual(GlobalSearch.pages("a", access: admin).count, 8)
+    }
+
+    /// Pages the app has natively never open the web UI.
+    func testLibraryAndAdminPagesOpenNatively() {
+        let screens: [String: GlobalSearch.Screen] = [
+            "favorites": .favorites, "shared links": .sharedLinks, "share links": .sharedLinks, "open shared link": .openSharedLink,
+            "tracking": .tracking, "recording": .tracking, "tracking settings": .trackingSettings, "heartbeat": .trackingSettings,
+            "log": .log, "geofences": .geofences
+        ]
+        for (query, screen) in screens {
+            XCTAssertEqual(GlobalSearch.pages(query, access: user).first?.target, .page(.app(screen)), query)
+        }
+        let adminPages: [String: GlobalSearch.AdminPage] = [
+            "administration": .overview, "system settings": .settings, "backups": .backups, "manage users": .users,
+            "user invitations": .invitations, "oidc": .oidcProviders, "audit logs": .auditLogs, "timeline regeneration": .campaigns
+        ]
+        for (query, page) in adminPages {
+            let hit = GlobalSearch.pages(query, access: admin).first
+            XCTAssertEqual(hit?.target, .page(.admin(page)), query)
+            XCTAssertEqual(hit?.admin, true, query)
+        }
+    }
+
+    func testTheDemoAdminDoesNotFindWhatTheServerKeepsFromIt() {
+        let demo = GlobalSearch.Access(signedIn: true, admin: true, adminReadOnly: true)
+        XCTAssertFalse(GlobalSearch.pages("audit logs", access: demo).contains { $0.target == .page(.admin(.auditLogs)) })
+        XCTAssertFalse(GlobalSearch.pages("backups", access: demo).contains { $0.target == .page(.admin(.backups)) })
+        XCTAssertEqual(GlobalSearch.pages("manage users", access: demo).first?.target, .page(.admin(.users)))
+    }
+
+    /// The same rule as Library's Administration row: the role is enough, without `canViewAdmin`.
+    func testAccessFollowsTheProfile() throws {
+        let profile = try JSONDecoder().decode(UserProfile.self, from: Data(#"{"role":"ADMIN"}"#.utf8))
+        XCTAssertEqual(GlobalSearch.Access(signedIn: true, profile: profile), admin)
+        XCTAssertFalse(GlobalSearch.pages("users", access: .init(signedIn: false, profile: profile)).contains(where: \.admin))
+    }
+
+    func testSignedOutOnlyPagesThatWorkWithoutAnAccount() {
+        let signedOut = GlobalSearch.Access(signedIn: false)
+        XCTAssertEqual(GlobalSearch.pages("tracking", access: signedOut).first?.target, .page(.app(.tracking)))
+        XCTAssertEqual(GlobalSearch.pages("open shared link", access: signedOut).first?.target, .page(.app(.openSharedLink)))
+        for (query, screen) in [("favorites", GlobalSearch.Screen.favorites), ("settings", .settings), ("gps points", .gpsData)] {
+            XCTAssertFalse(GlobalSearch.pages(query, access: signedOut).contains { $0.target == .page(.app(screen)) }, query)
+        }
     }
 }

@@ -792,7 +792,7 @@ private struct ImmichImportSections: View {
                 }
             case false?:
                 Section {
-                    Text("Connect Immich in your profile to add stays from your photos.")
+                    Text("Connect Immich in Settings to add stays from your photos.")
                     NavigationLink {
                         ImmichSettingsView()
                     } label: {

@@ -426,12 +426,29 @@ struct TimelineScreen: View {
             if detent != .half { detent = .half }
             Task { await model.show(label: label) }
         case let .page(.web(path)): router.openWeb(path)
+        case let .page(.admin(page)):
+            switch page {
+            case .overview: routes.append(.admin(.overview))
+            case .settings: routes.append(.admin(.settings))
+            case .backups: routes.append(.admin(.backups))
+            case .users: routes.append(.admin(.users))
+            case .invitations: routes.append(.admin(.invitations))
+            case .oidcProviders: routes.append(.admin(.oidcProviders))
+            case .auditLogs: routes.append(.admin(.auditLogs))
+            case .campaigns: routes.append(.admin(.campaigns))
+            }
         case let .page(.app(screen)):
             switch screen {
             case .timeline: routes = []
             case .gpsData: routes.append(.gpsData)
             case .geocoding: routes.append(.geocoding)
-            case .profile: routes.append(.profile)
+            case .favorites: routes.append(.favorites)
+            case .sharedLinks: routes.append(.sharedLinks)
+            case .openSharedLink: routes.append(.openSharedLink)
+            case .settings: routes.append(.settings)
+            case .tracking: routes.append(.tracking)
+            case .trackingSettings: routes.append(.trackingSettings)
+            case .log: routes.append(.log)
             case .timelinePreferences: routes.append(.timelinePreferences)
             case .geofences: routes.append(.geofences)
             case .dataExportImport: routes.append(.dataExportImport)

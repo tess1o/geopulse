@@ -1,8 +1,9 @@
 import SwiftUI
 import TrackerCore
 
-/// The admin pages pushed from Library → Administration.
+/// Administration and the pages under it (`TimelineRoute.admin`, so they open in every tab's stack).
 enum AdminRoute: Hashable {
+    case overview
     case users
     case user(id: String, email: String)
     case invitations, oidcProviders, auditLogs, campaigns, backups
@@ -29,6 +30,26 @@ extension AdminRoute {
 }
 #endif
 
+/// The page of an admin route.
+struct AdminRouteDestination: View {
+    let route: AdminRoute
+
+    var body: some View {
+        switch route {
+        case .overview: AdminView()
+        case .users: AdminUsersView()
+        case .user(let id, let email): AdminUserDetailView(userId: id, email: email)
+        case .invitations: AdminInvitationsView()
+        case .oidcProviders: AdminOidcProvidersView()
+        case .auditLogs: AdminAuditLogsView()
+        case .campaigns: AdminCampaignsView()
+        case .backups: AdminBackupsView()
+        case .settings: AdminSettingsView()
+        case .settingsSection(let section): AdminSettingsSectionView(section: section)
+        }
+    }
+}
+
 /// Library → Administration: what needs attention, the admin pages (System Settings first), then the instance's
 /// health and usage like the web's admin overview. A demo admin sees everything but can't change anything (the server refuses it too).
 struct AdminView: View {
@@ -43,34 +64,34 @@ struct AdminView: View {
             attentionSection
             // The pages first, the most used on top; the instance's details follow.
             Section {
-                NavigationLink(value: AdminRoute.settings) {
+                NavigationLink(value: TimelineRoute.admin(.settings)) {
                     LibraryRow(
                         "System Settings", icon: "gearshape.2.fill", tint: .gray,
                         subtitle: "Authentication, geocoding, weather, imports…")
                 }
             }
             Section("People & Access") {
-                NavigationLink(value: AdminRoute.users) { LibraryRow("Manage Users", icon: "person.2.fill", tint: .blue) }
-                NavigationLink(value: AdminRoute.invitations) {
+                NavigationLink(value: TimelineRoute.admin(.users)) { LibraryRow("Manage Users", icon: "person.2.fill", tint: .blue) }
+                NavigationLink(value: TimelineRoute.admin(.invitations)) {
                     LibraryRow("User Invitations", icon: "paperplane.fill", tint: .green)
                 }
-                NavigationLink(value: AdminRoute.oidcProviders) {
+                NavigationLink(value: TimelineRoute.admin(.oidcProviders)) {
                     LibraryRow("OIDC Providers", icon: "person.badge.key.fill", tint: .orange, subtitle: "Single sign-on")
                 }
                 // The web keeps the audit log from the demo admin.
                 if !account.adminReadOnly {
-                    NavigationLink(value: AdminRoute.auditLogs) {
+                    NavigationLink(value: TimelineRoute.admin(.auditLogs)) {
                         LibraryRow("Audit Logs", icon: "list.bullet.clipboard.fill", tint: .gray)
                     }
                 }
             }
             Section("Operations") {
                 if !account.adminReadOnly {
-                    NavigationLink(value: AdminRoute.backups) {
+                    NavigationLink(value: TimelineRoute.admin(.backups)) {
                         LibraryRow("Backups & Restore", icon: "externaldrive.fill", tint: .indigo)
                     }
                 }
-                NavigationLink(value: AdminRoute.campaigns) {
+                NavigationLink(value: TimelineRoute.admin(.campaigns)) {
                     LibraryRow(
                         "Timeline Regeneration", icon: "arrow.triangle.2.circlepath", tint: .purple,
                         subtitle: "Rebuild timelines from a date")
@@ -97,19 +118,6 @@ struct AdminView: View {
         .navigationTitle("Administration")
         .refreshable { await load() }
         .task(id: account.identity) { await load() }
-        .navigationDestination(for: AdminRoute.self) { route in
-            switch route {
-            case .users: AdminUsersView()
-            case .user(let id, let email): AdminUserDetailView(userId: id, email: email)
-            case .invitations: AdminInvitationsView()
-            case .oidcProviders: AdminOidcProvidersView()
-            case .auditLogs: AdminAuditLogsView()
-            case .campaigns: AdminCampaignsView()
-            case .backups: AdminBackupsView()
-            case .settings: AdminSettingsView()
-            case .settingsSection(let section): AdminSettingsSectionView(section: section)
-            }
-        }
     }
 
     /// What needs attention, above everything else (nothing when all is fine).
@@ -134,7 +142,9 @@ struct AdminView: View {
         if let dashboard, dashboard.health != nil {
             Section {
                 ForEach(dashboard.healthCards(format: Self.dateTime)) { card in
-                    NavigationLink(value: Self.route(card.kind, readOnly: account.adminReadOnly)) { HealthCardRow(card: card) }
+                    NavigationLink(value: TimelineRoute.admin(Self.route(card.kind, readOnly: account.adminReadOnly))) {
+                        HealthCardRow(card: card)
+                    }
                 }
             } header: {
                 Text("Instance Health")

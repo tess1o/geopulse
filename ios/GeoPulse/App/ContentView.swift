@@ -6,7 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         if tracker.isConfigured {
-            // Five tabs, so none ends up under "More": tracking, Settings, the Log, your data pages and the web UI are in Library.
+            // Five tabs, so none ends up under "More": Settings, tracking, your data pages and the web UI are in Library.
             TabView(selection: $router.tab) {
                 TimelineScreen()
                     .tabItem { Label("Timeline", systemImage: "map") }

@@ -100,7 +100,7 @@ struct AdminSettingsView: View {
                 ForEach(groups, id: \.self) { group in
                     Section(group) {
                         ForEach(AdminSettingsSection.allCases.filter { $0.group == group }) { section in
-                            NavigationLink(value: AdminRoute.settingsSection(section)) {
+                            NavigationLink(value: TimelineRoute.admin(.settingsSection(section))) {
                                 LibraryRow(
                                     section.title, icon: section.icon, tint: section.tint,
                                     subtitle: model.loaded ? changedText(section) : nil)

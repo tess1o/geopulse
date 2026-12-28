@@ -416,7 +416,7 @@ private struct RegisterView: View {
                             .textInputAutocapitalization(.words)
                     }
                 } footer: {
-                    Text("Your timezone (\(TimeZone.current.identifier)) is set from this iPhone; change it later in Profile.")
+                    Text("Your timezone (\(TimeZone.current.identifier)) is set from this iPhone; change it later in Settings → General.")
                 }
                 Section {
                     field(.password) {

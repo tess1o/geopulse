@@ -29,7 +29,7 @@ struct AdminUsersView: View {
                         Text("No users found.").foregroundStyle(.secondary)
                     }
                     ForEach(users) { user in
-                        NavigationLink(value: AdminRoute.user(id: user.id, email: user.email)) {
+                        NavigationLink(value: TimelineRoute.admin(.user(id: user.id, email: user.email))) {
                             AdminUserRow(user: user, busy: busy == user.id)
                         }
                         .swipeActions(allowsFullSwipe: false) { swipeActions(user) }
@@ -60,7 +60,7 @@ struct AdminUsersView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                NavigationLink(value: AdminRoute.invitations) { Label("User Invitations", systemImage: "paperplane") }
+                NavigationLink(value: TimelineRoute.admin(.invitations)) { Label("User Invitations", systemImage: "paperplane") }
             }
         }
         .alert(

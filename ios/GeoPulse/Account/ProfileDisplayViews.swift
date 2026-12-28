@@ -31,7 +31,7 @@ struct TimelineMapSettingsView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("Timeline & Map")
+        .navigationTitle("Map & Paths")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if account.profile == nil { await account.loadProfile() }
@@ -221,7 +221,7 @@ struct AppearanceSettingsView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("Appearance")
+        .navigationTitle("Map Colors")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if account.profile == nil { await account.loadProfile() }
