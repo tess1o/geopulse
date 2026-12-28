@@ -5,7 +5,11 @@ description: Update your GeoPulse installation to the latest version.
 
 # How to Update GeoPulse
 
-This guide covers updating GeoPulse to the latest version for both Docker Compose and Kubernetes/Helm deployments.
+This guide covers updating GeoPulse to the latest version for Docker Compose and Kubernetes/Helm deployments.
+
+:::info Installed without containers?
+If you installed GeoPulse manually (native or JVM backend running as a systemd service), follow the [Manual Upgrade Process](../../getting-started/deployment/manual-installation.md#manual-upgrade-process) in the manual installation guide. It covers choosing the right backend file for your CPU, backing up, and rolling back.
+:::
 
 :::tip
 Always check the [GitHub Releases](https://github.com/tess1o/geopulse/releases) for release notes and breaking changes before updating.
@@ -128,6 +132,10 @@ If you need to rollback to a previous version:
 
 1. Update the `GEOPULSE_VERSION` in your `.env` file to the previous version
 2. Run the update script again to deploy the older version
+
+### Manual Installation Rollback
+
+See [Rolling Back](../../getting-started/deployment/manual-installation.md#rolling-back) in the manual installation guide.
 
 ### Kubernetes/Helm Rollback
 
