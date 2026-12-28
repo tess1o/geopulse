@@ -2,8 +2,33 @@ apiVersion: v1
 entries:
   geopulse:
   - apiVersion: v2
+    appVersion: 2.6.1
+    created: "2026-12-28T11:33:36.640407586Z"
+    description: A self-hosted location tracking and analysis platform with PostGIS
+      and optional MQTT support
+    digest: 5895c99d9d6b45047a8f85090247ec5b6ea32fcf4d7be02aa44e0bfeff71d704
+    home: https://github.com/tess1o/geopulse
+    icon: https://raw.githubusercontent.com/tess1o/geopulse/main/frontend/public/geopulse-logo.svg
+    keywords:
+    - gps
+    - tracking
+    - location
+    - postgis
+    - mqtt
+    - self-hosted
+    maintainers:
+    - email: support@geopulse.io
+      name: GeoPulse Team
+    name: geopulse
+    sources:
+    - https://github.com/tess1o/geopulse
+    type: application
+    urls:
+    - https://tess1o.github.io/geopulse/charts/geopulse-2.6.1.tgz
+    version: 2.6.1
+  - apiVersion: v2
     appVersion: 2.6.0
-    created: "2026-12-18T13:41:03.986257987Z"
+    created: "2026-12-28T11:33:36.639086709Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: ca6df8aba9d79f6596e4e648d39b02ad1a7907a2e284b007c22d717e6b573224
@@ -28,7 +53,7 @@ entries:
     version: 2.6.0
   - apiVersion: v2
     appVersion: 2.5.1
-    created: "2026-12-18T13:41:03.984401933Z"
+    created: "2026-12-28T11:33:36.637690291Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 915db81ea09df07c4bac6742953a1f92f55a4c34fb12cd5f9b576aec092d6eb6
@@ -53,7 +78,7 @@ entries:
     version: 2.5.1
   - apiVersion: v2
     appVersion: 2.5.0
-    created: "2026-12-18T13:41:03.982518058Z"
+    created: "2026-12-28T11:33:36.635397282Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: ff176d0f3fcae483666d93fd44eeb841d6bfecb99bfb9e41964244b32a92151e
@@ -78,7 +103,7 @@ entries:
     version: 2.5.0
   - apiVersion: v2
     appVersion: 2.4.0
-    created: "2026-12-18T13:41:03.980315299Z"
+    created: "2026-12-28T11:33:36.634120072Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9e3c9ed43ac5933c7099bf1373fa48d834397c3f4920739236b0ce35b57a9161
@@ -103,7 +128,7 @@ entries:
     version: 2.4.0
   - apiVersion: v2
     appVersion: 2.3.0
-    created: "2026-12-18T13:41:03.977750179Z"
+    created: "2026-12-28T11:33:36.632784285Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 0270124a7f8c8301d7f7060222440ed607e5c5b3223069c9d6625f111bd4c87f
@@ -128,7 +153,7 @@ entries:
     version: 2.3.0
   - apiVersion: v2
     appVersion: 2.2.1
-    created: "2026-12-18T13:41:03.975929211Z"
+    created: "2026-12-28T11:33:36.631423765Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: e5c75c9ea51daf8f8f0ce91d0669f566d4cf6d20dc9acecff5172d215a5fea40
@@ -153,7 +178,7 @@ entries:
     version: 2.2.1
   - apiVersion: v2
     appVersion: 2.2.0
-    created: "2026-12-18T13:41:03.974144521Z"
+    created: "2026-12-28T11:33:36.629271569Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 7959211c3e57b651665a4b45e2c6b4f55a28737f6f87aec50bc1549b1acefcdf
@@ -178,7 +203,7 @@ entries:
     version: 2.2.0
   - apiVersion: v2
     appVersion: 2.1.1
-    created: "2026-12-18T13:41:03.972296883Z"
+    created: "2026-12-28T11:33:36.627975725Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 3255c95c852ef6bba57fde929e18e9039bc991bf25b159aba4a9b4d6ef5e6d26
@@ -203,7 +228,7 @@ entries:
     version: 2.1.1
   - apiVersion: v2
     appVersion: 2.1.0
-    created: "2026-12-18T13:41:03.96931392Z"
+    created: "2026-12-28T11:33:36.626630692Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b6b056345acc538f37e076d559b01ddfe4df5c9c8933d8f116d0a3da12057b60
@@ -228,7 +253,7 @@ entries:
     version: 2.1.0
   - apiVersion: v2
     appVersion: 2.0.0
-    created: "2026-12-18T13:41:03.967491359Z"
+    created: "2026-12-28T11:33:36.625255302Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 445f5516a189aa2851bb0dd5ddc13b46389984a5cf065cc6d35f1322860602f0
@@ -253,7 +278,7 @@ entries:
     version: 2.0.0
   - apiVersion: v2
     appVersion: 1.39.1
-    created: "2026-12-18T13:41:03.952617471Z"
+    created: "2026-12-28T11:33:36.614604581Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: ef120c55addf35617f57dc5c8a599456712a8f452b6b43a0e51e41d2706c5fe7
@@ -278,7 +303,7 @@ entries:
     version: 1.39.1
   - apiVersion: v2
     appVersion: 1.39.0
-    created: "2026-12-18T13:41:03.950839614Z"
+    created: "2026-12-28T11:33:36.613201851Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 8c88e2653f6f3deecf77f5b95b247fb97cf71e1317c0f83919f3f97465b144dd
@@ -303,7 +328,7 @@ entries:
     version: 1.39.0
   - apiVersion: v2
     appVersion: 1.38.1
-    created: "2026-12-18T13:41:03.949017013Z"
+    created: "2026-12-28T11:33:36.611012364Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 502ecb9f596bd00db0f0c5b5b50d15fae3d34b80c2d34acbde40856753ca76c4
@@ -328,7 +353,7 @@ entries:
     version: 1.38.1
   - apiVersion: v2
     appVersion: 1.38.0
-    created: "2026-12-18T13:41:03.947037157Z"
+    created: "2026-12-28T11:33:36.609719008Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 23c495077165f9726224aeb2a3abc7340407fd985a6d35bf7b08e26ea83867ab
@@ -353,7 +378,7 @@ entries:
     version: 1.38.0
   - apiVersion: v2
     appVersion: 1.37.1
-    created: "2026-12-18T13:41:03.943943754Z"
+    created: "2026-12-28T11:33:36.608385688Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: bcd723b924c54167d6a45a6d70a72fb9d485d1bb6a7533666964ba7568a7058b
@@ -378,7 +403,7 @@ entries:
     version: 1.37.1
   - apiVersion: v2
     appVersion: 1.37.0
-    created: "2026-12-18T13:41:03.942250114Z"
+    created: "2026-12-28T11:33:36.60705155Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: fb2336ef9c43060e65a942e1614fdf8ead63671fab5329b0e80f9d88fda2e0e9
@@ -403,7 +428,7 @@ entries:
     version: 1.37.0
   - apiVersion: v2
     appVersion: 1.36.3
-    created: "2026-12-18T13:41:03.940604755Z"
+    created: "2026-12-28T11:33:36.604928812Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 91a7451a72e29113354bb6223b15bfff8c43e9b4320465ca0f4f2fdfc801fbab
@@ -428,7 +453,7 @@ entries:
     version: 1.36.3
   - apiVersion: v2
     appVersion: 1.36.2
-    created: "2026-12-18T13:41:03.938874045Z"
+    created: "2026-12-28T11:33:36.603697005Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: ee291eaa4c27c9194a5de488a4269f2c7550f6d0510d52b8cc8788d7a93489ca
@@ -453,7 +478,7 @@ entries:
     version: 1.36.2
   - apiVersion: v2
     appVersion: 1.36.1
-    created: "2026-12-18T13:41:03.936595743Z"
+    created: "2026-12-28T11:33:36.602459805Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9fd562133a00e30e7bc00a5a5f51868fa6eb07d4d1b6f4613403b285cb29ef9f
@@ -478,7 +503,7 @@ entries:
     version: 1.36.1
   - apiVersion: v2
     appVersion: 1.36.0
-    created: "2026-12-18T13:41:03.934003202Z"
+    created: "2026-12-28T11:33:36.601222951Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 7bb726bf14ac45962c50b9b90ab9d9de2af4c4850cabbe24529a2ca95197899e
@@ -503,7 +528,7 @@ entries:
     version: 1.36.0
   - apiVersion: v2
     appVersion: 1.35.1
-    created: "2026-12-18T13:41:03.932346572Z"
+    created: "2026-12-28T11:33:36.599584743Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b12cea026047cb4ab177be19e68c8ade7c0c4b02cf4b787aaeaf8aa40b1ab2ce
@@ -528,7 +553,7 @@ entries:
     version: 1.35.1
   - apiVersion: v2
     appVersion: 1.35.0
-    created: "2026-12-18T13:41:03.930807822Z"
+    created: "2026-12-28T11:33:36.597861001Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 27132954ba57c912bcd1ba676c152a6a6fde3adb33c4a5596bfb9db772ad3a18
@@ -553,7 +578,7 @@ entries:
     version: 1.35.0
   - apiVersion: v2
     appVersion: 1.34.1
-    created: "2026-12-18T13:41:03.929164807Z"
+    created: "2026-12-28T11:33:36.596720993Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 111899b1f8dab84834f26d90ba595cec51929a59ae797e34b8ad2ff9cfec99c6
@@ -578,7 +603,7 @@ entries:
     version: 1.34.1
   - apiVersion: v2
     appVersion: 1.34.0
-    created: "2026-12-18T13:41:03.926086997Z"
+    created: "2026-12-28T11:33:36.595620977Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: d5bae28ace1e774e01cf0f50751991e74f7666a42e294a5ec759901e1584511c
@@ -603,7 +628,7 @@ entries:
     version: 1.34.0
   - apiVersion: v2
     appVersion: 1.33.0
-    created: "2026-12-18T13:41:03.92460335Z"
+    created: "2026-12-28T11:33:36.594435077Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 549639e622f550a39eaf0609b6ea9551ac60a3b22f1753547a5d1d380fbb5259
@@ -628,7 +653,7 @@ entries:
     version: 1.33.0
   - apiVersion: v2
     appVersion: 1.32.2
-    created: "2026-12-18T13:41:03.923092021Z"
+    created: "2026-12-28T11:33:36.592457422Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b2a060c5eace41f027d821f039615ec4e5695131d47e527e496adb41aa6f4120
@@ -653,7 +678,7 @@ entries:
     version: 1.32.2
   - apiVersion: v2
     appVersion: 1.32.1
-    created: "2026-12-18T13:41:03.921590782Z"
+    created: "2026-12-28T11:33:36.591404781Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 274088c61443587a25c302794db989df11dd01af54deefb3acc22636de168646
@@ -678,7 +703,7 @@ entries:
     version: 1.32.1
   - apiVersion: v2
     appVersion: 1.32.0
-    created: "2026-12-18T13:41:03.919993602Z"
+    created: "2026-12-28T11:33:36.590347195Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 1ce51fb81b11147c946bd93f0642774426a60dc0cb541b235fba0c8a981e494e
@@ -703,7 +728,7 @@ entries:
     version: 1.32.0
   - apiVersion: v2
     appVersion: 1.31.0
-    created: "2026-12-18T13:41:03.917260825Z"
+    created: "2026-12-28T11:33:36.589261156Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b572453c0679459fb5326173f0b467b459eb6df000dcae3c712c9fc57651dac9
@@ -728,7 +753,7 @@ entries:
     version: 1.31.0
   - apiVersion: v2
     appVersion: 1.30.0
-    created: "2026-12-18T13:41:03.915739227Z"
+    created: "2026-12-28T11:33:36.588120457Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 464838e81455b1701c906af52c75f9f37a295f031ed486cb918504e1a5085b54
@@ -753,7 +778,7 @@ entries:
     version: 1.30.0
   - apiVersion: v2
     appVersion: 1.29.1
-    created: "2026-12-18T13:41:03.913020579Z"
+    created: "2026-12-28T11:33:36.585405378Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9c250dc5cdf0349139d914e0baec2b71e3e4786144341fdc2137e1dce37b786f
@@ -778,7 +803,7 @@ entries:
     version: 1.29.1
   - apiVersion: v2
     appVersion: 1.29.0
-    created: "2026-12-18T13:41:03.911436955Z"
+    created: "2026-12-28T11:33:36.584294022Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 44b175ccaac9430d3a2ac9ffba077fd7f9fd6e4b12746e2c7a03d006fd8f4c42
@@ -803,7 +828,7 @@ entries:
     version: 1.29.0
   - apiVersion: v2
     appVersion: 1.28.2
-    created: "2026-12-18T13:41:03.908788298Z"
+    created: "2026-12-28T11:33:36.58322953Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 35f2e233eceb64f8b961793ad79424f9e8a8c1964239121626ca494810fe5761
@@ -828,7 +853,7 @@ entries:
     version: 1.28.2
   - apiVersion: v2
     appVersion: 1.28.1
-    created: "2026-12-18T13:41:03.907345568Z"
+    created: "2026-12-28T11:33:36.582125215Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 3b974120c7b60989ad1dbbe77d7e1cd44e68008e9eb87756c2bbfc0c0d21110c
@@ -853,7 +878,7 @@ entries:
     version: 1.28.1
   - apiVersion: v2
     appVersion: 1.28.0
-    created: "2026-12-18T13:41:03.905844469Z"
+    created: "2026-12-28T11:33:36.580171849Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: c269c7b76a0c5dddd47478fdb560a1b70e6a36aac91873e897c6dfead1c98d47
@@ -878,7 +903,7 @@ entries:
     version: 1.28.0
   - apiVersion: v2
     appVersion: 1.27.1
-    created: "2026-12-18T13:41:03.904354881Z"
+    created: "2026-12-28T11:33:36.579103614Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 77c80cddd40bf63ca761be8b5d0dd3f6563a78bbff217af7afdfef2635c9438a
@@ -903,7 +928,7 @@ entries:
     version: 1.27.1
   - apiVersion: v2
     appVersion: 1.27.0
-    created: "2026-12-18T13:41:03.902813967Z"
+    created: "2026-12-28T11:33:36.578046132Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 0948aa60df1bae16b1443a967fe040789364942f8515e64a9137cf13b5e3b276
@@ -928,7 +953,7 @@ entries:
     version: 1.27.0
   - apiVersion: v2
     appVersion: 1.26.0
-    created: "2026-12-18T13:41:03.90077465Z"
+    created: "2026-12-28T11:33:36.576964749Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: eca98727cd53ec38dfc4efbf0a4fc27d830344fea8a040ee68e9e7ce1f7a5987
@@ -953,7 +978,7 @@ entries:
     version: 1.26.0
   - apiVersion: v2
     appVersion: 1.25.0
-    created: "2026-12-18T13:41:03.898689159Z"
+    created: "2026-12-28T11:33:36.575838437Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: e6dce0d02421c4c5a426fb2f543158857743364ba154b0ff7f804b6ef2f7f6ab
@@ -978,7 +1003,7 @@ entries:
     version: 1.25.0
   - apiVersion: v2
     appVersion: 1.24.0
-    created: "2026-12-18T13:41:03.897226321Z"
+    created: "2026-12-28T11:33:36.573818204Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 0a41cbb1c8959dac74bfae563d2fe8d353cb67cba001ec191f8cb5919148cdaf
@@ -1003,7 +1028,7 @@ entries:
     version: 1.24.0
   - apiVersion: v2
     appVersion: 1.23.1
-    created: "2026-12-18T13:41:03.895737515Z"
+    created: "2026-12-28T11:33:36.572758041Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b845e1e864501be7e6a2406485b5d76268b4fa936d6efe26d466da9e565c3416
@@ -1028,7 +1053,7 @@ entries:
     version: 1.23.1
   - apiVersion: v2
     appVersion: 1.23.0
-    created: "2026-12-18T13:41:03.894203073Z"
+    created: "2026-12-28T11:33:36.571706466Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 2682eac9acbc7dcba658119ac4ca1837689d673c04f7e16cac8e693d763bd1f2
@@ -1053,7 +1078,7 @@ entries:
     version: 1.23.0
   - apiVersion: v2
     appVersion: 1.22.0
-    created: "2026-12-18T13:41:03.892238925Z"
+    created: "2026-12-28T11:33:36.570618727Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: c0c83af002d24f6f6d7d18a90cb7a83f2b228a07c75af0c0a7168b8daca7334a
@@ -1078,7 +1103,7 @@ entries:
     version: 1.22.0
   - apiVersion: v2
     appVersion: 1.21.0
-    created: "2026-12-18T13:41:03.890075761Z"
+    created: "2026-12-28T11:33:36.569570099Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 1a99e15efe0c598239bcf3a824fbec5e0e762c8b79ebbed9b55eae21a2c22b56
@@ -1103,7 +1128,7 @@ entries:
     version: 1.21.0
   - apiVersion: v2
     appVersion: 1.20.0
-    created: "2026-12-18T13:41:03.888634453Z"
+    created: "2026-12-28T11:33:36.568093583Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 90c2e0f3ff304103ab909a26cf3966373777ba55e54ce173df5e1554d36434ac
@@ -1128,7 +1153,7 @@ entries:
     version: 1.20.0
   - apiVersion: v2
     appVersion: 1.19.2
-    created: "2026-12-18T13:41:03.88090782Z"
+    created: "2026-12-28T11:33:36.563315591Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: be0c72b494ab8cf5b317e809521fd8c7072bfff9c3a894c9b6984f7150258311
@@ -1153,7 +1178,7 @@ entries:
     version: 1.19.2
   - apiVersion: v2
     appVersion: 1.19.1
-    created: "2026-12-18T13:41:03.879470009Z"
+    created: "2026-12-28T11:33:36.561404845Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: cf74a801da1b2565efb0a290dab597c04c19c3a6cb89447564ace6a187420a67
@@ -1178,7 +1203,7 @@ entries:
     version: 1.19.1
   - apiVersion: v2
     appVersion: 1.19.0
-    created: "2026-12-18T13:41:03.877995319Z"
+    created: "2026-12-28T11:33:36.560349087Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 6a6231abc2a654463f5ed76e8f38e64a551c905a2e37b3df4121fbefb21929b5
@@ -1203,7 +1228,7 @@ entries:
     version: 1.19.0
   - apiVersion: v2
     appVersion: 1.18.2
-    created: "2026-12-18T13:41:03.876445669Z"
+    created: "2026-12-28T11:33:36.55929377Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 095f9f130c7f5b59ab43bc8b77f8cde1b4d33c54d17b63ddf0d56f1819b8e3f4
@@ -1228,7 +1253,7 @@ entries:
     version: 1.18.2
   - apiVersion: v2
     appVersion: 1.18.1
-    created: "2026-12-18T13:41:03.873353464Z"
+    created: "2026-12-28T11:33:36.558199144Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 490febcf9bc1edcdee02507f93d8f6c04e531755ae926896925e302599a98b0a
@@ -1253,7 +1278,7 @@ entries:
     version: 1.18.1
   - apiVersion: v2
     appVersion: 1.18.0
-    created: "2026-12-18T13:41:03.871909712Z"
+    created: "2026-12-28T11:33:36.557010096Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: bab2466832115f4825d7427f95587e4771bc49223cb46c8ab9ee625d62757c34
@@ -1278,7 +1303,7 @@ entries:
     version: 1.18.0
   - apiVersion: v2
     appVersion: 1.17.0
-    created: "2026-12-18T13:41:03.870475558Z"
+    created: "2026-12-28T11:33:36.554989111Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 6b468566dbe0c24ff6379fecc7f7b3c8287070263f31927e0dfebf2a90d0a001
@@ -1303,7 +1328,7 @@ entries:
     version: 1.17.0
   - apiVersion: v2
     appVersion: 1.16.2
-    created: "2026-12-18T13:41:03.869020845Z"
+    created: "2026-12-28T11:33:36.553922986Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: fecb17a813a1a9d38328ed062182fe8b3c9b61971ac0576ce0f7effe1ece46e3
@@ -1328,7 +1353,7 @@ entries:
     version: 1.16.2
   - apiVersion: v2
     appVersion: 1.16.1
-    created: "2026-12-18T13:41:03.86758636Z"
+    created: "2026-12-28T11:33:36.552878062Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 71fd079f3377058c6e6348e4b28aa78de636b50fc2aa7a6de8b7a3158fa60838
@@ -1353,7 +1378,7 @@ entries:
     version: 1.16.1
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-12-18T13:41:03.864466831Z"
+    created: "2026-12-28T11:33:36.551820985Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 81d8faf4154e8fa8c2329e959ae621c168fd0be92424b6144cc9e3440e951801
@@ -1378,7 +1403,7 @@ entries:
     version: 1.16.0
   - apiVersion: v2
     appVersion: 1.15.0
-    created: "2026-12-18T13:41:03.863017839Z"
+    created: "2026-12-28T11:33:36.550700064Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 4c02c4cff506e09cc7c0b505a24539722e08ed0ce9b6386d48a80e2218ad6eee
@@ -1403,7 +1428,7 @@ entries:
     version: 1.15.0
   - apiVersion: v2
     appVersion: 1.14.1
-    created: "2026-12-18T13:41:03.861493155Z"
+    created: "2026-12-28T11:33:36.548744744Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: de73af2f396f5ae7a6481d29a304f76919f7efa1b8684ed5be0895fa235ec4d4
@@ -1428,7 +1453,7 @@ entries:
     version: 1.14.1
   - apiVersion: v2
     appVersion: 1.14.0
-    created: "2026-12-18T13:41:03.860028144Z"
+    created: "2026-12-28T11:33:36.547669877Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9f34e9bafc05c01fc8ed00617ed16af84f495c6b8734b5595a6d37f7ad5c2c4b
@@ -1453,7 +1478,7 @@ entries:
     version: 1.14.0
   - apiVersion: v2
     appVersion: 1.13.0
-    created: "2026-12-18T13:41:03.858454609Z"
+    created: "2026-12-28T11:33:36.546445981Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 8999861cc0d4cc699bdbf23e3eb4e498bbd4db7e4343a09bdf059a8e09bc85a1
@@ -1478,7 +1503,7 @@ entries:
     version: 1.13.0
   - apiVersion: v2
     appVersion: 1.12.0
-    created: "2026-12-18T13:41:03.85687912Z"
+    created: "2026-12-28T11:33:36.545387281Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: a8308bdf4391884b6af39f3933d0a56715a853d7768bdaba31616d2313c3608a
@@ -1503,7 +1528,7 @@ entries:
     version: 1.12.0
   - apiVersion: v2
     appVersion: 1.11.0
-    created: "2026-12-18T13:41:03.854510146Z"
+    created: "2026-12-28T11:33:36.544248895Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: c07797057beb17cbb37f40cc225d21af89d24deb81605eecc7464933b7b128fc
@@ -1528,7 +1553,7 @@ entries:
     version: 1.11.0
   - apiVersion: v2
     appVersion: 1.10.2
-    created: "2026-12-18T13:41:03.850322771Z"
+    created: "2026-12-28T11:33:36.542223831Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9a8cd3c7d6d2f11acd415e9ee7b6aefe0f04137b234f14f88aba4ee25e8a9c83
@@ -1553,7 +1578,7 @@ entries:
     version: 1.10.2
   - apiVersion: v2
     appVersion: 1.10.1
-    created: "2026-12-18T13:41:03.848754055Z"
+    created: "2026-12-28T11:33:36.541174187Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 012909d98146e9ff570c0cd02b2c8a665c62e8b45675ba2619ccd2f1c52c2408
@@ -1578,7 +1603,7 @@ entries:
     version: 1.10.1
   - apiVersion: v2
     appVersion: 1.10.0
-    created: "2026-12-18T13:41:03.847318839Z"
+    created: "2026-12-28T11:33:36.54012401Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: dbc7cc7264b5f28ff59ad6d209657944f24b15bf5d15f2c5e92eaad2bd64d661
@@ -1603,7 +1628,7 @@ entries:
     version: 1.10.0
   - apiVersion: v2
     appVersion: 1.9.1
-    created: "2026-12-18T13:41:03.965627029Z"
+    created: "2026-12-28T11:33:36.623095948Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 0ce4652280a0177c6245afbf76fd2ba8da5772dadff4da296a74a59f922e24f7
@@ -1628,7 +1653,7 @@ entries:
     version: 1.9.1
   - apiVersion: v2
     appVersion: 1.9.0
-    created: "2026-12-18T13:41:03.964157198Z"
+    created: "2026-12-28T11:33:36.622110946Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 5b800c3ec0f81fcee8b9eceeb98b15e3c389a5f1c5a47d4d76470fb049bba543
@@ -1653,7 +1678,7 @@ entries:
     version: 1.9.0
   - apiVersion: v2
     appVersion: 1.8.1
-    created: "2026-12-18T13:41:03.961596385Z"
+    created: "2026-12-28T11:33:36.621098902Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 6ef4fc9b0fbec9372b691a117edf56f45a0522944da202eb2be873d76689fefc
@@ -1678,7 +1703,7 @@ entries:
     version: 1.8.1
   - apiVersion: v2
     appVersion: 1.8.0
-    created: "2026-12-18T13:41:03.960234246Z"
+    created: "2026-12-28T11:33:36.620074428Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 0e9a8f39167774d6cdf0888a5ef7520eb8d88c8b214704d9381a3a7382a02793
@@ -1703,7 +1728,7 @@ entries:
     version: 1.8.0
   - apiVersion: v2
     appVersion: 1.7.0
-    created: "2026-12-18T13:41:03.958873539Z"
+    created: "2026-12-28T11:33:36.619032857Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 84134d36b1cec4c2137fa79135867355809af519a1a031fc50a3c99cf6a784d3
@@ -1728,7 +1753,7 @@ entries:
     version: 1.7.0
   - apiVersion: v2
     appVersion: 1.6.0
-    created: "2026-12-18T13:41:03.957484609Z"
+    created: "2026-12-28T11:33:36.617096354Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: f9538efbcf85669011d2ef614e1fd146e171e75e189a24198a1ac3aa6f3ff156
@@ -1753,7 +1778,7 @@ entries:
     version: 1.6.0
   - apiVersion: v2
     appVersion: 1.5.0
-    created: "2026-12-18T13:41:03.95626667Z"
+    created: "2026-12-28T11:33:36.616282499Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 4950b58c87cf5ff88681b04d46d39e074ac29b3064b747f53868256843cc1198
@@ -1778,7 +1803,7 @@ entries:
     version: 1.5.0
   - apiVersion: v2
     appVersion: 1.4.0
-    created: "2026-12-18T13:41:03.954979571Z"
+    created: "2026-12-28T11:33:36.615445938Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 3c3371894d512fab97db87c3e397b874a9942c613a169a248774927141e90857
@@ -1803,7 +1828,7 @@ entries:
     version: 1.4.0
   - apiVersion: v2
     appVersion: 1.3.0
-    created: "2026-12-18T13:41:03.914232357Z"
+    created: "2026-12-28T11:33:36.586227844Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 00ac187ca9f870a35265a90d90ef10132485bbf35a8a8e64f658c9be73ad618b
@@ -1828,7 +1853,7 @@ entries:
     version: 1.3.0
   - apiVersion: v2
     appVersion: 1.2.3
-    created: "2026-12-18T13:41:03.887204517Z"
+    created: "2026-12-28T11:33:36.566742361Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: f105f38163321c6b091d7e7b0c8c3f4d1946f3015977fe45906d1a9756b5f3a7
@@ -1853,7 +1878,7 @@ entries:
     version: 1.2.3
   - apiVersion: v2
     appVersion: 1.2.2
-    created: "2026-12-18T13:41:03.885951071Z"
+    created: "2026-12-28T11:33:36.565902938Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 2c456af48060807a34112e91e6e512ba329b76b0b849e48ce020cf741a31d1a4
@@ -1878,7 +1903,7 @@ entries:
     version: 1.2.2
   - apiVersion: v2
     appVersion: 1.2.1
-    created: "2026-12-18T13:41:03.884645618Z"
+    created: "2026-12-28T11:33:36.565077171Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: b8acab499d64209062049ca03f10a2ccb177e3e1610f8ffcb18f5c31c3e4eea9
@@ -1903,7 +1928,7 @@ entries:
     version: 1.2.1
   - apiVersion: v2
     appVersion: 1.2.0
-    created: "2026-12-18T13:41:03.882036452Z"
+    created: "2026-12-28T11:33:36.564211263Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: 9163b40a24bcbcf3749e4d8a71691abee673fb8774426d5f06903a1d386063f1
@@ -1928,7 +1953,7 @@ entries:
     version: 1.2.0
   - apiVersion: v2
     appVersion: 1.1.3
-    created: "2026-12-18T13:41:03.845804344Z"
+    created: "2026-12-28T11:33:36.539065033Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: e0c9971a43d5ee8d3527927e8d00fd701ce93054c1b7287b9ae0f7380b95cc97
@@ -1953,7 +1978,7 @@ entries:
     version: 1.1.3
   - apiVersion: v2
     appVersion: 1.1.2
-    created: "2026-12-18T13:41:03.844547532Z"
+    created: "2026-12-28T11:33:36.538165767Z"
     description: A self-hosted location tracking and analysis platform with PostGIS
       and optional MQTT support
     digest: fba5326acfcf8362f4d929cfcd7e4828e506a611b6248345f39a22e9ecb241f0
@@ -1976,4 +2001,4 @@ entries:
     urls:
     - https://tess1o.github.io/geopulse/charts/geopulse-1.1.2.tgz
     version: 1.1.2
-generated: "2026-12-18T13:41:03.843042195Z"
+generated: "2026-12-28T11:33:36.537012862Z"
