@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
 import {
   formatApiErrorDetail,
@@ -161,8 +162,8 @@ describe('apiErrorDetail', () => {
     expect(formatApiErrorDetail(error, 'Fallback')).toBe('Invalid email or password')
   })
 
-  // A proxy 500 has no problem document, so there is no reference to quote. The detail falls back
-  // through title to the axios message, which is all an opaque body leaves.
+  // A proxy 500 has no problem document, so there is no reference to quote and nothing to explain the
+  // failure: the caller's fallback is shown, not axios's "Request failed with status code 500".
   it('appends nothing when a server-side failure carries no reference', () => {
     const error = {
       message: 'Request failed with status code 500',
@@ -170,9 +171,7 @@ describe('apiErrorDetail', () => {
     }
 
     expect(hasErrorReference(error)).toBe(false)
-    expect(formatApiErrorDetail(error, 'Failed to load timeline')).toBe(
-      'Request failed with status code 500'
-    )
+    expect(formatApiErrorDetail(error, 'Failed to load timeline')).toBe('Failed to load timeline')
   })
 
   it('reads the reference from the response header when the body omits it', () => {
@@ -211,5 +210,46 @@ describe('apiErrorDetail', () => {
     expect(formatApiErrorDetail(normalized, 'Failed to load timeline')).toBe(
       'Internal Server Error\nCheck backend logs for ID: e85795d5-f7bb-48c9-adc2-cafe8d249f92'
     )
+  })
+
+  // Stores normalize with their own fallback before the page sees the error. Without a server
+  // explanation, the page's fallback (usually translated) is what users should read -- never axios's
+  // or the runtime's technical message.
+  describe('failures with no server explanation', () => {
+    const networkError = () => new AxiosError('Network Error', 'ERR_NETWORK', undefined, {})
+    const proxyError = () => new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', undefined, {},
+      { status: 500, data: '<html><body>502 Bad Gateway</body></html>' })
+
+    it.each([
+      ['a network failure', networkError],
+      ['a proxy error page', proxyError],
+      ['a runtime error while handling the response', () => new TypeError('timeline.timelines.forEach is not a function')]
+    ])('shows the fallback for %s', (_name, makeError) => {
+      expect(formatApiErrorDetail(makeError(), 'Could not load timelines')).toBe('Could not load timelines')
+      expect(normalizeApiError(makeError(), 'Failed to load timelines').detail).toBe('Failed to load timelines')
+    })
+
+    it('prefers the page fallback over the store fallback once normalized', () => {
+      const normalized = normalizeApiError(networkError(), 'Failed to load timelines')
+
+      expect(formatApiErrorDetail(normalized, 'Could not load timelines')).toBe('Could not load timelines')
+      expect(formatApiErrorDetail(normalized)).toBe('Failed to load timelines')
+    })
+
+    it('still prefers the server detail over the page fallback once normalized', () => {
+      const normalized = normalizeApiError(new AxiosError('Request failed with status code 409', 'ERR_BAD_REQUEST',
+        undefined, {}, { status: 409, data: { status: 409, title: 'Conflict', detail: 'The label overlaps another' } }),
+      'Failed to save')
+
+      expect(formatApiErrorDetail(normalized, 'Could not save')).toBe('The label overlaps another')
+    })
+
+    it('keeps the message of an error the app threw on purpose', () => {
+      const deliberate = () => new Error('There is no trip-type correction to undo.')
+
+      expect(formatApiErrorDetail(deliberate(), 'Could not reset')).toBe('There is no trip-type correction to undo.')
+      expect(formatApiErrorDetail(normalizeApiError(deliberate(), 'Failed to reset'), 'Could not reset'))
+        .toBe('There is no trip-type correction to undo.')
+    })
   })
 })

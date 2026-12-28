@@ -363,7 +363,7 @@ const saveManualMovementType = async () => {
     toast.add({
       severity: 'error',
       summary: t('classification.toasts.updateFailedSummary'),
-      detail: err.message || t('classification.toasts.updateFailedFallback'),
+      detail: formatApiErrorDetail(err, t('classification.toasts.updateFailedFallback')),
       life: 3000
     })
   } finally {
@@ -392,7 +392,7 @@ const resetToAutomaticMovementType = async () => {
     toast.add({
       severity: 'error',
       summary: t('classification.toasts.resetFailedSummary'),
-      detail: err.message || t('classification.toasts.resetFailedFallback'),
+      detail: formatApiErrorDetail(err, t('classification.toasts.resetFailedFallback')),
       life: 3000
     })
   } finally {

@@ -109,6 +109,7 @@ import ActivitySummaryCard from '@/components/dashboard/cards/ActivitySummaryCar
 // Utils and Stores
 import { useTimezone } from '@/composables/useTimezone'
 import { formatDistance, formatDuration, formatSpeed } from '@/utils/calculationsHelpers'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const timezone = useTimezone()
 import { useStatisticsStore } from '@/stores/statistics'
@@ -202,7 +203,7 @@ const getStatsUserRange = async () => {
     toast.add({
       severity: 'error',
       summary: t('ui.dashboard.page.toasts.selectedRangeFailed'),
-      detail: error.message,
+      detail: formatApiErrorDetail(error),
       life: 3000
     })
   } finally {
@@ -219,7 +220,7 @@ const getStatsSevenDays = async () => {
     toast.add({
       severity: 'error',
       summary: t('ui.dashboard.page.toasts.weeklyFailed'),
-      detail: error.message,
+      detail: formatApiErrorDetail(error),
       life: 3000
     })
   } finally {
@@ -236,7 +237,7 @@ const getStatsThirtyDays = async () => {
     toast.add({
       severity: 'error',
       summary: t('ui.dashboard.page.toasts.monthlyFailed'),
-      detail: error.message,
+      detail: formatApiErrorDetail(error),
       life: 3000
     })
   } finally {

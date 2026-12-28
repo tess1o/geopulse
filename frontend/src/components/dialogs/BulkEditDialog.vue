@@ -124,6 +124,7 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import AutoComplete from 'primevue/autocomplete'
 import Message from 'primevue/message'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const { t } = useI18n()
 
@@ -342,7 +343,7 @@ const proceedWithUpdate = async () => {
     toast.add({
       severity: 'error',
       summary: t('miscDialogs.bulkEdit.toasts.failedSummary'),
-      detail: error.message || t('miscDialogs.bulkEdit.toasts.failedFallback', { itemType: props.itemTypeName.toLowerCase() }),
+      detail: formatApiErrorDetail(error, t('miscDialogs.bulkEdit.toasts.failedFallback', { itemType: props.itemTypeName.toLowerCase() })),
       life: 5000
     })
   } finally {

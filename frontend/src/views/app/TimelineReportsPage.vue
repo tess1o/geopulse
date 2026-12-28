@@ -153,6 +153,7 @@ import { useDateRangeStore } from '@/stores/dateRange'
 import { useAuthStore } from '@/stores/auth'
 import { DataExporter } from '@/utils/dataExporter'
 import { showDemoModeToast } from '@/utils/demoMode'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const timezone = useTimezone()
 const { t } = useI18n()
@@ -255,11 +256,10 @@ const fetchTimelineData = async () => {
     }
   } catch (error) {
     console.error('Error fetching timeline data:', error)
-    const errorMessage = error.response?.data?.message || error.message || error.toString()
     toast.add({
       severity: 'error',
       summary: t('timeline.reports.fetchFailed'),
-      detail: errorMessage,
+      detail: formatApiErrorDetail(error),
       life: 5000
     })
     timelineNoData.value = true

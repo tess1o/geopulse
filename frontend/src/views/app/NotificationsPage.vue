@@ -205,6 +205,7 @@ import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
 import { useTimezone } from '@/composables/useTimezone'
 import { useNotificationsStore } from '@/stores/notifications'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -253,7 +254,7 @@ const loadNotifications = async () => {
     toast.add({
       severity: 'error',
       summary: t('notifications.toast.errorSummary'),
-      detail: extractApiErrorMessage(error, t('notifications.toast.loadFailed')),
+      detail: formatApiErrorDetail(error, t('notifications.toast.loadFailed')),
       life: 5000
     })
   } finally {
@@ -295,7 +296,7 @@ const markSeen = async (item) => {
     toast.add({
       severity: 'error',
       summary: t('notifications.toast.errorSummary'),
-      detail: extractApiErrorMessage(error, t('notifications.toast.markSeenFailed')),
+      detail: formatApiErrorDetail(error, t('notifications.toast.markSeenFailed')),
       life: 5000
     })
   }
@@ -310,7 +311,7 @@ const markAllSeen = async () => {
     toast.add({
       severity: 'error',
       summary: t('notifications.toast.errorSummary'),
-      detail: extractApiErrorMessage(error, t('notifications.toast.markAllSeenFailed')),
+      detail: formatApiErrorDetail(error, t('notifications.toast.markAllSeenFailed')),
       life: 5000
     })
   }
@@ -341,15 +342,6 @@ const formatDateTime = (value) => {
   }
   return `${timezone.formatDateDisplay(value)} ${timezone.formatTime(value, { withSeconds: true })}`
 }
-
-const extractApiErrorMessage = (error, fallback) => (
-  error?.response?.data?.message
-  || error?.response?.data?.error
-  || error?.response?.data?.data?.message
-  || error?.userMessage
-  || error?.message
-  || fallback
-)
 
 onMounted(() => {
   loadNotifications()

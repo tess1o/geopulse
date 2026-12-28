@@ -403,7 +403,7 @@ const loadPath = async () => {
     await nextTick()
     fitTripPath()
   } catch (error) {
-    pathError.value = error.response?.data?.message || error.message || t('tripDialogs.staySplit.pathErrors.loadFailed')
+    pathError.value = formatApiErrorDetail(error, t('tripDialogs.staySplit.pathErrors.loadFailed'))
   } finally {
     pathLoading.value = false
   }

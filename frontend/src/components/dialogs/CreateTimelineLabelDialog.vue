@@ -107,6 +107,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useTimelineLabelsStore } from '@/stores/timelineLabels'
 import { useTimelineLabel } from '@/composables/useTimelineLabel'
 import { useTimezone } from '@/composables/useTimezone'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -214,7 +215,7 @@ const createTimelineLabel = async () => {
     toast.add({
       severity: 'error',
       summary: t('common.error'),
-      detail: error.response?.data?.message || t('miscDialogs.createTimelineLabel.toasts.checkOverlapsFailedFallback'),
+      detail: t('miscDialogs.createTimelineLabel.toasts.checkOverlapsFailedFallback'),
       life: 3000
     })
     isLoading.value = false
@@ -248,7 +249,7 @@ const performCreate = async (normalizedRange) => {
     toast.add({
       severity: 'error',
       summary: t('common.error'),
-      detail: error.response?.data?.message || t('miscDialogs.createTimelineLabel.toasts.createFailedFallback'),
+      detail: formatApiErrorDetail(error, t('miscDialogs.createTimelineLabel.toasts.createFailedFallback')),
       life: 3000
     })
   } finally {

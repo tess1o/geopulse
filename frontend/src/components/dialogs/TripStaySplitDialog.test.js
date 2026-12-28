@@ -8,6 +8,7 @@ import TripStaySplitDialog from './TripStaySplitDialog.vue'
 import { useTimelineStore } from '@/stores/timeline'
 import { useTimelinePreferencesStore } from '@/stores/timelinePreferences'
 import { useTimezone } from '@/composables/useTimezone'
+import { normalizeApiError } from '@/utils/apiErrorDetail'
 
 const START = Date.parse('2026-10-08T10:00:00Z')
 // A straight route with a point every kilometre and five minutes, so a click picks exactly one point.
@@ -120,5 +121,18 @@ describe('TripStaySplitDialog', () => {
     await flushPromises()
     expect(store.saveCorrections).toHaveBeenCalledWith(request)
     expect(wrapper.emitted('split')[0][0].edits[0].id).toBe(12)
+  })
+
+  it('shows the server detail when the trip path fails to load', async () => {
+    // fetchTripPath rethrows the axios error normalized, as the store does.
+    store.fetchTripPath.mockRejectedValue(normalizeApiError({
+      message: 'Request failed with status code 400',
+      response: { status: 400, data: { status: 400, title: 'Bad Request', detail: 'The trip is too long to split', code: 'VALIDATION_FAILED' } }
+    }))
+    const wrapper = mountDialog()
+    await wrapper.setProps({ visible: true, trip })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('The trip is too long to split')
   })
 })

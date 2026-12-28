@@ -137,6 +137,7 @@ import InputSwitch from 'primevue/inputswitch'
 import { useToast } from 'primevue/usetoast'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useTimezone } from '@/composables/useTimezone'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -238,7 +239,7 @@ const markSeen = async (eventId) => {
     toast.add({
       severity: 'error',
       summary: t('notifications.bell.errorSummary'),
-      detail: extractApiErrorMessage(error, t('notifications.toast.markSeenFailed')),
+      detail: formatApiErrorDetail(error, t('notifications.toast.markSeenFailed')),
       life: 5000
     })
   }
@@ -251,7 +252,7 @@ const markAllSeen = async () => {
     toast.add({
       severity: 'error',
       summary: t('notifications.bell.errorSummary'),
-      detail: extractApiErrorMessage(error, t('notifications.toast.markAllSeenFailed')),
+      detail: formatApiErrorDetail(error, t('notifications.toast.markAllSeenFailed')),
       life: 5000
     })
   }
@@ -311,15 +312,6 @@ const handleKeydown = (event) => {
     closePanel()
   }
 }
-
-const extractApiErrorMessage = (error, fallback) => (
-  error?.response?.data?.message
-  || error?.response?.data?.error
-  || error?.response?.data?.data?.message
-  || error?.userMessage
-  || error?.message
-  || fallback
-)
 
 onMounted(() => {
   document.addEventListener('mousedown', handleClickOutside)

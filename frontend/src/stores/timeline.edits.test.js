@@ -41,14 +41,14 @@ describe.each(actions)('%s', (action, method, request, args, fallback) => {
     const store = useTimelineStore()
     apiService[method].mockRejectedValue({ response: { status: 400, data: { code: 'INVALID_TIMELINE_REQUEST', detail: 'Invalid interval', errorId: 'problem-42' } } })
     const error = await store[action](...args).catch(error => error)
-    expect(error).toEqual({ isApiError: true, status: 400, code: 'INVALID_TIMELINE_REQUEST', detail: 'Invalid interval', errorId: 'problem-42', parameters: {}, violations: [] })
+    expect(error).toEqual({ isApiError: true, status: 400, code: 'INVALID_TIMELINE_REQUEST', detail: 'Invalid interval', errorId: 'problem-42', parameters: {}, violations: [], detailIsFallback: false })
     expect(store.error).toBe(error)
   })
 
   it('uses the action fallback when the failure has no detail', async () => {
     const store = useTimelineStore()
     apiService[method].mockRejectedValue({})
-    await expect(store[action](...args)).rejects.toMatchObject({ isApiError: true, detail: fallback })
+    await expect(store[action](...args)).rejects.toMatchObject({ isApiError: true, detail: fallback, detailIsFallback: true })
     expect(store.error.detail).toBe(fallback)
   })
 })
