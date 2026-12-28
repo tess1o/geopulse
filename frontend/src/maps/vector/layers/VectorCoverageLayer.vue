@@ -3,28 +3,42 @@
 <script setup>
 import { onBeforeUnmount, watch } from 'vue'
 import {
-  createFeatureCollection,
-  ensureGeoJsonSource,
   ensureLayer,
+  hasMapLibreSource,
+  hasMapLibreStyle,
   isMapLibreMap,
   nextLayerToken,
   removeLayers,
-  removeSources,
-  setLayerVisibility
+  removeSources
 } from '@/maps/vector/utils/maplibreLayerUtils'
+import { coverageTileUrl, registerCoverageTileDrawer } from '@/maps/vector/utils/coverageTileProtocol'
+import {
+  COVERAGE_TILE_SIZE,
+  coverageGridForZoom,
+  coverageTileKey,
+  coverageTileKeysInView,
+  createCoverageTileTracker,
+  drawCoverageTile
+} from '@/maps/shared/coverageTiles'
 
 const props = defineProps({
   map: {
     type: Object,
     default: null
   },
-  cells: {
-    type: Array,
-    default: () => []
+  // (z, x, y, grid) => Promise of [cellX, cellY, count] cells
+  loadTile: {
+    type: Function,
+    required: true
   },
-  gridMeters: {
-    type: Number,
-    default: 50
+  detail: {
+    type: String,
+    default: 'auto'
+  },
+  // A change reloads every tile, keeping the drawn ones until the new ones are in.
+  refreshKey: {
+    type: [Number, String],
+    default: 0
   },
   visible: {
     type: Boolean,
@@ -41,161 +55,172 @@ const props = defineProps({
   maxOpacity: {
     type: Number,
     default: 0.85
-  },
-  maxCellsToRender: {
-    type: Number,
-    default: 12000
   }
 })
 
-const state = {
-  token: nextLayerToken('gp-coverage'),
-  sourceId: '',
-  layerId: '',
-  styleLoadHandler: null,
-  boundMap: null
-}
+const emit = defineEmits(['state'])
 
-state.sourceId = `${state.token}-source`
-state.layerId = `${state.token}-layer`
+// Raster tiles of 256 px are requested one zoom above the map's, which counts 512 px tiles.
+const MAX_SOURCE_ZOOM = 22
 
-const getOpacity = (count, maxCount) => {
-  if (!Number.isFinite(count) || count <= 0) return props.minOpacity
-  if (!Number.isFinite(maxCount) || maxCount <= 0) return props.minOpacity
+const token = nextLayerToken('gp-coverage')
+const sourceId = generation => `${token}-source-${generation}`
+const layerId = generation => `${token}-layer-${generation}`
 
-  const normalized = Math.log1p(count) / Math.log1p(maxCount)
-  return Math.min(props.maxOpacity, Math.max(props.minOpacity, props.minOpacity + normalized * (props.maxOpacity - props.minOpacity)))
-}
+const tracker = createCoverageTileTracker()
+let boundMap = null
+let generation = 0
+let shownGeneration = null
+// Loads behind the shown generation and replaces it once its tiles are in.
+let loadingGeneration = null
 
-const unproject = (x, y) => {
-  const radius = 6378137
-  return [x / radius * 180 / Math.PI, (2 * Math.atan(Math.exp(y / radius)) - Math.PI / 2) * 180 / Math.PI]
-}
-
-const buildCollection = () => {
-  const maxCells = props.maxCellsToRender > 0
-    ? props.cells.slice(0, props.maxCellsToRender)
-    : props.cells
-
-  if (!Array.isArray(maxCells) || maxCells.length === 0) {
-    return createFeatureCollection([])
+const createCanvas = (size) => {
+  if (typeof OffscreenCanvas === 'function') {
+    return new OffscreenCanvas(size, size)
   }
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  return canvas
+}
 
-  const maxCount = maxCells.reduce((maximum, cell) => {
-    const value = Number(cell?.[2] ?? 0)
-    return value > maximum ? value : maximum
-  }, 0)
+const tileZoom = () => Math.min(MAX_SOURCE_ZOOM, Math.max(0, Math.round(boundMap.getZoom() + 1)))
 
-  const grid = props.gridMeters
+const emitState = () => {
+  if (!boundMap) return
+  const bounds = boundMap.getBounds()
+  emit('state', tracker.state(coverageTileKeysInView({
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth()
+  }, tileZoom())))
+}
 
-  const features = maxCells
-    .map((cell) => {
-      if (!Array.isArray(cell)) return null
-      const [cellX, cellY, seenCount] = cell
-
-      if (!Number.isFinite(cellX) || !Number.isFinite(cellY)) {
-        return null
-      }
-
-      const sw = unproject(cellX * grid, cellY * grid)
-      const ne = unproject((cellX + 1) * grid, (cellY + 1) * grid)
-      const opacity = getOpacity(Number(seenCount ?? 0), maxCount)
-
-      return {
-        type: 'Feature',
-        geometry: {
-          type: 'Polygon',
-          coordinates: [[
-            sw,
-            [ne[0], sw[1]],
-            ne,
-            [sw[0], ne[1]],
-            sw
-          ]]
-        },
-        properties: {
-          opacity
-        }
-      }
+const drawTile = async ({ generation: tileGeneration, z, x, y }) => {
+  const grid = coverageGridForZoom(z, props.detail)
+  // Tiles of an older generation are still drawn while it is shown, but say nothing about the view.
+  const key = () => tileGeneration === generation ? coverageTileKey(z, x, y) : null
+  tracker.started()
+  emitState()
+  try {
+    const cells = await props.loadTile(z, x, y, grid)
+    const canvas = createCanvas(Math.round(COVERAGE_TILE_SIZE * (window.devicePixelRatio || 1)))
+    drawCoverageTile(canvas.getContext('2d'), cells, {
+      z, x, y, grid,
+      size: canvas.width,
+      color: props.fillColor,
+      minOpacity: props.minOpacity,
+      maxOpacity: props.maxOpacity
     })
-    .filter(Boolean)
-
-  return createFeatureCollection(features)
+    tracker.settled(key(), cells.length)
+    return await createImageBitmap(canvas)
+  } catch (error) {
+    tracker.failed(key())
+    throw error
+  } finally {
+    emitState()
+  }
 }
 
-const renderLayer = () => {
-  if (!isMapLibreMap(props.map)) {
-    return
-  }
+const unregisterDrawer = registerCoverageTileDrawer(token, drawTile)
 
-  const collection = buildCollection()
-
-  ensureGeoJsonSource(props.map, state.sourceId, collection)
-
-  ensureLayer(props.map, {
-    id: state.layerId,
-    type: 'fill',
-    source: state.sourceId,
+const addGeneration = (tileGeneration, opacity) => {
+  // Without a style yet, style.load adds the layer.
+  if (!hasMapLibreStyle(boundMap) || hasMapLibreSource(boundMap, sourceId(tileGeneration))) return
+  boundMap.addSource(sourceId(tileGeneration), {
+    type: 'raster',
+    tiles: [coverageTileUrl(token, tileGeneration)],
+    tileSize: COVERAGE_TILE_SIZE,
+    maxzoom: MAX_SOURCE_ZOOM
+  })
+  ensureLayer(boundMap, {
+    id: layerId(tileGeneration),
+    type: 'raster',
+    source: sourceId(tileGeneration),
     paint: {
-      'fill-color': props.fillColor,
-      'fill-opacity': ['coalesce', ['get', 'opacity'], props.minOpacity]
+      'raster-opacity': opacity,
+      'raster-fade-duration': 0,
+      'raster-resampling': 'nearest'
     }
   })
+}
 
-  setLayerVisibility(props.map, [state.layerId], props.visible)
+const removeGeneration = (targetMap, tileGeneration) => {
+  if (tileGeneration === null) return
+  removeLayers(targetMap, [layerId(tileGeneration)])
+  removeSources(targetMap, [sourceId(tileGeneration)])
+}
+
+const onSourceData = (event) => {
+  if (loadingGeneration === null || event?.sourceId !== sourceId(loadingGeneration)) return
+  if (!boundMap.isSourceLoaded(sourceId(loadingGeneration))) return
+  boundMap.setPaintProperty(layerId(loadingGeneration), 'raster-opacity', 1)
+  removeGeneration(boundMap, shownGeneration)
+  shownGeneration = loadingGeneration
+  loadingGeneration = null
+}
+
+// A new base style drops every source and layer.
+const onStyleLoad = () => {
+  removeGeneration(boundMap, loadingGeneration)
+  removeGeneration(boundMap, shownGeneration)
+  loadingGeneration = null
+  generation += 1
+  tracker.reset()
+  shownGeneration = generation
+  addGeneration(shownGeneration, 1)
 }
 
 const clearLayer = () => {
-  if (state.boundMap && state.styleLoadHandler) {
-    state.boundMap.off('style.load', state.styleLoadHandler)
-    state.styleLoadHandler = null
-  }
-
-  const targetMap = state.boundMap || props.map
-  if (!isMapLibreMap(targetMap)) {
-    state.boundMap = null
-    return
-  }
-
-  removeLayers(targetMap, [state.layerId])
-  removeSources(targetMap, [state.sourceId])
-  state.boundMap = null
+  const targetMap = boundMap
+  if (!targetMap) return
+  targetMap.off('moveend', emitState)
+  targetMap.off('sourcedata', onSourceData)
+  targetMap.off('style.load', onStyleLoad)
+  removeGeneration(targetMap, loadingGeneration)
+  removeGeneration(targetMap, shownGeneration)
+  shownGeneration = null
+  loadingGeneration = null
+  boundMap = null
+  tracker.reset()
 }
 
-watch(
-  () => [
-    props.map,
-    props.cells,
-    props.gridMeters,
-    props.visible,
-    props.fillColor,
-    props.minOpacity,
-    props.maxOpacity,
-    props.maxCellsToRender
-  ],
-  () => {
-    if (!isMapLibreMap(props.map)) {
-      clearLayer()
-      return
-    }
+const showLayer = () => {
+  if (!isMapLibreMap(props.map) || !props.visible) {
+    clearLayer()
+    return
+  }
+  if (boundMap && boundMap !== props.map) {
+    clearLayer()
+  }
+  if (boundMap) return
+  boundMap = props.map
+  boundMap.on('moveend', emitState)
+  boundMap.on('sourcedata', onSourceData)
+  boundMap.on('style.load', onStyleLoad)
+  generation += 1
+  shownGeneration = generation
+  addGeneration(shownGeneration, 1)
+}
 
-    if (state.boundMap && state.boundMap !== props.map) {
-      clearLayer()
-    }
+const reloadLayer = () => {
+  if (!boundMap || shownGeneration === null || !hasMapLibreSource(boundMap, sourceId(shownGeneration))) {
+    showLayer()
+    return
+  }
+  removeGeneration(boundMap, loadingGeneration)
+  generation += 1
+  tracker.reset()
+  loadingGeneration = generation
+  addGeneration(loadingGeneration, 0)
+}
 
-    state.boundMap = props.map
-
-    if (!state.styleLoadHandler) {
-      state.styleLoadHandler = () => renderLayer()
-      props.map.on('style.load', state.styleLoadHandler)
-    }
-
-    renderLayer()
-  },
-  { immediate: true }
-)
+watch(() => [props.map, props.visible], showLayer, { immediate: true })
+watch(() => [props.refreshKey, props.detail, props.fillColor, props.minOpacity, props.maxOpacity], reloadLayer)
 
 onBeforeUnmount(() => {
   clearLayer()
+  unregisterDrawer()
 })
 </script>

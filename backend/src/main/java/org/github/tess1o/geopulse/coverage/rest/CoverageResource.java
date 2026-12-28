@@ -9,6 +9,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.Consumes;
@@ -19,6 +20,8 @@ import org.github.tess1o.geopulse.coverage.model.CoverageCells;
 import org.github.tess1o.geopulse.coverage.model.CoverageSettingsRequest;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
+import org.github.tess1o.geopulse.coverage.model.CoverageTile;
+import org.github.tess1o.geopulse.coverage.model.CoverageTileRange;
 import org.github.tess1o.geopulse.coverage.service.CoverageProcessingService;
 import org.github.tess1o.geopulse.coverage.service.CoverageRebuildingException;
 import org.github.tess1o.geopulse.coverage.service.CoverageService;
@@ -177,6 +180,42 @@ public class CoverageResource {
                 grid,
                 cellLimit
         );
+    }
+
+    @GET
+    @Path("/tiles/{z}/{x}/{y}")
+    @APIResponse(responseCode = "200", description = "Coverage tile retrieved")
+    @APIResponse(responseCode = "400", description = "Invalid coverage tile or grid")
+    @APIResponse(responseCode = "403", description = "Coverage is not enabled")
+    @Operation(summary = "Get coverage tile",
+            description = "Returns the explored grid cells that intersect the 256 px map tile `z/x/y` (XYZ scheme, Web "
+                    + "Mercator), as `[cellX, cellY, seenCount]` in EPSG:3857 cells of `gridMeters`. A cell that "
+                    + "crosses a tile edge is returned for both tiles. A tile may hold at most 512 cells along a side, "
+                    + "so its cells are never truncated; finer grids for the zoom fail with INVALID_COVERAGE_TILE, "
+                    + "except the 40000 m grid, which is always allowed. Coverage must be enabled.")
+    public CoverageTile getCoverageTile(
+            @Parameter(description = "Tile zoom, 0 to 24.", example = "12") @PathParam("z") int z,
+            @Parameter(description = "Tile column, from 0 at -180° longitude.", example = "1206") @PathParam("x") long x,
+            @Parameter(description = "Tile row, from 0 at the north edge.", example = "1540") @PathParam("y") long y,
+            @Parameter(description = "Grid cell size in meters: 20, 50, 250, 1000, 5000, 20000, or 40000. Required.",
+                    example = "1000")
+            @QueryParam("grid") Integer gridMeters) {
+        UserEntity user = currentUserService.getCurrentUser();
+        if (!user.isCoverageEnabled()) {
+            throw new GeoPulseException(COVERAGE_DISABLED, "Coverage is not enabled for this user");
+        }
+        if (gridMeters == null || !coverageService.isGridSupported(gridMeters)) {
+            throw new GeoPulseException(UNSUPPORTED_COVERAGE_GRID, "Unsupported grid size",
+                    Map.of("grid", String.valueOf(gridMeters)));
+        }
+
+        CoverageTileRange range;
+        try {
+            range = CoverageTileRange.of(z, x, y, gridMeters);
+        } catch (IllegalArgumentException e) {
+            throw new GeoPulseException(INVALID_COVERAGE_TILE, e.getMessage(), e);
+        }
+        return coverageService.getCoverageTile(user.getId(), range);
     }
 
     @GET

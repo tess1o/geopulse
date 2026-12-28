@@ -1,99 +1,173 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { markRaw } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import L from 'leaflet'
+import { addProtocol } from 'maplibre-gl'
 import RasterCoverageLayer from '@/maps/raster/layers/RasterCoverageLayer.vue'
 import VectorCoverageLayer from '@/maps/vector/layers/VectorCoverageLayer.vue'
 
-describe('coverage cell squares', () => {
+vi.mock('maplibre-gl', () => ({ addProtocol: vi.fn() }))
+
+// Tile 12/1206/1540 near (-74.0, 40.7); Auto draws 250 m cells at zoom 12 and 50 m cells at zoom 13.
+const VIEW = { getWest: () => -74.0, getSouth: () => 40.7, getEast: () => -73.99, getNorth: () => 40.71 }
+
+let fillRects
+beforeEach(() => {
+  fillRects = []
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+    clearRect: vi.fn(),
+    fillRect: (...rect) => fillRects.push(rect)
+  }))
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('raster coverage tiles', () => {
   let wrapper
-  let rectangles
-  let renderer
+  let layers
+  let map
 
   beforeEach(() => {
-    rectangles = []
-    renderer = { remove: vi.fn() }
-    vi.spyOn(L, 'canvas').mockReturnValue(renderer)
-    vi.spyOn(L, 'layerGroup').mockImplementation(() => ({
-      addTo() { return this }, clearLayers: vi.fn(), removeLayer: vi.fn()
-    }))
-    vi.spyOn(L, 'rectangle').mockImplementation((bounds, options) => {
-      const rectangle = { bounds, options, addTo() { return this }, setBounds: vi.fn(), setStyle: vi.fn() }
-      rectangles.push(rectangle)
-      return rectangle
+    layers = []
+    vi.spyOn(L.GridLayer.prototype, 'addTo').mockImplementation(function addTo() {
+      layers.push(this)
+      return this
+    })
+    vi.spyOn(L.GridLayer.prototype, 'remove').mockImplementation(function remove() {
+      this.removed = true
+      return this
+    })
+    map = markRaw({ getZoom: () => 12, getBounds: () => VIEW, on: vi.fn(), off: vi.fn() })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+  })
+
+  const loadTile = vi.fn()
+  const mountLayer = (props = {}) => {
+    wrapper = mount(RasterCoverageLayer, { props: { map, loadTile, ...props } })
+  }
+
+  it('draws the cells of each tile at the grid for its zoom and detail', async () => {
+    loadTile.mockResolvedValue([[-32950, 19870, 3]])
+    mountLayer({ detail: 'more' })
+
+    expect(layers).toHaveLength(1)
+    expect(layers[0].options).toMatchObject({ pane: 'overlayPane', tileSize: 256 })
+    const done = vi.fn()
+    const tile = layers[0].createTile({ x: 1206, y: 1540, z: 12 }, done)
+    await flushPromises()
+
+    expect(loadTile).toHaveBeenCalledWith(12, 1206, 1540, 50)
+    expect(done).toHaveBeenCalledWith(null, tile)
+    expect(fillRects).toHaveLength(1)
+    expect(wrapper.emitted('state').at(-1)).toEqual([{ loading: false, error: false, empty: false }])
+  })
+
+  it('reports an empty view once every tile in view loaded without cells, and a failed tile', async () => {
+    loadTile.mockResolvedValue([])
+    mountLayer()
+    layers[0].createTile({ x: 1206, y: 1540, z: 12 }, vi.fn())
+    expect(wrapper.emitted('state').at(-1)).toEqual([{ loading: true, error: false, empty: false }])
+    await flushPromises()
+    expect(loadTile).toHaveBeenCalledWith(12, 1206, 1540, 250)
+    expect(wrapper.emitted('state').at(-1)).toEqual([{ loading: false, error: false, empty: true }])
+
+    loadTile.mockRejectedValueOnce(new Error('offline'))
+    const done = vi.fn()
+    const tile = layers[0].createTile({ x: 1206, y: 1540, z: 12 }, done)
+    await flushPromises()
+    expect(done).toHaveBeenCalledWith(expect.any(Error), tile)
+    expect(wrapper.emitted('state').at(-1)).toEqual([{ loading: false, error: true, empty: false }])
+  })
+
+  it('keeps the shown tiles until a refreshed layer has loaded', async () => {
+    loadTile.mockResolvedValue([])
+    mountLayer()
+    await wrapper.setProps({ refreshKey: 1 })
+
+    expect(layers).toHaveLength(2)
+    expect(layers[1].options.opacity).toBe(0)
+    expect(layers[0].removed).toBeUndefined()
+    layers[1].fire('load')
+    expect(layers[0].removed).toBe(true)
+    expect(layers[1].options.opacity).toBe(1)
+
+    await wrapper.setProps({ visible: false })
+    expect(layers[1].removed).toBe(true)
+    expect(map.off).toHaveBeenCalledWith('moveend', expect.any(Function))
+  })
+})
+
+describe('vector coverage tiles', () => {
+  let wrapper
+  let map
+  let sources
+  let layerIds
+  let handlers
+
+  beforeEach(() => {
+    sources = new Map()
+    layerIds = new Map()
+    handlers = {}
+    vi.stubGlobal('createImageBitmap', vi.fn(async canvas => ({ bitmapOf: canvas })))
+    map = markRaw({
+      style: {},
+      getZoom: () => 12,
+      getBounds: () => VIEW,
+      addSource: vi.fn((id, source) => sources.set(id, source)),
+      getSource: id => sources.get(id),
+      removeSource: vi.fn(id => sources.delete(id)),
+      addLayer: vi.fn(layer => layerIds.set(layer.id, layer)),
+      getLayer: id => layerIds.get(id),
+      removeLayer: vi.fn(id => layerIds.delete(id)),
+      setPaintProperty: vi.fn(),
+      isSourceLoaded: vi.fn(() => true),
+      on: vi.fn((event, handler) => { handlers[event] = handler }),
+      off: vi.fn()
     })
   })
 
   afterEach(() => {
     wrapper?.unmount()
-    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
-  const cases = ['raster', 'vector'].flatMap(engine => [50, 60].flatMap(latitude =>
-    [20, 250, 40000].map(grid => [engine, latitude, grid])))
+  const loadTile = vi.fn()
+  const loadThroughProtocol = url => addProtocol.mock.calls[0][1]({ url })
 
-  it.each(cases)('%s renders adjacent squares at latitude %s with %s Mercator metres per side', async (engine, latitude, grid) => {
-    const origin = L.CRS.EPSG3857.project(L.latLng(latitude, -2))
-    const cellX = Math.floor(origin.x / grid)
-    const cellY = Math.floor(origin.y / grid)
-    const cells = Object.freeze([[cellX, cellY, 1], [cellX + 1, cellY, 7], [cellX, cellY + 1, 3]])
-    let squares
-    let opacities
+  it('serves raster tiles drawn from the cells of each tile', async () => {
+    loadTile.mockResolvedValue([[-32950, 19870, 3]])
+    wrapper = mount(VectorCoverageLayer, { props: { map, loadTile } })
 
-    if (engine === 'raster') {
-      const map = markRaw({ removeLayer: vi.fn() })
-      wrapper = mount(RasterCoverageLayer, { props: { map, gridMeters: grid } })
-      await wrapper.setProps({ cells })
-      squares = rectangles.map(({ bounds }) => [bounds.getSouthWest(), bounds.getNorthEast()])
-      opacities = rectangles.map(({ options }) => options.fillOpacity)
-      expect(L.canvas).toHaveBeenCalledExactlyOnceWith({ padding: 0.5 })
-      expect(rectangles.every(({ options }) => options.renderer === renderer && options.interactive === false)).toBe(true)
-    } else {
-      const map = markRaw({
-        style: {}, addSource: vi.fn(), getSource: vi.fn(), addLayer: vi.fn(), getLayer: vi.fn(), on: vi.fn(), off: vi.fn()
-      })
-      wrapper = mount(VectorCoverageLayer, { props: { map, gridMeters: grid, cells } })
-      const features = map.addSource.mock.calls[0][1].data.features
-      squares = features.map(({ geometry: { coordinates: [ring] } }) => {
-        expect(ring).toHaveLength(5)
-        expect(ring[0]).toEqual(ring[4])
-        expect(ring[1]).toEqual([ring[2][0], ring[0][1]])
-        expect(ring[3]).toEqual([ring[0][0], ring[2][1]])
-        return [L.latLng(ring[0][1], ring[0][0]), L.latLng(ring[2][1], ring[2][0])]
-      })
-      opacities = features.map(({ properties }) => properties.opacity)
-    }
+    expect(addProtocol).toHaveBeenCalledWith('gp-coverage', expect.any(Function))
+    const [[sourceId, source]] = [...sources]
+    expect(source).toMatchObject({ type: 'raster', tileSize: 256 })
+    expect([...layerIds.values()][0]).toMatchObject({ type: 'raster', source: sourceId })
 
-    expect(squares).toHaveLength(3)
-    squares.forEach(([sw, ne], index) => {
-      const [x, y] = cells[index]
-      const expectedSw = L.CRS.EPSG3857.unproject(L.point(x * grid, y * grid))
-      const expectedNe = L.CRS.EPSG3857.unproject(L.point((x + 1) * grid, (y + 1) * grid))
-      expect(sw.lat).toBeCloseTo(expectedSw.lat, 9)
-      expect(sw.lng).toBeCloseTo(expectedSw.lng, 9)
-      expect(ne.lat).toBeCloseTo(expectedNe.lat, 9)
-      expect(ne.lng).toBeCloseTo(expectedNe.lng, 9)
-      const projectedSw = L.CRS.EPSG3857.project(sw)
-      const projectedNe = L.CRS.EPSG3857.project(ne)
-      expect(projectedNe.x - projectedSw.x).toBeCloseTo(grid, 6)
-      expect(projectedNe.y - projectedSw.y).toBeCloseTo(grid, 6)
-    })
-    // Equal boundaries and increasing opposite edges leave no gaps or overlap.
-    expect(squares[0][1].lng).toBe(squares[1][0].lng)
-    expect(squares[0][0].lat).toBe(squares[1][0].lat)
-    expect(squares[0][1].lat).toBe(squares[2][0].lat)
-    expect(squares[0][0].lng).toBe(squares[2][0].lng)
-    expect(opacities[1]).toBe(0.85)
-    expect(opacities[0]).toBeLessThan(opacities[2])
-    expect(opacities[2]).toBeLessThan(opacities[1])
+    const response = await loadThroughProtocol(source.tiles[0].replace('{z}/{x}/{y}', '13/2412/3080'))
+    expect(loadTile).toHaveBeenCalledWith(13, 2412, 3080, 50)
+    expect(response.data.bitmapOf).toBeInstanceOf(HTMLCanvasElement)
+    expect(fillRects).toHaveLength(1)
   })
 
-  it('removes the raster canvas with its rectangles when hidden', async () => {
-    const map = markRaw({ removeLayer: vi.fn() })
-    wrapper = mount(RasterCoverageLayer, { props: { map, gridMeters: 20 } })
-    await wrapper.setProps({ cells: [[1, 2, 3]] })
+  it('swaps in a refreshed source once it has loaded', async () => {
+    wrapper = mount(VectorCoverageLayer, { props: { map, loadTile } })
+    const [first] = [...sources.keys()]
+    await wrapper.setProps({ detail: 'less' })
+
+    const [, second] = [...sources.keys()]
+    expect(layerIds.get(second.replace('source', 'layer')).paint['raster-opacity']).toBe(0)
+    handlers.sourcedata({ sourceId: second })
+    expect(map.setPaintProperty).toHaveBeenCalledWith(second.replace('source', 'layer'), 'raster-opacity', 1)
+    expect([...sources.keys()]).toEqual([second])
+    expect(sources.has(first)).toBe(false)
+
     await wrapper.setProps({ visible: false })
-    expect(map.removeLayer).toHaveBeenCalledTimes(1)
-    expect(renderer.remove).toHaveBeenCalledTimes(1)
+    expect(sources.size).toBe(0)
+    expect(layerIds.size).toBe(0)
   })
 })

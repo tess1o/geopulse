@@ -2,13 +2,14 @@
   <component
     :is="activeComponent"
     :map="map"
-    :cells="cells"
-    :grid-meters="gridMeters"
+    :load-tile="loadTile"
+    :detail="detail"
+    :refresh-key="refreshKey"
     :visible="visible"
     :fill-color="fillColor"
     :min-opacity="minOpacity"
     :max-opacity="maxOpacity"
-    :max-cells-to-render="maxCellsToRender"
+    @state="emit('state', $event)"
   />
 </template>
 
@@ -23,13 +24,19 @@ const props = defineProps({
     type: Object,
     default: null
   },
-  cells: {
-    type: Array,
-    default: () => []
+  // (z, x, y, grid) => Promise of [cellX, cellY, count] cells
+  loadTile: {
+    type: Function,
+    required: true
   },
-  gridMeters: {
-    type: Number,
-    default: 50
+  // A COVERAGE_DETAIL_LEVELS key
+  detail: {
+    type: String,
+    default: 'auto'
+  },
+  refreshKey: {
+    type: [Number, String],
+    default: 0
   },
   visible: {
     type: Boolean,
@@ -46,12 +53,11 @@ const props = defineProps({
   maxOpacity: {
     type: Number,
     default: 0.85
-  },
-  maxCellsToRender: {
-    type: Number,
-    default: 12000
   }
 })
+
+// { loading, error, empty } for the tiles in view
+const emit = defineEmits(['state'])
 
 const mapMode = computed(() => resolveMapEngineModeFromInstance(props.map, MAP_RENDER_MODES.RASTER))
 const activeComponent = computed(() => mapMode.value === MAP_RENDER_MODES.VECTOR ? getVectorEngine().VectorCoverageLayer : RasterCoverageLayer)

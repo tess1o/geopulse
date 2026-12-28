@@ -17,6 +17,12 @@ public final class CoverageDefaults {
     public static final int DEFAULT_GRID_METERS = 50;
     public static final int DEFAULT_CELLS_PER_VIEW = 12_000;
     public static final int MAX_CELLS_PER_VIEW = 12_000;
+    public static final int MAX_TILE_ZOOM = 24;
+    /**
+     * Cells along a side of a 256 px map tile, i.e. cells of half a pixel. A tile's cells stay bounded however much
+     * was explored, so a tile needs no cell limit.
+     */
+    public static final int MAX_TILE_CELLS_PER_SIDE = 512;
 
     public static final int RADIUS_METERS = 20;
     public static final int SEGMENTIZE_METERS = 10;

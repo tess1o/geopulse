@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import org.github.tess1o.geopulse.coverage.CoverageDefaults;
 import org.github.tess1o.geopulse.coverage.model.CoverageProcessingCursor;
+import org.github.tess1o.geopulse.coverage.model.CoverageTileRange;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.testsupport.TimelineSeeder;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,27 @@ class CoverageQueryPlanIntegrationTest {
             entityManager.createNativeQuery("SELECT set_config('enable_seqscan', 'off', true)").getSingleResult();
             Query explain = entityManager.createNativeQuery("EXPLAIN " + CoverageRepository.CELLS_SQL);
             CoverageRepository.bindCellsQuery(explain, userId, 30.52, 50.44, 30.55, 50.46, 20, 100);
+            return planLines(explain);
+        });
+
+        assertThat(plan).as(String.join("\n", plan))
+                .anySatisfy(line -> assertThat(line).contains("Index Cond").contains("tile_x"));
+    }
+
+    @Test
+    void tileCellsQueryRangeScansTilesInThePrimaryKey() {
+        UUID userId = seed.user("coverage-plan-tile-cells", "UTC").getId();
+
+        List<String> plan = inRolledBackTransaction(() -> {
+            entityManager.createNativeQuery(
+                            "INSERT INTO coverage_tiles (user_id, grid_m, tile_x, tile_y, cell_idx, cell_count) " +
+                                    "SELECT :userId, 20, x, y, '{0,1}', '{1,1}' " +
+                                    "FROM generate_series(2650, 2660) x, generate_series(1010, 1020) y")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+            entityManager.createNativeQuery("SELECT set_config('enable_seqscan', 'off', true)").getSingleResult();
+            Query explain = entityManager.createNativeQuery("EXPLAIN " + CoverageRepository.TILE_CELLS_SQL);
+            CoverageRepository.bindTileCellsQuery(explain, userId, CoverageTileRange.of(14, 9581, 5513, 20));
             return planLines(explain);
         });
 

@@ -16,6 +16,7 @@ import org.github.tess1o.geopulse.coverage.model.CoverageProgress;
 import org.github.tess1o.geopulse.coverage.model.CoverageProgressPhase;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatusSnapshot;
 import org.github.tess1o.geopulse.coverage.model.CoverageTileKey;
+import org.github.tess1o.geopulse.coverage.model.CoverageTileRange;
 import org.github.tess1o.geopulse.shared.service.TimestampUtils;
 
 import java.sql.Date;
@@ -1027,21 +1028,37 @@ public class CoverageRepository {
                 .setParameter("limit", limit);
     }
 
+    /** The cells of a map tile, which {@link CoverageTileRange} bounds, so no limit is needed. */
+    public List<long[]> findTileCells(UUID userId, CoverageTileRange range) {
+        Query query = entityManager.createNativeQuery(TILE_CELLS_SQL);
+        bindTileCellsQuery(query, userId, range);
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> results = query.getResultList();
+        return results.stream()
+                .map(row -> new long[]{
+                        ((Number) row[0]).longValue(),
+                        ((Number) row[1]).longValue(),
+                        ((Number) row[2]).longValue()
+                })
+                .toList();
+    }
+
+    static void bindTileCellsQuery(Query query, UUID userId, CoverageTileRange range) {
+        query.setParameter("userId", userId)
+                .setParameter("gridMeters", range.gridMeters())
+                .setParameter("minCellX", range.minCellX())
+                .setParameter("maxCellX", range.maxCellX())
+                .setParameter("minCellY", range.minCellY())
+                .setParameter("maxCellY", range.maxCellY());
+    }
+
     /**
      * The lifetime tiles that intersect the box are a primary-key range; their cells are unpacked and kept when they
-     * fall inside the box. The box bounds are scalar subqueries, so they reach the index as range conditions.
+     * fall inside the box. The box bounds are scalar subqueries, so they reach the index as range conditions. A
+     * {@code box} CTE with the cell range {@code min_x}, {@code max_x}, {@code min_y}, {@code max_y} comes first.
      */
-    static final String CELLS_SQL = """
-            WITH box AS (
-                SELECT CAST(floor(ST_X(b.min_pt) / :gridMeters) AS bigint) AS min_x,
-                       CAST(floor(ST_X(b.max_pt) / :gridMeters) AS bigint) AS max_x,
-                       CAST(floor(ST_Y(b.min_pt) / :gridMeters) AS bigint) AS min_y,
-                       CAST(floor(ST_Y(b.max_pt) / :gridMeters) AS bigint) AS max_y
-                FROM (
-                    SELECT ST_Transform(ST_SetSRID(ST_MakePoint(:minLon, :minLat), 4326), 3857) AS min_pt,
-                           ST_Transform(ST_SetSRID(ST_MakePoint(:maxLon, :maxLat), 4326), 3857) AS max_pt
-                ) b
-            )
+    private static final String CELLS_IN_BOX_SQL = """
             SELECT c.cell_x, c.cell_y, c.cnt
             FROM (
                 SELECT (t.tile_x << 6) | CAST(u.idx >> 6 AS bigint) AS cell_x,
@@ -1057,8 +1074,29 @@ public class CoverageRepository {
             WHERE c.cell_x BETWEEN (SELECT min_x FROM box) AND (SELECT max_x FROM box)
               AND c.cell_y BETWEEN (SELECT min_y FROM box) AND (SELECT max_y FROM box)
             ORDER BY c.cell_x, c.cell_y
-            LIMIT :limit
             """;
+
+    static final String CELLS_SQL = """
+            WITH box AS (
+                SELECT CAST(floor(ST_X(b.min_pt) / :gridMeters) AS bigint) AS min_x,
+                       CAST(floor(ST_X(b.max_pt) / :gridMeters) AS bigint) AS max_x,
+                       CAST(floor(ST_Y(b.min_pt) / :gridMeters) AS bigint) AS min_y,
+                       CAST(floor(ST_Y(b.max_pt) / :gridMeters) AS bigint) AS max_y
+                FROM (
+                    SELECT ST_Transform(ST_SetSRID(ST_MakePoint(:minLon, :minLat), 4326), 3857) AS min_pt,
+                           ST_Transform(ST_SetSRID(ST_MakePoint(:maxLon, :maxLat), 4326), 3857) AS max_pt
+                ) b
+            )
+            """ + CELLS_IN_BOX_SQL + "LIMIT :limit\n";
+
+    static final String TILE_CELLS_SQL = """
+            WITH box AS (
+                SELECT CAST(:minCellX AS bigint) AS min_x,
+                       CAST(:maxCellX AS bigint) AS max_x,
+                       CAST(:minCellY AS bigint) AS min_y,
+                       CAST(:maxCellY AS bigint) AS max_y
+            )
+            """ + CELLS_IN_BOX_SQL;
 
     public long countCoverageCells(UUID userId, int gridMeters) {
         Object result = entityManager.createNativeQuery(
