@@ -42,6 +42,7 @@ public class UserDeletionService {
             "DELETE FROM gps_source_config WHERE user_id = :userId",
             "DELETE FROM user_oidc_connections WHERE user_id = :userId",
             "DELETE FROM mobile_auth_codes WHERE user_id = :userId",
+            "DELETE FROM app_connection_requests WHERE user_id = :userId",
             "DELETE FROM shared_link WHERE user_id = :userId",
             "DELETE FROM user_friend_permissions WHERE user_id = :userId OR friend_id = :userId",
             "DELETE FROM user_friends WHERE user_id = :userId OR friend_id = :userId",

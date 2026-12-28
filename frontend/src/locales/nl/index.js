@@ -30,6 +30,7 @@ import place from './place.js'
 import geofences from './geofences.js'
 import locationAnalytics from './locationAnalytics.js'
 import locationSources from './locationSources.js'
+import connectApp from './connectApp.js'
 import timelineJobs from './timelineJobs.js'
 import help from './help.js'
 import aiChat from './aiChat.js'
@@ -82,6 +83,7 @@ export default {
     geofences,
     locationAnalytics,
     locationSources,
+    connectApp,
     timelineJobs,
     help,
     aiChat,

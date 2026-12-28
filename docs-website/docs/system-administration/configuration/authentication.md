@@ -89,10 +89,13 @@ instead. Because the server checks the session on every request, ending a sessio
 |------------------------------------------|---------|------------------------------------------------------------------------------|
 | `GEOPULSE_AUTH_SESSION_IDLE_TIMEOUT`     | `7d`    | A session ends after this long without use                                   |
 | `GEOPULSE_AUTH_SESSION_ABSOLUTE_TIMEOUT` | `90d`   | A session ends at the latest this long after sign-in                         |
+| `GEOPULSE_AUTH_API_SESSION_IDLE_TIMEOUT` | `90d`   | The idle limit for the mobile app and other API sessions. Follows `GEOPULSE_AUTH_SESSION_IDLE_TIMEOUT` when only that one is set |
+| `GEOPULSE_AUTH_API_SESSION_ABSOLUTE_TIMEOUT` | `365d` | The absolute limit for the mobile app and other API sessions. Follows `GEOPULSE_AUTH_SESSION_ABSOLUTE_TIMEOUT` when only that one is set |
 | `GEOPULSE_AUTH_ACCESS_TOKEN_LIFESPAN`    | `30m`   | Access token lifetime for API sessions and the mobile app (renewed by refresh) |
 
-API refresh tokens work once: every refresh returns a new pair. If an old refresh token is used again, GeoPulse
-treats it as stolen and ends the session.
+API refresh tokens work once: every refresh returns a new pair. If an old refresh token is used again after
+the new pair was used, GeoPulse treats it as stolen and ends the session. When the new pair was never used (the answer
+got lost on the way), the old token still works.
 
 ## Kubernetes / Helm Configuration
 

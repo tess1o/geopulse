@@ -131,3 +131,22 @@ public enum RecordingGap {
         return gap > expected(stationaryIntervalMinutes: stationaryIntervalMinutes) ? gap : nil
     }
 }
+
+/// How the phone is connected, for deciding when a failed upload is worth another try at once.
+public struct NetworkState: Equatable, Sendable {
+    public var connected: Bool
+    /// What carries the traffic, e.g. "wifi" or "cellular".
+    public var interface: String?
+
+    public init(connected: Bool, interface: String?) {
+        self.connected = connected
+        self.interface = interface
+    }
+
+    /// The network came back, or changed (cellular → Wi-Fi: with cellular uploads off, or a dead zone, only now an
+    /// upload can work). The first state after a launch is no change.
+    public func isWorthARetry(after previous: NetworkState?) -> Bool {
+        guard connected, let previous else { return false }
+        return !previous.connected || previous.interface != interface
+    }
+}

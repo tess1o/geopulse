@@ -482,6 +482,9 @@ config:
     idleTimeout: "7d"
     # ...and at the latest this long after sign-in (default: 90d)
     absoluteTimeout: "90d"
+    # The same two limits for the mobile app and other API sessions (defaults: 90d and 365d)
+    apiIdleTimeout: "90d"
+    apiAbsoluteTimeout: "365d"
     # Access token lifetime for API sessions and the mobile app; refresh rotates it (default: 30m)
     accessTokenLifespan: "30m"
 

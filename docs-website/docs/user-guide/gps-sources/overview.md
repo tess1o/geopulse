@@ -17,7 +17,9 @@ You can access this page by navigating to `Location Sources` page from the menu 
 
 ## Adding New Location Sources
 
-To begin, click the **Add New Source** button.
+For the GeoPulse iPhone app, choose **Connect iPhone** at the top of the page. See [Connecting the GeoPulse iPhone App](./iphone-app.md).
+
+For every other app, click the **Add New Source** button.
 
 GeoPulse supports a variety of common location tracking apps, including:
 

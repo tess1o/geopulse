@@ -28,6 +28,8 @@ final class TrackerController: NSObject, ObservableObject {
     private static let repeatInterval: TimeInterval = 15 * 60
 
     let store: PointStore
+    /// Notifications when tracking stops without the user turning it off.
+    let alerts: TrackingAlerts
     private let uploader: Uploader
     /// Standard updates: the only source of recorded points.
     private let manager = CLLocationManager()
@@ -40,7 +42,7 @@ final class TrackerController: NSObject, ObservableObject {
     private var timerDeadline: Date?
     private var uploadWakeup: Date?
     private let pathMonitor = NWPathMonitor()
-    private var pathSatisfied: Bool?
+    private var network: NetworkState?
     private var currentProfile: LocationProfile?
     private var bootstrapped = false
     /// Launched before the first unlock after a reboot: the Keychain, UserDefaults and the database were
@@ -102,6 +104,8 @@ final class TrackerController: NSObject, ObservableObject {
     @Published private(set) var pendingCount = 0
     /// Points recorded for a previous server or token, waiting for the user's choice.
     @Published private(set) var parkedCount = 0
+    /// Points the server refused; they are only sent again when the user asks.
+    @Published private(set) var rejectedCount = 0
     @Published private(set) var uploadStatus = UploadStatus()
     @Published private(set) var nextHeartbeatAt: Date?
     @Published private(set) var heartbeats: HeartbeatStats
@@ -122,9 +126,14 @@ final class TrackerController: NSObject, ObservableObject {
     private override init() {
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("GeoPulse", isDirectory: true)
+        alerts = TrackingAlerts(
+            center: SystemAlertCenter(), enabled: AppConfig.trackingAlertsEnabled,
+            saveEnabled: { AppConfig.trackingAlertsEnabled = $0 })
         store = PointStore(url: directory.appendingPathComponent("points.sqlite"))
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 30
+        // The one above only counts silence: a connection that trickles must not hold up the queue for minutes.
+        configuration.timeoutIntervalForResource = 120
         uploader = Uploader(store: store, transport: URLSessionTransport(session: URLSession(configuration: configuration)))
         let saved = AppConfig.settings
         settings = saved
@@ -176,6 +185,12 @@ final class TrackerController: NSObject, ObservableObject {
         scheduleBackgroundRefresh()
         if isRecording { startEngine() }
         refreshCounts()
+    }
+
+    /// The app is being closed for good, usually from the app switcher.
+    func appWillTerminate() {
+        log("The app is being closed" + (isRecording ? " while recording" : ""))
+        alerts.appWillClose(recording: isRecording)
     }
 
     /// After the first unlock: read what was unreadable at launch and resume normally.
@@ -243,6 +258,14 @@ final class TrackerController: NSObject, ObservableObject {
         refreshCounts()
     }
 
+    func retryRejectedPoints() {
+        guard let connection = AppConfig.connectionId else { return }
+        store.retryRejected(connection: connection)
+        log("The refused points will be sent again")
+        refreshCounts()
+        triggerUpload(.manual)
+    }
+
     /// Simulator smoke tests (ios/scripts/simulator-smoke-test.sh) configure the app without the UI:
     /// `-debugServer <url> -debugToken <token> -debugSettings <json> -debugRecord YES -debugSession <access>`.
     /// Debug builds only.
@@ -306,6 +329,7 @@ final class TrackerController: NSObject, ObservableObject {
         manager.allowsBackgroundLocationUpdates = false
         backgroundSession?.invalidate()
         backgroundSession = nil
+        alerts.recordingStopped()
         scheduleTimer()  // the policy has no deadline now, but a pending upload retry keeps its own
         log("Recording stopped")
         triggerUpload(.stateChange)
@@ -320,15 +344,21 @@ final class TrackerController: NSObject, ObservableObject {
         applyEffectiveSettings()
     }
 
-    /// Returns false when the token could not be stored in the Keychain.
+    /// Returns false when the token could not be stored in the Keychain. `sameAccount`: the token replaces one of the
+    /// same user on the same server, so the points waiting for that one are sent with the new one.
     @discardableResult
-    func updateConnection(serverURL: URL, token: String) -> Bool {
+    func updateConnection(serverURL: URL, token: String, sameAccount: Bool = false) -> Bool {
+        let previous = AppConfig.connectionId
         guard AppConfig.saveConnection(serverURL: serverURL, token: token) else {
             log("Could not save the token in the Keychain")
             return false
         }
         store.connectionId = AppConfig.connectionId
+        if sameAccount, let previous, let current = AppConfig.connectionId, current != previous {
+            store.moveUnsent(from: previous, to: current)
+        }
         isConfigured = AppConfig.uploadConfig != nil
+        alerts.uploadsWork()
         refreshCounts()
         log("Connection saved: \(Self.safeURL(serverURL))")
         Task {
@@ -337,6 +367,23 @@ final class TrackerController: NSObject, ObservableObject {
             triggerUpload(.manual)
         }
         return true
+    }
+
+    /// The account this phone uploads to was deleted: stop recording and remove its token and its points.
+    func forgetDeletedAccount() {
+        AppConfig.clearConnection()
+        store.connectionId = nil
+        isConfigured = false
+        if isRecording { stopRecording() }
+        store.deleteAllPoints()
+        lastStored = nil
+        alerts.uploadsWork()
+        log("The GeoPulse account was deleted: recording is off and the points on this phone were removed")
+        refreshCounts()
+        Task {
+            await uploader.configure(nil)
+            await refreshUploadStatus()
+        }
     }
 
     func uploadNow() {
@@ -440,6 +487,8 @@ final class TrackerController: NSObject, ObservableObject {
         }
         syncMotionWatcher()
         scheduleTimer()
+        // Every callback, timer and wake comes through here: the app runs, so the reminder moves on.
+        alerts.appRan(recording: isRecording)
     }
 
     /// Queues a point; it stays in memory when the database can't be written (before the first unlock).
@@ -803,14 +852,17 @@ final class TrackerController: NSObject, ObservableObject {
                 log("Uploads work again: sent \(count) point\(count == 1 ? "" : "s") (\(reason.rawValue))")
             }
             uploadBlockedLogged = false
+            if uploadStatus.authBlocked { alerts.uploadsWork() }
         case .failed(let message):
             window.failedUploads += 1
             uploadFailing = true
             let status = await uploader.status
             if status.authBlocked {
+                // `uploadStatus` is still the one before this run (after a launch, the saved one): tell the user once.
+                if !uploadStatus.authBlocked { alerts.uploadsRefused(waiting: pendingCount) }
                 guard !uploadBlockedLogged else { return }
                 uploadBlockedLogged = true
-                log("Uploads stopped: \(message) \(pendingCount) points wait on the phone.")
+                log("Uploads stopped: \(message) \(pendingCount) points wait on the phone; the token is tried again every hour.")
                 return
             }
             var text = "Upload failed (\(reason.rawValue), attempt \(status.consecutiveFailures)): \(message)"
@@ -942,6 +994,7 @@ final class TrackerController: NSObject, ObservableObject {
                 guard let self else { return }
                 self.flushDiagnostics(force: true)
                 self.log("App in the background (\(self.phase.rawValue))")
+                self.alerts.appRan(recording: self.isRecording)
                 self.scheduleBackgroundRefresh()
             }
         }
@@ -957,16 +1010,22 @@ final class TrackerController: NSObject, ObservableObject {
 
     private func startPathMonitor() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
-            let satisfied = path.status == .satisfied
+            let interfaces: [(NWInterface.InterfaceType, String)] = [
+                (.wifi, "wifi"), (.cellular, "cellular"), (.wiredEthernet, "wired")
+            ]
+            let state = NetworkState(
+                connected: path.status == .satisfied,
+                interface: interfaces.first { path.usesInterfaceType($0.0) }?.1)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    let wasSatisfied = self.pathSatisfied
-                    self.pathSatisfied = satisfied
-                    if let wasSatisfied, wasSatisfied != satisfied {
-                        self.logRepeated("network-\(satisfied)", satisfied ? "Network available again" : "No network")
+                    let previous = self.network
+                    self.network = state
+                    if let previous, previous.connected != state.connected {
+                        self.logRepeated(
+                            "network-\(state.connected)", state.connected ? "Network available again" : "No network")
                     }
-                    if satisfied, wasSatisfied == false { self.triggerUpload(.network) }
+                    if state.isWorthARetry(after: previous) { self.triggerUpload(.network) }
                 }
             }
         }
@@ -1015,6 +1074,7 @@ final class TrackerController: NSObject, ObservableObject {
     private func refreshCounts() {
         pendingCount = store.pendingCount(connection: AppConfig.connectionId)
         parkedCount = store.parkedCount(connection: AppConfig.connectionId)
+        rejectedCount = store.rejectedCount(connection: AppConfig.connectionId)
         lastStored = store.lastPoint()
     }
 
@@ -1108,7 +1168,9 @@ final class TrackerController: NSObject, ObservableObject {
         parts.append("Low Power Mode \(lowPowerMode ? "on" : "off")")
         parts.append("Background App Refresh \(backgroundRefresh.label)")
         if let batteryLevel { parts.append("battery \(Int(batteryLevel)) %") }
-        parts.append("\(pendingCount) points waiting" + (parkedCount > 0 ? ", \(parkedCount) of a previous connection" : ""))
+        parts.append(
+            "\(pendingCount) points waiting" + (parkedCount > 0 ? ", \(parkedCount) of a previous connection" : "")
+                + (rejectedCount > 0 ? ", \(rejectedCount) refused by the server" : ""))
         parts.append(effectiveSettings.summary + (effectiveSettings != settings ? " (Low Power Mode values)" : ""))
         return parts.joined(separator: "; ")
     }

@@ -46,8 +46,11 @@ See [Import & Export](/docs/user-guide/interacting-with-data/import-export).
 
 ### Is there a mobile app?
 
-The GeoPulse web app is built for phones and can be installed as a PWA from your browser. Location tracking comes from
-an existing tracker app:
+The GeoPulse web app is built for phones and can be installed as a PWA from your browser. There is also a GeoPulse app for
+iPhone, which you build and install yourself for now. See
+[Connecting the GeoPulse iPhone App](/docs/user-guide/gps-sources/iphone-app).
+
+Location tracking also works with existing tracker apps:
 
 - **iPhone**: OwnTracks, Overland, or the Home Assistant companion app
 - **Android**: OwnTracks, GPSLogger, Colota, or the Home Assistant companion app

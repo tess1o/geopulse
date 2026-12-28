@@ -97,6 +97,13 @@ enum AppConfig {
         return true
     }
 
+    /// Forgets the upload token (its account was deleted). The server stays, to sign in there again.
+    static func clearConnection() {
+        _ = writeKeychain(account: tokenAccount, value: nil)
+        defaults.removeObject(forKey: "connectionId")
+        tokenOwnerId = nil
+    }
+
     static var settings: TrackerSettings {
         get {
             guard let data = defaults.data(forKey: "settings"),
@@ -105,6 +112,12 @@ enum AppConfig {
             return decoded.normalized
         }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "settings") }
+    }
+
+    /// Notifications when tracking stops unnoticed (`TrackingAlerts`).
+    static var trackingAlertsEnabled: Bool {
+        get { defaults.bool(forKey: "trackingAlertsEnabled") }
+        set { defaults.set(newValue, forKey: "trackingAlertsEnabled") }
     }
 
     static var recordingEnabled: Bool {

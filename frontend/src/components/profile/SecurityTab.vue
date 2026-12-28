@@ -77,6 +77,8 @@
 
         <OidcManagement :read-only="readOnly" />
         <ApiTokensManagement :read-only="readOnly" />
+        <ConnectIphoneSection :read-only="readOnly" />
+        <DeleteAccountSection :has-password="hasPassword" :read-only="readOnly" />
       </div>
     </template>
   </Card>
@@ -87,6 +89,8 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import OidcManagement from '@/components/auth/OidcManagement.vue'
 import ApiTokensManagement from '@/components/profile/ApiTokensManagement.vue'
+import ConnectIphoneSection from '@/components/connect-app/ConnectIphoneSection.vue'
+import DeleteAccountSection from '@/components/profile/DeleteAccountSection.vue'
 import SettingCard from '@/components/ui/forms/SettingCard.vue'
 
 const { t } = useI18n()

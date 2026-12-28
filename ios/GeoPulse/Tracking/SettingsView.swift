@@ -3,6 +3,9 @@ import TrackerCore
 
 struct SettingsView: View {
     @EnvironmentObject private var tracker: TrackerController
+    @ObservedObject private var alerts = TrackerController.shared.alerts
+    @Environment(\.openURL) private var openURL
+    @State private var askingForNotifications = false
     @State private var draft = TrackerSettings.balanced
 
     private let heartbeatChoices = [0, 1, 2, 5, 10, 15, 30, 60]
@@ -91,6 +94,29 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle(
+                    "Tracking alerts",
+                    isOn: Binding(
+                        get: { alerts.isEnabled },
+                        set: { on in
+                            Task {
+                                await alerts.setEnabled(on, recording: tracker.isRecording)
+                                askingForNotifications = on && !alerts.isEnabled
+                            }
+                        }))
+                if alerts.isEnabled, alerts.isAllowed == false {
+                    Button("Notifications are off for GeoPulse. Open Settings") { openNotificationSettings() }
+                }
+            } header: {
+                Text("Alerts")
+            } footer: {
+                Text(
+                    "A notification when closing GeoPulse stops recording, when the server refuses this iPhone's uploads, "
+                        + "and when the app hasn't run for 12 hours. "
+                        + "A phone that lies still can also leave the app asleep that long.")
+            }
+
+            Section {
                 Picker("In Low Power Mode", selection: $draft.lowPowerBehavior) {
                     Text("Keep these settings").tag(LowPowerBehavior.keepSettings)
                     Text("Switch to Battery saver").tag(LowPowerBehavior.batterySaver)
@@ -106,6 +132,13 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Tracking Settings")
+        .task { await alerts.refreshPermission() }
+        .alert("Notifications Are Off", isPresented: $askingForNotifications) {
+            Button("Open Settings") { openNotificationSettings() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Allow notifications for GeoPulse in Settings, then turn Tracking alerts on again.")
+        }
         .onAppear {
             draft = tracker.settings
             #if DEBUG
@@ -122,5 +155,9 @@ struct SettingsView: View {
             if settled != new { draft = settled }
             tracker.updateSettings(settled)
         }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
     }
 }

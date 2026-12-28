@@ -11,6 +11,7 @@ struct SignInFlow: View {
     /// Opens with the server field ready to change (Tracking → Change Server).
     var changingServer = false
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var router = AppRouter.shared
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,7 @@ struct SignInFlow: View {
                     }
                 }
         }
+        .onChange(of: router.connections) { if presented { dismiss() } }
     }
 }
 
@@ -64,7 +66,7 @@ private struct SignInView: View {
     }
 
     private enum Field { case server, email, password }
-    enum Page: Hashable { case register, token }
+    enum Page: Hashable { case register, token, scan }
 
     private var typedServer: URL? { AppConfig.normalizedServerURL(serverText) }
     private var canSignIn: Bool {
@@ -74,6 +76,11 @@ private struct SignInView: View {
     var body: some View {
         Form {
             if editingServer {
+                Section {
+                    PageRow("Scan QR Code", systemImage: "qrcode.viewfinder") { page = .scan }
+                } footer: {
+                    Text("In GeoPulse on your computer: Location Sources → Connect iPhone. Nothing to type here.")
+                }
                 serverEntry
             } else if let server {
                 serverRow(server)
@@ -121,6 +128,11 @@ private struct SignInView: View {
                 }
             case .token:
                 if let url = typedServer { TokenSetupView(server: url, finished: finished) }
+            case .scan:
+                ScanCodeView { link in
+                    self.page = nil
+                    ConnectPresenter.open(link)
+                }
             }
         }
         .task {

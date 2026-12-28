@@ -30,6 +30,8 @@ final class AppRouter: ObservableObject {
     #endif
     /// Set by another tab; the Timeline shows it and clears it.
     @Published var timelineRequest: TimelineRequest?
+    /// Counts connections made from the web UI (`ConnectPresenter`): an open sign-in sheet is done then.
+    @Published var connections = 0
     /// The GeoPulse web UI is open.
     @Published var webShown = false
     /// A path like `/app/friends`; the web view loads it and clears it.

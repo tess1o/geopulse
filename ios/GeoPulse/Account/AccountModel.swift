@@ -11,10 +11,15 @@ struct AccountEnvironment {
     /// The tracker's current upload token.
     var uploadToken: () -> String?
     var accountUserId: () -> String?
+    var accountEmail: () -> String?
     var rememberAccount: (_ userId: String?, _ email: String?) -> Void
+    var tokenOwner: () -> String?
     var setTokenOwner: (String?) -> Void
-    /// Stores the server and upload token for the tracker; false when the Keychain refused it.
-    var updateConnection: (_ server: URL, _ token: String) -> Bool
+    /// Stores the server and upload token for the tracker; false when the Keychain refused it. `sameAccount`: the new
+    /// token replaces one of the same user on the same server, so the points waiting for that one go with it.
+    var updateConnection: (_ server: URL, _ token: String, _ sameAccount: Bool) -> Bool
+    /// The account the tracker uploads to is gone: stops recording and removes its token and points.
+    var forgetUploads: () -> Void
     var log: (String) -> Void
     var applyDisplay: (DisplayContext) -> Void
 
@@ -25,12 +30,15 @@ struct AccountEnvironment {
             transport: URLSessionTransport(session: .shared),
             uploadToken: { AppConfig.token },
             accountUserId: { AppConfig.accountUserId },
+            accountEmail: { AppConfig.accountEmail },
             rememberAccount: { userId, email in
                 AppConfig.accountUserId = userId
                 AppConfig.accountEmail = email
             },
+            tokenOwner: { AppConfig.tokenOwnerId },
             setTokenOwner: { AppConfig.tokenOwnerId = $0 },
-            updateConnection: { TrackerController.shared.updateConnection(serverURL: $0, token: $1) },
+            updateConnection: { TrackerController.shared.updateConnection(serverURL: $0, token: $1, sameAccount: $2) },
+            forgetUploads: { TrackerController.shared.forgetDeletedAccount() },
             log: { TrackerController.shared.log($0) },
             applyDisplay: { Formatting.context = $0 })
     }
@@ -56,7 +64,7 @@ final class AccountModel: ObservableObject {
     /// The current session (see the type's comment). Everything loaded for another identity goes.
     @Published private(set) var identity: String?
 
-    private let environment: AccountEnvironment
+    let environment: AccountEnvironment
     private var activeClient: GeoPulseClient?
     private var sessionNumber = 0
 
@@ -157,18 +165,36 @@ final class AccountModel: ObservableObject {
     }
 
     /// The configured server's client, or a new one for another server (not kept until a sign-in succeeds).
-    private func client(for server: URL) -> GeoPulseClient {
+    func client(for server: URL) -> GeoPulseClient {
         environment.serverURL() == server ? (self.client ?? makeClient(server)) : makeClient(server)
     }
 
     /// Settles the upload token, then makes the session the app's. Nothing is stored until the upload token is
     /// settled, so a failed setup leaves the old state.
-    private func complete(_ session: MobileSession, server: URL, client: GeoPulseClient) async throws {
+    func complete(_ session: MobileSession, server: URL, client: GeoPulseClient) async throws {
         let reuseToken = await canReuseUploadToken(server: server, userId: session.user.id, client: client)
+        var created: CreatedToken?
         if !reuseToken {
-            let created = try await client.createIngestToken(name: Self.ingestTokenName, using: session.tokens)
-            guard environment.updateConnection(server, created.secret) else {
-                await client.revokeToken(id: created.id, using: session.tokens)
+            do {
+                created = try await client.createIngestToken(name: Self.ingestTokenName, using: session.tokens)
+            } catch {
+                await client.endSession(session.tokens)
+                throw error
+            }
+        }
+
+        // The server gave everything there is to get. From here the new connection replaces the old one as a whole, or
+        // (the Keychain refused something) the old one stays as it was.
+        let previous = self.client
+        let replaced = await previous?.release()
+        guard await client.adopt(session.tokens) else {
+            await undo(session, created, of: client, backTo: previous, replaced)
+            throw APIError.invalidResponse("the Keychain refused to store the session")
+        }
+        if let created {
+            let sameAccount = environment.serverURL() == server && environment.tokenOwner() == session.user.id
+            guard environment.updateConnection(server, created.secret, sameAccount) else {
+                await undo(session, created, of: client, backTo: previous, replaced)
                 throw APIError.invalidResponse("the Keychain refused to store the upload token")
             }
             environment.setTokenOwner(session.user.id)
@@ -177,28 +203,34 @@ final class AccountModel: ObservableObject {
             environment.log("Signed in; keeping the existing upload token")
         }
 
-        // Signing in over a session (another account, or Change Server): end the old one on its server.
-        if let previous = activeClient, await previous.isSignedIn {
-            await previous.signOut()
-        }
-        guard await client.adopt(session.tokens) else {
-            // A session only in memory would be gone at the next launch: sign it out now instead. Tracking keeps the
-            // upload token settled above.
-            await client.signOut()
-            activeClient = client
-            endSession()
-            environment.log("Signed in, but the Keychain refused to store the session")
-            throw APIError.invalidResponse("the Keychain refused to store the session")
-        }
         activeClient = client
         environment.rememberAccount(session.user.id, session.user.email)
         startSession(server: server, userId: session.user.id)
+        // Signed in over a session (another account, or another server): that one ends on its server.
+        if let previous, let replaced { await previous.endSession(replaced) }
         await loadProfile()
+    }
+
+    /// Takes back a sign-in the Keychain refused: the session before it (if any) is the active one again, and the new
+    /// session and token end on their server.
+    private func undo(
+        _ session: MobileSession, _ created: CreatedToken?, of client: GeoPulseClient, backTo previous: GeoPulseClient?,
+        _ replaced: SessionTokens?
+    ) async {
+        _ = await client.release()
+        if let previous, let replaced {
+            _ = await previous.adopt(replaced)
+        } else {
+            environment.sessionTokens.save(nil)
+        }
+        if let created { await client.revokeToken(id: created.id, using: session.tokens) }
+        await client.endSession(session.tokens)
+        environment.log("Signed in, but the Keychain refused to store it; nothing changed")
     }
 
     /// The current upload token is kept only if it is for this server, still active, and owned by the
     /// user who just signed in (another account on the same server must not receive this phone's track).
-    private func canReuseUploadToken(server: URL, userId: String?, client: GeoPulseClient) async -> Bool {
+    func canReuseUploadToken(server: URL, userId: String?, client: GeoPulseClient) async -> Bool {
         guard environment.serverURL() == server, let token = environment.uploadToken(), let userId else { return false }
         guard let info = await client.tokenInfo(ingestToken: token), info.isActive else { return false }
         if info.userId == userId {
@@ -213,6 +245,24 @@ final class AccountModel: ObservableObject {
         endSession()
         await client?.signOut()
         environment.log("Signed out of the timeline; tracking continues with the upload token")
+    }
+
+    /// Deletes the signed-in account on the server, then forgets it here. The tracker stops too when it uploads to that
+    /// account; with another account's token it goes on.
+    func deleteAccount(_ deletion: AccountDeletion) async throws {
+        guard let client, let session = identity else { throw APIError.signedOut }
+        let userId = environment.accountUserId()
+        do {
+            try await client.deleteAccount(deletion)
+        } catch {
+            handle(error, session: session)
+            throw error
+        }
+        if let owner = environment.tokenOwner(), owner == userId { environment.forgetUploads() }
+        environment.rememberAccount(nil, nil)
+        if isCurrent(session) { endSession() }
+        await client.signOut()
+        environment.log("Deleted the GeoPulse account")
     }
 
     /// The server changed without a sign-in (token setup): the session belongs to the old server.

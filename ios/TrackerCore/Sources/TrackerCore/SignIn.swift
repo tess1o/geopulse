@@ -134,6 +134,8 @@ public enum SignInMessages {
             case "PASSWORD_REGISTRATION_DISABLED": return "Creating accounts with a password is turned off on this server."
             case "USER_REGISTRATION_CONFLICT": return "An account with this email already exists. Sign in instead."
             case "OIDC_LOGIN_DISABLED": return "Single sign-on is turned off on this server."
+            case "APP_CONNECTION_INVALID": return "This code was already used or has expired. Make a new QR code in GeoPulse."
+            case "APP_CONNECTION_DENIED": return "The connection was denied in GeoPulse."
             case "OIDC_PROVIDER_INVALID": return "This sign-in provider isn't available anymore."
             default: break
             }

@@ -17,6 +17,7 @@ struct GeoPulseApp: App {
                     .environmentObject(TrackerController.shared)
                     .environmentObject(AccountModel.shared)
                     .environmentObject(AppRouter.shared)
+                    .onOpenURL { ConnectPresenter.open($0) }
             }
         }
     }
@@ -45,6 +46,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, MXMetricManagerSubscri
             TrackerController.shared.bootstrap(launchedForLocation: launchOptions?[.location] != nil)
         }
         return true
+    }
+
+    /// Closed from the app switcher while the app was running (iOS says nothing when it was suspended).
+    func applicationWillTerminate(_ application: UIApplication) {
+        guard !AppRuntime.isRunningUnitTests else { return }
+        MainActor.assumeIsolated { TrackerController.shared.appWillTerminate() }
     }
 
     /// Daily energy and location-use metrics: saved for comparing battery use with OwnTracks.

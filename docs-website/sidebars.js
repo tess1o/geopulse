@@ -134,6 +134,7 @@ const sidebars = {
             label: 'Connect Sources',
             items: [
                 'user-guide/gps-sources/overview',
+                'user-guide/gps-sources/iphone-app',
                 'user-guide/gps-sources/owntracks',
                 'user-guide/gps-sources/overland',
                 'user-guide/gps-sources/traccar',

@@ -13,6 +13,15 @@ final class TestAccount {
     var userId: String?
     private(set) var displays: [DisplayContext] = []
     private(set) var connections: [String] = []
+    /// Whether the last new connection took over the waiting points of the one before.
+    private(set) var tookOverPoints: Bool?
+    /// Whose account the tracker uploads to, and whether it was told to forget it.
+    var tokenOwner: String?
+    private(set) var forgotUploads = false
+    var configuredServer: URL? = TestAccount.server
+    var uploadToken: String?
+    /// The Keychain refuses a new upload token.
+    var refusesConnection = false
     lazy var model = AccountModel(environment: environment)
 
     /// Signed in as `userId` from a stored session, like a launch after an earlier sign-in.
@@ -29,17 +38,22 @@ final class TestAccount {
 
     private var environment: AccountEnvironment {
         AccountEnvironment(
-            serverURL: { Self.server },
+            serverURL: { [unowned self] in configuredServer },
             sessionTokens: store,
             transport: backend,
-            uploadToken: { nil },
+            uploadToken: { [unowned self] in uploadToken },
             accountUserId: { [unowned self] in userId },
+            accountEmail: { [unowned self] in userId.map { "\($0)@example.com" } },
             rememberAccount: { [unowned self] id, _ in userId = id },
+            tokenOwner: { [unowned self] in tokenOwner },
             setTokenOwner: { _ in },
-            updateConnection: { [unowned self] _, token in
+            updateConnection: { [unowned self] _, token, sameAccount in
+                guard !refusesConnection else { return false }
                 connections.append(token)
+                tookOverPoints = sameAccount
                 return true
             },
+            forgetUploads: { [unowned self] in forgotUploads = true },
             log: { _ in },
             applyDisplay: { [unowned self] in displays.append($0) })
     }

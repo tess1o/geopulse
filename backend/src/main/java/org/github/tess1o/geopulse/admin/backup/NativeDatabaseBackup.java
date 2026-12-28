@@ -62,7 +62,8 @@ public final class NativeDatabaseBackup {
                 zip.putNextEntry(new ZipEntry("database.dump"));
                 phaseListener.onPhase(BackupPhase.DUMPING);
                 tools.run(operationId, "pg_dump", List.of("--format=custom", "--snapshot=" + snapshotId,
-                                "--exclude-table-data=public.oidc_session_states", "--exclude-table-data=public.mobile_auth_codes"),
+                                "--exclude-table-data=public.oidc_session_states", "--exclude-table-data=public.mobile_auth_codes",
+                                "--exclude-table-data=public.app_connection_requests"),
                         context.postgres().database(), false,
                         new DigestOutputStream(zip, digest), deadline);
                 zip.closeEntry();

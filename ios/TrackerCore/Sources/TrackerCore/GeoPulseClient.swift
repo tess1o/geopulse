@@ -161,7 +161,10 @@ public actor GeoPulseClient {
 
     /// A session answer (code exchange or password sign-in): the user and the token pair.
     private func session(from request: URLRequest) async throws -> MobileSession {
-        let result = try await send(request)
+        try session(from: try await send(request))
+    }
+
+    func session(from result: HTTPResult) throws -> MobileSession {
         guard (200..<300).contains(result.status) else { throw Self.httpError(result) }
 
         struct Exchange: Decodable {
@@ -191,6 +194,23 @@ public actor GeoPulseClient {
         current = bound
         loaded = true
         return tokenStore.save(bound)
+    }
+
+    /// Lets go of the session without ending it and returns it: requests still running can't bring it back. For
+    /// replacing it with another one; `adopt` takes it back when that fails.
+    public func release() -> SessionTokens? {
+        let released = tokens()
+        generation += 1
+        current = nil
+        loaded = true
+        refreshing = nil
+        return released
+    }
+
+    /// Ends a session that isn't the active one: one that was issued but not needed, or one that was replaced.
+    public func endSession(_ session: SessionTokens) async {
+        _ = try? await send(
+            request("api/v1/auth/sessions/current", method: "DELETE", query: [], body: nil, token: session.accessToken))
     }
 
     /// Creates a personal API token that can only send points, for the tracker, with a session that is
@@ -254,12 +274,7 @@ public actor GeoPulseClient {
         loaded = true
         refreshing = nil
         tokenStore.save(nil)
-        if let tokens {
-            _ = try? await send(
-                request(
-                    "api/v1/auth/sessions/current", method: "DELETE", query: [], body: nil,
-                    token: tokens.accessToken))
-        }
+        if let tokens { await endSession(tokens) }
     }
 
     // MARK: - Plumbing

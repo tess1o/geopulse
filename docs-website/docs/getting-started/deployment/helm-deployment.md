@@ -158,6 +158,8 @@ disabling a user, OIDC single logout). Durations accept `s`, `m`, `h` and `d` su
 |-----------------------|--------------------------------------|------------------------------------------|---------|
 | Idle Timeout          | `config.session.idleTimeout`         | `GEOPULSE_AUTH_SESSION_IDLE_TIMEOUT`     | `7d`    |
 | Absolute Timeout      | `config.session.absoluteTimeout`     | `GEOPULSE_AUTH_SESSION_ABSOLUTE_TIMEOUT` | `90d`   |
+| App Idle Timeout      | `config.session.apiIdleTimeout`      | `GEOPULSE_AUTH_API_SESSION_IDLE_TIMEOUT` | `90d`   |
+| App Absolute Timeout  | `config.session.apiAbsoluteTimeout`  | `GEOPULSE_AUTH_API_SESSION_ABSOLUTE_TIMEOUT` | `365d` |
 | API Access Token Life | `config.session.accessTokenLifespan` | `GEOPULSE_AUTH_ACCESS_TOKEN_LIFESPAN`    | `30m`   |
 
 **Example:**

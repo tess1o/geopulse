@@ -4,7 +4,7 @@ import XCTest
 @testable import TrackerCore
 
 /// Records requests and answers with a scripted response per request.
-private final class FakeTransport: UploadTransport, @unchecked Sendable {
+final class FakeTransport: UploadTransport, @unchecked Sendable {
     typealias Responder = @Sendable (URLRequest) async throws -> HTTPResult
     private let lock = NSLock()
     private var responder: Responder
@@ -29,9 +29,16 @@ private final class FakeTransport: UploadTransport, @unchecked Sendable {
     }
 }
 
-private let geoPulseSuccess = HTTPResult(status: 200, body: Data(#"{"status":"success","data":"OK"}"#.utf8))
+let geoPulseSuccess = HTTPResult(status: 200, body: Data(#"{"status":"success","data":"OK"}"#.utf8))
 
-private func pointCount(_ request: URLRequest) -> Int {
+/// GeoPulse's own problem response, as opposed to a proxy's error page.
+func geoPulseProblem(_ status: Int, _ code: String) -> HTTPResult {
+    HTTPResult(status: status, body: Data(#"{"status":\#(status),"code":"\#(code)","errorId":"e-1"}"#.utf8))
+}
+
+let refusedToken = geoPulseProblem(401, "AUTHENTICATION_REQUIRED")
+
+func pointCount(_ request: URLRequest) -> Int {
     let json = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
     return (json["points"] as! [[String: Any]]).count
 }
@@ -131,8 +138,7 @@ final class UploaderTests: XCTestCase {
             UploadOutcome.classify(HTTPResult(status: 409, body: Data("{}".utf8))),
             .retry(after: nil, reason: "HTTP 409"), "only GeoPulse's duplicate code counts as stored")
         XCTAssertEqual(
-            UploadOutcome.classify(HTTPResult(status: 409, body: Data(#"{"code":"GPS_POINT_DUPLICATE"}"#.utf8))),
-            .success)
+            UploadOutcome.classify(geoPulseProblem(409, "GPS_POINT_DUPLICATE")), .duplicate)
     }
 
     func testPointsAreNeverSentWithAnotherConnection() async {
@@ -208,7 +214,7 @@ final class UploaderTests: XCTestCase {
 
     func testRefusedTokenBlocksUntilReconfigured() async {
         addPoints(2)
-        let transport = FakeTransport { _ in HTTPResult(status: 403) }
+        let transport = FakeTransport { _ in geoPulseProblem(403, "API_TOKEN_SCOPE_REQUIRED") }
         let uploader = await makeUploader(transport)
 
         _ = await uploader.upload(reason: .manual, settings: .balanced)
@@ -229,7 +235,7 @@ final class UploaderTests: XCTestCase {
         let transport = FakeTransport { request in
             if request.value(forHTTPHeaderField: "Authorization") == "Bearer gp_token" {
                 try await Task.sleep(for: .milliseconds(300))
-                return HTTPResult(status: 401)
+                return refusedToken
             }
             return geoPulseSuccess
         }
@@ -287,7 +293,7 @@ final class UploaderTests: XCTestCase {
         addPoints(1)
         let transport = FakeTransport { _ in
             try? await Task.sleep(for: .milliseconds(300))  // the request finishes despite the cancellation
-            return HTTPResult(status: 401)
+            return refusedToken
         }
         let uploader = await makeUploader(transport)
         let run = Task { await uploader.upload(reason: .manual, settings: .balanced) }
@@ -345,7 +351,7 @@ final class UploaderTests: XCTestCase {
         let bad = "2027-01-15T08:00:02.000Z"
         let transport = FakeTransport { request in
             let body = String(data: request.httpBody!, encoding: .utf8)!
-            return body.contains(bad) ? HTTPResult(status: 400) : geoPulseSuccess
+            return body.contains(bad) ? geoPulseProblem(400, "BAD_REQUEST") : geoPulseSuccess
         }
         let uploader = await makeUploader(transport)
 
@@ -438,7 +444,7 @@ final class UploaderTests: XCTestCase {
 
     func testRefusedTokenStaysBlockedAfterARelaunch() async {
         addPoints(1)
-        let first = await makeUploader(FakeTransport { _ in HTTPResult(status: 401) })
+        let first = await makeUploader(FakeTransport { _ in refusedToken })
         _ = await first.upload(reason: .manual, settings: .balanced)
 
         let transport = FakeTransport { _ in geoPulseSuccess }
@@ -470,7 +476,7 @@ final class UploaderTests: XCTestCase {
 
     func testASuccessfulManualUploadLiftsAPersistedBlock() async {
         addPoints(1)
-        let first = await makeUploader(FakeTransport { _ in HTTPResult(status: 403) })
+        let first = await makeUploader(FakeTransport { _ in geoPulseProblem(403, "API_TOKEN_SCOPE_REQUIRED") })
         _ = await first.upload(reason: .manual, settings: .balanced)
 
         let transport = FakeTransport { _ in geoPulseSuccess }

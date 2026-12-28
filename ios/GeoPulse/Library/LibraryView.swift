@@ -290,9 +290,9 @@ struct LibraryRow: View {
 
 extension TrackerController {
     /// Something on the Tracking page wants a look: a permission tracking needs, an upload error, or points from an
-    /// old connection.
+    /// old connection or that the server refused.
     var needsAttention: Bool {
         isRecording && (authorization != .authorizedAlways || !preciseLocation || uploadStatus.lastError != nil)
-            || parkedCount > 0
+            || parkedCount > 0 || rejectedCount > 0
     }
 }

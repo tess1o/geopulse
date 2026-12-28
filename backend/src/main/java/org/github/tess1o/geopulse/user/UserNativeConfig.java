@@ -14,6 +14,7 @@ import org.github.tess1o.geopulse.user.model.*;
 
 @RegisterForReflection(targets = {
         AvatarResponse.class,
+        DeleteAccountRequest.class,
         PasswordStatusResponse.class,
         UserEntity.class,
         TimelinePreferences.class,

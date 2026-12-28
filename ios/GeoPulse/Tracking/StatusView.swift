@@ -19,6 +19,7 @@ struct TrackingStatusView: View {
                 trackerSection(now: context.date)
                 uploadSection(now: context.date)
                 batterySection
+                if tracker.rejectedCount > 0 { rejectedSection }
                 if tracker.parkedCount > 0 { parkedSection }
                 connectionSection
             }
@@ -41,7 +42,7 @@ struct TrackingStatusView: View {
         } footer: {
             Text(
                 "Start recording with the app open. Closing the app from the app switcher stops tracking "
-                    + "until you open it again.")
+                    + "until you open it again. Tracking Settings → Tracking alerts tells you when that happens.")
         }
     }
 
@@ -154,6 +155,17 @@ struct TrackingStatusView: View {
     private var uploader: String {
         guard let owner = AppConfig.tokenOwnerId else { return "a pasted API token" }
         return owner == AppConfig.accountUserId ? (AppConfig.accountEmail ?? "your account") : "another account"
+    }
+
+    /// Points the server refused while it took others: kept, and sent again only when asked.
+    private var rejectedSection: some View {
+        Section {
+            Button("Try again") { tracker.retryRejectedPoints() }
+        } header: {
+            Text("\(tracker.rejectedCount) point\(tracker.rejectedCount == 1 ? "" : "s") refused by the server")
+        } footer: {
+            Text("They are kept on this iPhone. Trying again can help after a server update.")
+        }
     }
 
     /// Points recorded for a previous server or token are never sent without asking.

@@ -100,6 +100,9 @@ REST org.github.tess1o.geopulse.admin.rest.AdminFullBackupResource#restoreUpload
 REST org.github.tess1o.geopulse.admin.rest.AdminFullBackupResource#retryPreparedRestore() response	org.github.tess1o.geopulse.admin.dto.backup.AdminBackupStatusDto
 REST org.github.tess1o.geopulse.admin.rest.AdminSettingsBackupResource#exportSettingsBackup() response	!Binary/text download or streaming response; no JSON POJO entity.
 REST org.github.tess1o.geopulse.admin.rest.MaintenanceStatusResource#status() response	org.github.tess1o.geopulse.admin.dto.backup.MaintenanceStatusDto
+REST org.github.tess1o.geopulse.auth.appconnection.rest.AppConnectionResource#authorize(org.github.tess1o.geopulse.auth.appconnection.model.AppAuthorizationRequest) response	org.github.tess1o.geopulse.auth.appconnection.model.AppAuthorizationResponse
+REST org.github.tess1o.geopulse.auth.appconnection.rest.AppConnectionResource#create() response	org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionResponse
+REST org.github.tess1o.geopulse.auth.appconnection.rest.AppConnectionResource#redeem(org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionSessionRequest) response	org.github.tess1o.geopulse.auth.model.AuthResponse
 REST org.github.tess1o.geopulse.auth.oidc.rest.OidcAuthenticationResource#backchannelLogout(java.lang.String,java.lang.String) response	!Empty response; no JSON entity.
 REST org.github.tess1o.geopulse.auth.oidc.rest.OidcAuthenticationResource#handleCallback(org.github.tess1o.geopulse.auth.oidc.dto.OidcCallbackRequest) response	org.github.tess1o.geopulse.auth.model.BrowserAuthResponse
 REST org.github.tess1o.geopulse.auth.oidc.rest.OidcAuthenticationResource#linkAccountWithPassword(org.github.tess1o.geopulse.auth.oidc.dto.LinkAccountWithPasswordRequest) response	org.github.tess1o.geopulse.auth.model.BrowserAuthResponse

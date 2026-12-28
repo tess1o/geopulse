@@ -638,6 +638,40 @@ public struct AppearanceForm: Equatable, Sendable {
     }
 }
 
+/// Deleting the signed-in account (`POST /users/me/deletion`): confirmed with the password, or with the account's email
+/// when it has none (single sign-on), like the web's DeleteAccountSection.vue.
+public struct AccountDeletion: Equatable, Sendable {
+    public var confirmation = ""
+    public let hasPassword: Bool
+    public let email: String
+
+    public init(hasPassword: Bool, email: String) {
+        self.hasPassword = hasPassword
+        self.email = email
+    }
+
+    private var typedEmail: String { confirmation.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    public var isConfirmed: Bool {
+        hasPassword ? !confirmation.isEmpty : !email.isEmpty && typedEmail.lowercased() == email.lowercased()
+    }
+
+    public func request() throws -> Data {
+        try JSONSerialization.data(withJSONObject: hasPassword ? ["password": confirmation] : ["email": typedEmail])
+    }
+
+    /// What the server's refusal means here.
+    public static func message(for error: Error) -> String {
+        if case let .http(status, code, _) = error as? APIError {
+            if code == "INVALID_PASSWORD" { return "The password is incorrect." }
+            if status == 404 || status == 405 {
+                return "This GeoPulse server is too old to delete accounts from the app. Update it, or ask its administrator."
+            }
+        }
+        return error.localizedDescription
+    }
+}
+
 // MARK: - Requests
 
 extension GeoPulseClient {
@@ -673,6 +707,11 @@ extension GeoPulseClient {
 
     public func changePassword(_ change: PasswordChange) async throws {
         _ = try await authorized("api/v1/users/me/password", method: "PUT", query: [], body: try change.request())
+    }
+
+    /// Starts deleting the account. The server ends every session and token of the user at once.
+    public func deleteAccount(_ deletion: AccountDeletion) async throws {
+        _ = try await authorized("api/v1/users/me/deletion", method: "POST", query: [], body: try deletion.request())
     }
 
     public func locationTimeStatus() async throws -> LocationTimeStatus {

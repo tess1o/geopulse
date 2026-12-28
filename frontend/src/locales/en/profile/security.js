@@ -29,6 +29,22 @@ export default {
     cancel: 'Cancel',
     changePasswordSubmit: 'Change Password',
     setPasswordSubmit: 'Set Password',
+    deleteAccount: {
+        heading: 'Delete account',
+        description: 'Permanently delete your account and everything in it.',
+        button: 'Delete Account…',
+        dialogTitle: 'Delete your account?',
+        warning: 'This deletes your location history, timeline, trips, favorites, shares and settings, and signs you out everywhere. It cannot be undone. Export your data first if you want to keep it.',
+        passwordLabel: 'Enter your password to confirm',
+        emailLabel: 'Type {email} to confirm',
+        confirm: 'Delete My Account',
+        wrongPassword: 'The password is incorrect.',
+        failed: 'The account could not be deleted.',
+        done: {
+            title: 'Account deleted',
+            detail: 'You are signed out. Your data is being removed from the server.'
+        }
+    },
     validation: {
         currentRequired: 'Current password is required',
         newRequired: 'New password is required',

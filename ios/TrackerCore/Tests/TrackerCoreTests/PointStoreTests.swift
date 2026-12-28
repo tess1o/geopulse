@@ -170,4 +170,20 @@ final class PointStoreTests: XCTestCase {
         while sqlite3_step(stmt) == SQLITE_ROW { plan.append(String(cString: sqlite3_column_text(stmt, 3))) }
         XCTAssertFalse(plan.joined().contains("TEMP B-TREE"), plan.joined(separator: "; "))
     }
+
+    func testDeletingAllPointsLeavesNoneOfAnyConnection() {
+        let store = PointStore(url: url)
+        store.connectionId = "a"
+        store.insert(fix(0), trigger: .moving, battery: nil)
+        store.markUploaded(batchId: store.takeBatch(limit: 1, connection: "a").id, at: t0)
+        store.insert(fix(10), trigger: .moving, battery: nil)
+        store.connectionId = "b"
+        store.insert(fix(20), trigger: .wake, battery: nil)
+
+        store.deleteAllPoints()
+
+        XCTAssertNil(store.lastPoint())
+        XCTAssertEqual(store.pendingCount(connection: "a") + store.pendingCount(connection: "b"), 0)
+        XCTAssertEqual(store.parkedCount(connection: nil), 0)
+    }
 }

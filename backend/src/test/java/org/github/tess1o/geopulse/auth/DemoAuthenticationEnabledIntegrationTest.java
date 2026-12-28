@@ -118,6 +118,31 @@ class DemoAuthenticationEnabledIntegrationTest {
     }
 
     @Test
+    void demoUserCannotConnectTheMobileApp() {
+        String session = given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                            "personaId": "new-york"
+                        }
+                        """)
+                .post("/api/v1/auth/demo-sessions")
+                .then().statusCode(200).extract().cookie("gp_session");
+
+        given().cookie("gp_session", session).contentType(ContentType.JSON)
+                .post("/api/v1/auth/app-connections")
+                .then().statusCode(403).body("code", equalTo("ACCESS_DENIED"));
+        given().cookie("gp_session", session).contentType(ContentType.JSON)
+                .body("""
+                        {
+                            "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+                        }
+                        """)
+                .post("/api/v1/auth/app-connections/authorizations")
+                .then().statusCode(403).body("code", equalTo("ACCESS_DENIED"));
+    }
+
+    @Test
     void demoLogin_WithStartupProvisionedPersona_IssuesBrowserAuthCookies() {
         given()
                 .contentType(ContentType.JSON)

@@ -7,6 +7,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.github.tess1o.geopulse.admin.service.AdminUserService;
+import org.github.tess1o.geopulse.auth.session.model.SessionClientType;
 import org.github.tess1o.geopulse.auth.session.model.SessionRevocationReason;
 import org.github.tess1o.geopulse.auth.session.model.UserSessionEntity;
 import org.github.tess1o.geopulse.auth.session.repository.UserSessionRepository;
@@ -17,7 +18,9 @@ import org.github.tess1o.geopulse.testsupport.TestUserFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
@@ -104,6 +107,8 @@ class UserSessionIntegrationTest {
         String refresh = login.jsonPath().getString("refreshToken");
         String newAccess = refresh(refresh).jsonPath().getString("accessToken");
 
+        bearer(newAccess).get("/api/v1/users/me").then().statusCode(200);
+
         Response reused = refresh(refresh);
         assertThat(reused.statusCode()).isEqualTo(400);
         assertThat(reused.jsonPath().getString("code")).isEqualTo("INVALID_REFRESH_TOKEN");
@@ -117,6 +122,7 @@ class UserSessionIntegrationTest {
         Response refreshed = refresh(refresh);
         String newAccess = refreshed.jsonPath().getString("accessToken");
         String newRefresh = refreshed.jsonPath().getString("refreshToken");
+        bearer(newAccess).get("/api/v1/users/me").then().statusCode(200);
 
         QuarkusTransaction.requiringNew().run(() -> sessionRepository
                 .update("refreshRotatedAt = ?1 WHERE user.id = ?2", Instant.now().minusSeconds(300), actor.userId()));
@@ -125,6 +131,39 @@ class UserSessionIntegrationTest {
         bearer(newAccess).get("/api/v1/users/me").then().statusCode(401);
         assertThat(refresh(newRefresh).statusCode()).isEqualTo(400);
         assertThat(revokedReasons()).contains(SessionRevocationReason.REFRESH_TOKEN_REUSE);
+    }
+
+    /** The phone never got the answer (lost connection, app suspended): it can only repeat the old token. */
+    @Test
+    void aRefreshWhoseAnswerWasLostCanBeRepeatedUntilTheNewTokensAreUsed() {
+        String refresh = apiSignIn().jsonPath().getString("refreshToken");
+        String lostAccess = refresh(refresh).jsonPath().getString("accessToken");
+        assertThat(refresh(refresh).statusCode()).as("the second answer is lost too").isEqualTo(200);
+        QuarkusTransaction.requiringNew().run(() -> sessionRepository
+                .update("refreshRotatedAt = ?1 WHERE user.id = ?2", Instant.now().minusSeconds(7200), actor.userId()));
+
+        Response repeated = refresh(refresh);
+
+        assertThat(repeated.statusCode()).as("hours later").isEqualTo(200);
+        bearer(lostAccess).get("/api/v1/users/me").then().statusCode(401);
+        bearer(repeated.jsonPath().getString("accessToken")).get("/api/v1/users/me").then().statusCode(200);
+        assertThat(refresh(repeated.jsonPath().getString("refreshToken")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void appSessionsLastLongerThanBrowserSessions() {
+        browserSignIn();
+        apiSignIn();
+
+        Instant now = Instant.now();
+        List<UserSessionEntity> sessions = QuarkusTransaction.requiringNew()
+                .call(() -> sessionRepository.list("user.id", actor.userId()));
+        assertThat(sessions).hasSize(2).allSatisfy(session -> {
+            boolean app = session.getClientType() == SessionClientType.API;
+            assertThat(Duration.between(now, session.getIdleExpiresAt()).toDays()).isBetween(app ? 89L : 6L, app ? 90L : 7L);
+            assertThat(Duration.between(now, session.getAbsoluteExpiresAt()).toDays())
+                    .isBetween(app ? 364L : 89L, app ? 365L : 90L);
+        });
     }
 
     @Test

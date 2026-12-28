@@ -172,6 +172,20 @@ const routes = [
         beforeEnter: requireAuth
     },
     {
+        // What the QR code of "Connect iPhone" opens; the phone has no session yet
+        path: '/connect-ios',
+        name: 'Connect iPhone',
+        component: () => import('@/views/ConnectIosPage.vue'),
+        meta: {title: 'Connect GeoPulse', titleKey: 'connectApp.landing.title'}
+    },
+    {
+        path: '/app/connect-ios/authorize',
+        name: 'Authorize iPhone app',
+        component: () => import('@/views/ConnectIosAuthorizePage.vue'),
+        meta: {title: 'Connect GeoPulse', titleKey: 'connectApp.authorize.title'},
+        beforeEnter: requireAuth
+    },
+    {
         path: '/app/friends/:tab?',
         name: 'Friends',
         component: () => import('@/views/app/FriendsPage.vue'),

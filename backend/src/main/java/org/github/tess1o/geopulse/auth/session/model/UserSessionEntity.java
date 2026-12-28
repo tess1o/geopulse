@@ -4,6 +4,7 @@ import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import lombok.*;
 import org.github.tess1o.geopulse.user.model.UserEntity;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -14,6 +15,8 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "user_sessions")
+// Only changed columns: a request that records its last use must not write back tokens a refresh just replaced.
+@DynamicUpdate
 @Getter
 @Setter
 @Builder
@@ -50,6 +53,11 @@ public class UserSessionEntity extends PanacheEntityBase {
 
     @Column(name = "refresh_rotated_at")
     private Instant refreshRotatedAt;
+
+    /** The tokens of the last refresh have been used, so the client has them and the old token is done. */
+    @Builder.Default
+    @Column(name = "refresh_confirmed", nullable = false)
+    private boolean refreshConfirmed = true;
 
     @Column(name = "oidc_provider", length = 50)
     private String oidcProvider;

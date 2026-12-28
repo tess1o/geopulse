@@ -161,30 +161,48 @@ public struct URLSessionTransport: UploadTransport {
 
 public enum UploadOutcome: Equatable, Sendable {
     case success
-    /// The token was refused: stop until the user fixes it.
+    /// GeoPulse has a point of the batch already. That settles a single point; a batch is split to find out about each.
+    case duplicate
+    /// GeoPulse refused the token: wait long, and tell the user.
     case authFailed
-    /// The server refused the batch itself: split it.
-    case rejected
+    /// GeoPulse refused what the batch contains.
+    case refused(reason: String)
+    /// Something on the way takes only smaller requests.
+    case tooLarge
+    /// No answer to rely on, and the size or content of the batch may be why: send less next time. `blamesBatch`:
+    /// likely the content, so with a server that takes other batches it is worth finding the point at once.
+    case failing(after: TimeInterval?, reason: String, blamesBatch: Bool)
+    /// Nothing to do with the batch: wait and send it again.
     case retry(after: TimeInterval?, reason: String)
 
-    /// Only GeoPulse's own success envelope counts as stored. A 200 from anything else (a proxy's login
-    /// page, a catch-all web server) keeps the points pending.
+    /// Only GeoPulse's own answers decide about points and the token. A 200 from anything else (a proxy's login
+    /// page, a catch-all web server) keeps the points pending, and so does a proxy's 400 or 403.
     public static func classify(_ result: HTTPResult) -> UploadOutcome {
+        let code = geoPulseErrorCode(result.body)
+        let reason = "HTTP \(result.status)" + (code == nil ? "" : " from GeoPulse")
         switch result.status {
         case 200..<300:
             return isGeoPulseSuccess(result.body)
                 ? .success
                 : .retry(after: nil, reason: "HTTP \(result.status), but not a GeoPulse response")
-        case 409 where problemCode(result.body) == "GPS_POINT_DUPLICATE":
-            return .success
-        case 401, 403:
+        case 409 where code == "GPS_POINT_DUPLICATE":
+            return .duplicate
+        case 401 where code != nil, 403 where code != nil:
             return .authFailed
-        case 400, 413, 422:
-            return .rejected
+        case 400 where code != nil, 413 where code != nil, 422 where code != nil:
+            return .refused(reason: reason)
+        case 401, 403:
+            return .retry(after: result.retryAfter, reason: "HTTP \(result.status), but not from GeoPulse (a proxy or firewall?)")
+        case 413:
+            return .tooLarge
         case 300..<400:
             return .retry(after: nil, reason: "HTTP \(result.status) redirect: check the server URL")
+        case 400, 422, 500:
+            return .failing(after: result.retryAfter, reason: reason, blamesBatch: true)
+        case 408, 501...:
+            return .failing(after: result.retryAfter, reason: reason, blamesBatch: false)
         default:
-            return .retry(after: result.retryAfter, reason: "HTTP \(result.status)")
+            return .retry(after: result.retryAfter, reason: reason)
         }
     }
 
@@ -194,17 +212,31 @@ public enum UploadOutcome: Equatable, Sendable {
         return json?["status"] as? String == "success"
     }
 
-    private static func problemCode(_ body: Data) -> String? {
+    /// The code of GeoPulse's problem response, which always has an `errorId` too; nil for anyone else's answer.
+    static func geoPulseErrorCode(_ body: Data) -> String? {
         let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        guard json?["errorId"] is String else { return nil }
         return json?["code"] as? String
     }
 }
 
 public enum Backoff {
-    /// 30 s, 60 s, 120 s … capped at 1 h, then ±20 % jitter (`jitter` in 0...1).
-    public static func delay(attempt: Int, jitter: Double) -> TimeInterval {
-        let base = min(3_600, 30 * pow(2, Double(max(0, attempt - 1))))
+    /// The longest wait while the server can't be reached: the network may be back any moment.
+    public static let connectionLimit: TimeInterval = 15 * 60
+    /// The longest wait a server can ask for (`Retry-After`).
+    public static let longestWait: TimeInterval = 6 * 3_600
+    /// How often a refused token is tried again.
+    public static let refusedToken: TimeInterval = 3_600
+
+    /// 30 s, 60 s, 120 s … capped (1 h by default), then ±20 % jitter (`jitter` in 0...1).
+    public static func delay(attempt: Int, jitter: Double, limit: TimeInterval = 3_600) -> TimeInterval {
+        let base = min(limit, 30 * pow(2, Double(max(0, attempt - 1))))
         return base * (0.8 + 0.4 * jitter)
+    }
+
+    /// How long a point waits that fails on its own while the server takes others: 15 min, 30 min … at most a day.
+    public static func pointDelay(attempt: Int) -> TimeInterval {
+        min(PointStore.longestWait, 15 * 60 * pow(2, Double(max(0, attempt - 1))))
     }
 }
 
@@ -272,6 +304,10 @@ public enum UploadRunResult: Equatable, Sendable {
 /// requests with the same points). Resending after a lost response is safe: the server skips
 /// points it already has. A run belongs to the configuration it started with: once the configuration
 /// changes, the run stops and its responses are ignored.
+///
+/// A point leaves the queue only when GeoPulse confirms it, or refuses exactly that point while it takes others.
+/// A batch that doesn't get through becomes smaller, down to one point; a point that fails on its own goes behind
+/// the others, so neither a bad point nor a bad connection holds up the queue.
 public actor Uploader {
     public static let maxBatchSize = 200
 
@@ -286,6 +322,7 @@ public actor Uploader {
     private var rerunReason: UploadReason?
     /// The newest settings any caller passed; a running upload reads them for every batch.
     private var currentSettings = TrackerSettings.balanced
+    /// How many points to send at once: halved when a batch doesn't get through, doubled when one does.
     private var batchLimit = Uploader.maxBatchSize
     private var failures = 0 { didSet { status.consecutiveFailures = failures } }
     /// The current backoff was asked for by the server (`Retry-After`): a network change doesn't cut it short.
@@ -307,6 +344,7 @@ public actor Uploader {
         status.consecutiveFailures = failures
         retryFromServer = store.value(forKey: "upload.retryFromServer") != nil
         blockedConnection = store.value(forKey: "upload.authBlocked")
+        batchLimit = Self.persistedBatchLimit(in: store)
     }
 
     /// Reads the backoff and last success saved in the store again. Called after the first unlock,
@@ -315,6 +353,7 @@ public actor Uploader {
         (failures, status.nextRetryAt, status.lastSuccessAt) = Self.persistedState(in: store)
         retryFromServer = store.value(forKey: "upload.retryFromServer") != nil
         blockedConnection = store.value(forKey: "upload.authBlocked")
+        batchLimit = Self.persistedBatchLimit(in: store)
         status.authBlocked = config != nil && blockedConnection == config?.connectionId
     }
 
@@ -328,6 +367,11 @@ public actor Uploader {
         )
     }
 
+    private static func persistedBatchLimit(in store: PointStore) -> Int {
+        let saved = store.value(forKey: "upload.batchLimit").flatMap(Int.init) ?? maxBatchSize
+        return min(max(1, saved), maxBatchSize)
+    }
+
     /// New server or token: clears the auth block and the backoff and stops a running upload. The first
     /// call after a launch only sets the config, so a saved backoff and a refused token survive the relaunch.
     public func configure(_ newConfig: UploadConfig?) {
@@ -335,7 +379,7 @@ public actor Uploader {
         if config != nil {
             status.lastError = nil
             setBackoff(failures: 0, retryAt: nil)
-            batchLimit = Self.maxBatchSize
+            setBatchLimit(Self.maxBatchSize)
             blockedConnection = nil
             store.setValue(nil, forKey: "upload.authBlocked")
         }
@@ -353,26 +397,41 @@ public actor Uploader {
     public func isDue(reason: UploadReason, settings: TrackerSettings) -> Bool {
         guard let config else { return false }
         if running { return true }
-        if status.authBlocked && reason != .manual { return false }
         let current = now()
-        if let retryAt = status.nextRetryAt, current < retryAt, !bypassesBackoff(reason) { return false }
-        let pending = store.pendingCount(connection: config.connectionId)
-        let retryDue = failures > 0 && status.nextRetryAt.map { current >= $0 } == true
+        if isWaiting(current), !bypassesBackoff(reason) { return false }
+        // The user's "Upload now" also sends what was set aside until later.
+        let pending =
+            reason == .manual
+            ? store.pendingCount(connection: config.connectionId)
+            : store.sendableCount(connection: config.connectionId, now: current)
+        let retryDue = failures > 0 && status.nextRetryAt != nil && !isWaiting(current)
         return pending > 0
             && (retryDue
                 || UploadSchedule.shouldUpload(
                     reason: reason, pending: pending, lastSuccessAt: status.lastSuccessAt, now: current, settings: settings))
     }
 
-    /// A manual upload always tries; a network change tries at once unless the server asked to wait.
+    /// Whether a retry waits for its time. A time further ahead than any wait means the clock was changed.
+    private func isWaiting(_ current: Date) -> Bool {
+        guard let retryAt = status.nextRetryAt else { return false }
+        return current < retryAt && retryAt.timeIntervalSince(current) <= Backoff.longestWait
+    }
+
+    /// A manual upload always tries. A network change, opening the app and a background wake (iOS gives few) try at
+    /// once, unless the server asked to wait or refused the token.
     private func bypassesBackoff(_ reason: UploadReason) -> Bool {
-        reason == .manual || (reason == .network && !retryFromServer)
+        switch reason {
+        case .manual: return true
+        case .network, .foreground, .background: return !retryFromServer
+        default: return false
+        }
     }
 
     /// The next time the caller should call `upload(reason: .timer)`.
     public func nextWakeup(settings: TrackerSettings) -> Date? {
-        guard let config, !running, !status.authBlocked else { return nil }
-        let pending = store.pendingCount(connection: config.connectionId)
+        guard let config, !running else { return nil }
+        // Without the points set aside until later: they go with the next upload, not with a wakeup of their own.
+        let pending = store.sendableCount(connection: config.connectionId, now: now())
         guard pending > 0 else { return nil }
         let due = UploadSchedule.nextDue(pending: pending, lastSuccessAt: status.lastSuccessAt, settings: settings)
         switch (due, status.nextRetryAt) {
@@ -406,15 +465,12 @@ public actor Uploader {
     private func runOnce(reason: UploadReason) async -> UploadRunResult {
         guard let config else { return .notConfigured }
         let runGeneration = generation
-        if status.authBlocked && reason != .manual { return .blocked }
-
         let current = now()
-        let retryDue = failures > 0 && status.nextRetryAt.map { current >= $0 } == true
-        if let retryAt = status.nextRetryAt, current < retryAt, !bypassesBackoff(reason) {
-            return .backingOff
-        }
+        if isWaiting(current), !bypassesBackoff(reason) { return status.authBlocked ? .blocked : .backingOff }
+        let retryDue = failures > 0 && status.nextRetryAt != nil && !isWaiting(current)
         store.flushBuffer()
-        let pending = store.pendingCount(connection: config.connectionId)
+        if reason == .manual { store.endWaits(connection: config.connectionId) }
+        let pending = store.sendableCount(connection: config.connectionId, now: current)
         // A due retry ignores the batching thresholds: it resends what failed before.
         guard pending > 0,
             retryDue
@@ -427,12 +483,20 @@ public actor Uploader {
         store.releaseAllBatches()
 
         var sent = 0
+        // The server took a batch in this run: when another one fails, that batch is the reason, not the server.
+        var serverTakesPoints = false
         while true {
             if Task.isCancelled { return .cancelled }
             guard generation == runGeneration else { return .uploaded(sent) }
 
-            let batch = store.takeBatch(limit: batchLimit, connection: config.connectionId)
+            let batch = store.takeBatch(limit: batchLimit, connection: config.connectionId, now: now())
+            if batch.claimFailed {
+                return fail(
+                    "The phone's database could not be written (is the storage full?)", retryAfter: nil,
+                    limit: Backoff.connectionLimit)
+            }
             guard !batch.points.isEmpty else { break }
+            let count = batch.points.count
             status.lastAttemptAt = now()
 
             let request: URLRequest
@@ -441,22 +505,38 @@ public actor Uploader {
                     batch: batch, config: config,
                     allowCellular: currentSettings.allowCellular)
             } catch {
-                store.releaseBatch(batchId: batch.id)
-                return fail("Could not encode the batch: \(error.localizedDescription)", retryAfter: nil)
+                // No server will ever get this point: find it and set it apart.
+                if count == 1 {
+                    reject(batch, because: "it can't be encoded: \(error.localizedDescription)")
+                } else {
+                    store.releaseBatch(batchId: batch.id)
+                    shrinkBatches(from: count)
+                }
+                continue
             }
 
-            let response: HTTPResult
+            let outcome: UploadOutcome
+            var httpStatus = 0
+            var connectionFailed = false
             do {
-                response = try await transport.send(request)
+                let response = try await transport.send(request)
+                httpStatus = response.status
+                outcome = UploadOutcome.classify(response)
             } catch {
-                store.releaseBatch(batchId: batch.id)
                 if Task.isCancelled || (error as? URLError)?.code == .cancelled || error is CancellationError {
+                    store.releaseBatch(batchId: batch.id)
+                    // Usually iOS ending the background time: send less, so that the next run gets somewhere.
+                    if generation == runGeneration { shrinkBatches(from: count) }
                     return .cancelled
                 }
-                // An error of the old configuration must not set the new one's backoff.
-                guard generation == runGeneration else { return .uploaded(sent) }
                 let nsError = error as NSError
-                return fail("\(error.localizedDescription) (\(nsError.domain) \(nsError.code))", retryAfter: nil)
+                let reason = "\(error.localizedDescription) (\(nsError.domain) \(nsError.code))"
+                let broken: [URLError.Code] = [.timedOut, .networkConnectionLost]
+                connectionFailed = true
+                outcome =
+                    (error as? URLError).map { broken.contains($0.code) } == true
+                    ? .failing(after: nil, reason: reason, blamesBatch: false)
+                    : .retry(after: nil, reason: reason)
             }
             // Cancelled while the response was on its way: leave the state alone, the points stay pending.
             if Task.isCancelled {
@@ -469,54 +549,109 @@ public actor Uploader {
                 return .uploaded(sent)
             }
 
-            switch UploadOutcome.classify(response) {
-            case .success:
-                let at = now()
-                guard store.markUploaded(batchId: batch.id, at: at) else {
+            let limit = connectionFailed ? Backoff.connectionLimit : 3_600
+            switch outcome {
+            case .success,
+                .duplicate where count == 1:
+                guard acknowledge(batch) else {
                     // The server has the points; resending them later is harmless (it skips duplicates).
                     store.releaseBatch(batchId: batch.id)
                     return fail("Uploaded, but the local database could not record it", retryAfter: nil)
                 }
-                sent += batch.points.count
-                status.uploadedTotal += batch.points.count
-                status.lastSuccessAt = at
-                status.lastError = nil
-                // Accepted again (e.g. a manual upload after the server restored the token): lift the block.
-                if status.authBlocked || blockedConnection != nil {
-                    status.authBlocked = false
-                    blockedConnection = nil
-                    store.setValue(nil, forKey: "upload.authBlocked")
+                sent += count
+                serverTakesPoints = true
+            case .duplicate,
+                .refused where count > 1,
+                .tooLarge where count > 1:
+                store.releaseBatch(batchId: batch.id)
+                shrinkBatches(from: count)
+            case .refused(let reason):
+                // Only a server that takes other points says something about this one. One that refuses everything
+                // (a version mismatch, a broken proxy) must not empty the queue.
+                guard serverTakesPoints else {
+                    store.setAside(batchId: batch.id, retryAt: nil)
+                    return fail("\(reason): the server refuses points", retryAfter: nil)
                 }
-                store.setValue(String(at.timeIntervalSince1970), forKey: "upload.lastSuccessAt")
-                setBackoff(failures: 0, retryAt: nil)
-                batchLimit = Self.maxBatchSize
+                reject(batch, because: reason)
+            case .tooLarge:
+                store.setAside(batchId: batch.id, retryAt: nil)
+                return fail("HTTP \(httpStatus): even a single point is too large for the server or its proxy", retryAfter: nil)
+            case let .failing(after, reason, blamesBatch):
+                if count > 1 {
+                    store.releaseBatch(batchId: batch.id)
+                    shrinkBatches(from: count)
+                    if serverTakesPoints, blamesBatch, after == nil { continue }
+                } else if serverTakesPoints, blamesBatch || batch.attempts > 0, after == nil {
+                    let wait = Backoff.pointDelay(attempt: batch.attempts + 1)
+                    store.setAside(batchId: batch.id, retryAt: now().addingTimeInterval(wait))
+                    store.log("One point failed while others were uploaded (\(reason)); next try in \(Int(wait / 60)) min")
+                    // If the next one fails too, it is the server after all.
+                    serverTakesPoints = false
+                    continue
+                } else {
+                    store.setAside(batchId: batch.id, retryAt: nil)
+                }
+                return fail(reason, retryAfter: after, limit: limit)
             case .authFailed:
                 store.releaseBatch(batchId: batch.id)
-                status.authBlocked = true
-                blockedConnection = config.connectionId
-                store.setValue(config.connectionId, forKey: "upload.authBlocked")
-                status.lastError = "HTTP \(response.status): the token was refused. Check it in Settings."
-                return .failed(status.lastError!)
-            case .rejected:
-                if batch.points.count == 1 {
-                    store.markRejected(batchId: batch.id)
-                    store.log("Server rejected a point (HTTP \(response.status)); kept on the device")
-                } else {
-                    store.releaseBatch(batchId: batch.id)
-                    batchLimit = max(1, batch.points.count / 2)
-                }
-            case let .retry(after, message):
+                return refuseToken(config, status: httpStatus)
+            case let .retry(after, reason):
                 store.releaseBatch(batchId: batch.id)
-                return fail(message, retryAfter: after)
+                return fail(reason, retryAfter: after, limit: limit)
             }
         }
         return .uploaded(sent)
     }
 
-    private func fail(_ message: String, retryAfter: TimeInterval?) -> UploadRunResult {
+    /// The server confirmed the batch. False when the database could not record it.
+    private func acknowledge(_ batch: UploadBatch) -> Bool {
+        let at = now()
+        guard store.markUploaded(batchId: batch.id, at: at) else { return false }
+        status.uploadedTotal += batch.points.count
+        status.lastSuccessAt = at
+        status.lastError = nil
+        if status.authBlocked || blockedConnection != nil {
+            status.authBlocked = false
+            blockedConnection = nil
+            store.setValue(nil, forKey: "upload.authBlocked")
+        }
+        store.setValue(String(at.timeIntervalSince1970), forKey: "upload.lastSuccessAt")
+        setBackoff(failures: 0, retryAt: nil)
+        setBatchLimit(min(Self.maxBatchSize, batchLimit * 2))
+        return true
+    }
+
+    private func reject(_ batch: UploadBatch, because reason: String) {
+        store.markRejected(batchId: batch.id)
+        store.log("A point was refused (\(reason)); kept on the phone")
+    }
+
+    /// The token may work again without a change on the phone (a user or token enabled again): ask once an hour.
+    private func refuseToken(_ config: UploadConfig, status code: Int) -> UploadRunResult {
+        let message = "HTTP \(code): the token was refused. Check it in Settings."
+        status.authBlocked = true
+        status.lastError = message
+        blockedConnection = config.connectionId
+        store.setValue(config.connectionId, forKey: "upload.authBlocked")
+        setBackoff(failures: failures + 1, retryAt: now().addingTimeInterval(Backoff.refusedToken), fromServer: true)
+        return .failed(message)
+    }
+
+    private func shrinkBatches(from count: Int) {
+        setBatchLimit(max(1, count / 2))
+    }
+
+    /// Saved, so that a relaunch doesn't start again with batches that don't get through.
+    private func setBatchLimit(_ limit: Int) {
+        guard limit != batchLimit else { return }
+        batchLimit = limit
+        store.setValue(limit == Self.maxBatchSize ? nil : String(limit), forKey: "upload.batchLimit")
+    }
+
+    private func fail(_ message: String, retryAfter: TimeInterval?, limit: TimeInterval = 3_600) -> UploadRunResult {
         let attempt = failures + 1
-        let backoff = Backoff.delay(attempt: attempt, jitter: jitter())
-        let delay = max(retryAfter ?? 0, backoff)
+        let backoff = Backoff.delay(attempt: attempt, jitter: jitter(), limit: limit)
+        let delay = max(min(retryAfter ?? 0, Backoff.longestWait), backoff)
         status.lastError = message
         // Any server-directed wait holds off network-change retries until the whole backoff has passed.
         setBackoff(failures: attempt, retryAt: now().addingTimeInterval(delay), fromServer: (retryAfter ?? 0) > 0)
@@ -553,15 +688,17 @@ public actor Uploader {
 
     public static func makeRequest(batch: UploadBatch, config: UploadConfig, allowCellular: Bool) throws -> URLRequest {
         let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        // JSON has no infinity: a broken extra value must not cost the point.
+        func finite(_ value: Double?) -> Double? { value.flatMap { $0.isFinite ? $0 : nil } }
         let payload = Payload(
             points: batch.points.map { point in
                 Payload.Point(
                     timestamp: point.fix.timestamp.formatted(format),
                     coordinates: .init(lat: point.fix.latitude, lng: point.fix.longitude),
                     accuracy: point.fix.horizontalAccuracy,
-                    battery: point.battery,
-                    velocity: point.fix.speed,
-                    altitude: point.fix.altitude)
+                    battery: finite(point.battery),
+                    velocity: finite(point.fix.speed),
+                    altitude: finite(point.fix.altitude))
             })
         return ingestRequest(config: config, body: try JSONEncoder().encode(payload), timeout: 30, allowCellular: allowCellular)
     }

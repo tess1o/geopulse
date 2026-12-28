@@ -60,6 +60,13 @@ public class UserSessionService {
     @ConfigProperty(name = "geopulse.auth.session.absolute-timeout", defaultValue = "90d")
     Duration absoluteTimeout;
 
+    /** The mobile app and other API clients: a phone is not a shared browser, and signing in again is tedious. */
+    @ConfigProperty(name = "geopulse.auth.session.api.idle-timeout", defaultValue = "90d")
+    Duration apiIdleTimeout;
+
+    @ConfigProperty(name = "geopulse.auth.session.api.absolute-timeout", defaultValue = "365d")
+    Duration apiAbsoluteTimeout;
+
     @ConfigProperty(name = "geopulse.auth.session.access-token-lifespan", defaultValue = "30m")
     Duration accessTokenLifespan;
 
@@ -110,6 +117,9 @@ public class UserSessionService {
             return Optional.empty();
         }
 
+        if (!session.isRefreshConfirmed()) {
+            repository.confirmRefresh(session.getId(), session.getTokenHash());
+        }
         touch(session, now);
         UserEntity user = session.getUser();
         return Optional.of(new AuthenticatedSession(session.getId(), user.getId(), user.getEmail(),
@@ -117,8 +127,10 @@ public class UserSessionService {
     }
 
     /**
-     * Rotates an API session's access and refresh tokens. Presenting a refresh token that was
-     * already rotated (outside a short grace window) revokes the whole session.
+     * Rotates an API session's access and refresh tokens. The last refresh can be repeated with the same token as
+     * long as nobody used the tokens it returned: the client never got the answer (a lost connection, an app
+     * suspended by the phone). Presenting a refresh token after its successor was used revokes the whole session,
+     * outside a short grace window.
      */
     @Transactional(dontRollbackOn = GeoPulseException.class)
     public IssuedApiSession refresh(String rawRefreshToken) {
@@ -131,18 +143,23 @@ public class UserSessionService {
         Optional<UserSessionEntity> current = repository.findByRefreshTokenHashForUpdate(hash);
         if (current.isPresent()) {
             UserSessionEntity session = current.get();
-            if (!session.isActiveAt(now) || !session.getUser().isActive()
-                    || deletionRepository.isPending(session.getUser().getId())) {
+            if (!canRefresh(session, now)) {
                 throw invalidRefreshToken();
             }
             session.setPreviousRefreshTokenHash(hash);
             session.setRefreshRotatedAt(now);
+            session.setRefreshConfirmed(false);
             return issueApiCredentials(session, now);
         }
 
-        Optional<UserSessionEntity> rotated = repository.findByPreviousRefreshTokenHash(hash);
+        Optional<UserSessionEntity> rotated = repository.findByPreviousRefreshTokenHashForUpdate(hash);
         if (rotated.isPresent()) {
             UserSessionEntity session = rotated.get();
+            if (!session.isRefreshConfirmed() && canRefresh(session, now)) {
+                log.info("Repeating the refresh of session {}: its new tokens were never used", session.getId());
+                session.setRefreshRotatedAt(now);
+                return issueApiCredentials(session, now);
+            }
             boolean withinGrace = session.getRefreshRotatedAt() != null
                     && now.isBefore(session.getRefreshRotatedAt().plus(REFRESH_REUSE_GRACE));
             if (!withinGrace && session.getRevokedAt() == null) {
@@ -152,6 +169,11 @@ public class UserSessionService {
             }
         }
         throw invalidRefreshToken();
+    }
+
+    private boolean canRefresh(UserSessionEntity session, Instant now) {
+        return session.isActiveAt(now) && session.getUser().isActive()
+                && !deletionRepository.isPending(session.getUser().getId());
     }
 
     @Transactional
@@ -197,6 +219,7 @@ public class UserSessionService {
 
     private UserSessionEntity newSession(UserEntity user, SessionClientType clientType, SessionContext context,
                                          Instant now) {
+        Instant absoluteExpiresAt = now.plus(clientType == SessionClientType.API ? apiAbsoluteTimeout : absoluteTimeout);
         return UserSessionEntity.builder()
                 .id(UUID.randomUUID())
                 .user(user)
@@ -210,8 +233,8 @@ public class UserSessionService {
                 .ipAddress(truncate(context.ipAddress(), IP_ADDRESS_MAX_LENGTH))
                 .createdAt(now)
                 .lastSeenAt(now)
-                .absoluteExpiresAt(now.plus(absoluteTimeout))
-                .idleExpiresAt(earliest(now.plus(idleTimeout), now.plus(absoluteTimeout)))
+                .absoluteExpiresAt(absoluteExpiresAt)
+                .idleExpiresAt(earliest(now.plus(idleTimeoutOf(clientType)), absoluteExpiresAt))
                 .build();
     }
 
@@ -222,7 +245,7 @@ public class UserSessionService {
         session.setRefreshTokenHash(tokenService.hash(refreshToken));
         session.setAccessExpiresAt(earliest(now.plus(accessTokenLifespan), session.getAbsoluteExpiresAt()));
         session.setLastSeenAt(now);
-        session.setIdleExpiresAt(earliest(now.plus(idleTimeout), session.getAbsoluteExpiresAt()));
+        session.setIdleExpiresAt(earliest(now.plus(idleTimeoutOf(session.getClientType())), session.getAbsoluteExpiresAt()));
         return new IssuedApiSession(session.getId(), accessToken, refreshToken, accessTokenLifespan.toSeconds());
     }
 
@@ -231,7 +254,11 @@ public class UserSessionService {
             return;
         }
         session.setLastSeenAt(now);
-        session.setIdleExpiresAt(earliest(now.plus(idleTimeout), session.getAbsoluteExpiresAt()));
+        session.setIdleExpiresAt(earliest(now.plus(idleTimeoutOf(session.getClientType())), session.getAbsoluteExpiresAt()));
+    }
+
+    private Duration idleTimeoutOf(SessionClientType clientType) {
+        return clientType == SessionClientType.API ? apiIdleTimeout : idleTimeout;
     }
 
     private RevokedSession revoke(UserSessionEntity session, SessionRevocationReason reason, Instant now) {

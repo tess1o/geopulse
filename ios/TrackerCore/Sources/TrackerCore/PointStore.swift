@@ -7,6 +7,10 @@ private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self
 public struct UploadBatch: Sendable {
     public var id: Int64
     public var points: [StoredPoint]
+    /// How often this point already failed on its own; 0 for a batch of new points.
+    public var attempts = 0
+    /// The database could not mark the points (e.g. the phone's storage is full): empty, but not because nothing waits.
+    public var claimFailed = false
 }
 
 /// The local point queue: an append-only SQLite table plus a small key-value table and the event log.
@@ -19,6 +23,9 @@ public struct UploadBatch: Sendable {
 /// with that connection. Points recorded while no connection was known (before the first unlock) are
 /// only given to a connection with `adoptUnassigned`, which the app calls for the connection that was
 /// already set before, never for a newly entered one.
+///
+/// A point that failed on its own (`setAside`) goes behind the others, and may wait until a time of its own, so
+/// it can't block the queue. Only `rejected` points are no longer sent, until the user asks for it.
 public final class PointStore: @unchecked Sendable {
     public static let memoryBufferLimit = 500
 
@@ -152,7 +159,7 @@ public final class PointStore: @unchecked Sendable {
         guard openIfNeeded() else { return 0 }
         return Int(
             scalarInt(
-                "SELECT COUNT(*) FROM point WHERE uploaded_at IS NULL AND rejected = 0 AND conn IS NOT ?",
+                "SELECT COUNT(*) FROM point WHERE uploaded_at IS NULL AND conn IS NOT ?",
                 [connection.map(Value.text) ?? .null]) ?? 0)
     }
 
@@ -162,8 +169,22 @@ public final class PointStore: @unchecked Sendable {
         defer { lock.unlock() }
         guard openIfNeeded() else { return }
         run(
-            "UPDATE point SET conn = ? WHERE uploaded_at IS NULL AND rejected = 0 AND conn IS NOT ?",
-            [.text(connection), .text(connection)])
+            """
+            UPDATE point SET conn = ?, rejected = 0, attempts = 0, retry_at = NULL
+            WHERE uploaded_at IS NULL AND conn IS NOT ?
+            """, [.text(connection), .text(connection)])
+    }
+
+    /// The same user on the same server got a new token: what waits for the old one goes with the new one.
+    /// Points of other connections stay parked.
+    public func moveUnsent(from old: String, to new: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        for index in buffer.indices where buffer[index].connection == old {
+            buffer[index].connection = new
+        }
+        guard openIfNeeded() else { return }
+        run("UPDATE point SET conn = ? WHERE uploaded_at IS NULL AND conn = ?", [.text(new), .text(old)])
     }
 
     /// The user chose to delete points of a previous connection.
@@ -172,29 +193,110 @@ public final class PointStore: @unchecked Sendable {
         defer { lock.unlock() }
         guard openIfNeeded() else { return }
         run(
-            "DELETE FROM point WHERE uploaded_at IS NULL AND rejected = 0 AND conn IS NOT ?",
+            "DELETE FROM point WHERE uploaded_at IS NULL AND conn IS NOT ?",
             [connection.map(Value.text) ?? .null])
     }
 
-    /// Takes up to `limit` pending points of the connection, oldest first, and marks them as one batch.
-    public func takeBatch(limit: Int, connection: String) -> UploadBatch {
+    /// Deletes every point on this phone, uploaded or not (the account they belong to was deleted).
+    public func deleteAllPoints() {
         lock.lock()
         defer { lock.unlock() }
-        let batchId = Int64.random(in: 1...Int64.max)
-        guard openIfNeeded(),
+        buffer = []
+        guard openIfNeeded() else { return }
+        run("DELETE FROM point", [])
+    }
+
+    /// Points an upload could send now: `pendingCount` without those set aside until later.
+    public func sendableCount(connection: String, now: Date) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        let buffered = buffer.filter { $0.connection == connection }.count
+        guard openIfNeeded() else { return buffered }
+        let stored = scalarInt(
+            "SELECT COUNT(*) FROM point WHERE uploaded_at IS NULL AND rejected = 0 AND conn = ? AND \(Self.notWaiting)",
+            [.text(connection)] + Self.notWaitingValues(now))
+        return Int(stored ?? 0) + buffered
+    }
+
+    /// Takes up to `limit` pending points of the connection, oldest first, and marks them as one batch. Points that
+    /// failed on their own before come after all others, one at a time.
+    public func takeBatch(limit: Int, connection: String, now: Date = Date()) -> UploadBatch {
+        lock.lock()
+        defer { lock.unlock() }
+        var batch = UploadBatch(id: Int64.random(in: 1...Int64.max), points: [])
+        let free = "uploaded_at IS NULL AND rejected = 0 AND batch_id IS NULL AND conn = ?"
+        func claim(_ condition: String, _ values: [Value]) -> Bool {
             run(
-                """
-                UPDATE point SET batch_id = ? WHERE id IN (
-                  SELECT id FROM point WHERE uploaded_at IS NULL AND rejected = 0 AND batch_id IS NULL AND conn = ?
-                  ORDER BY ts LIMIT ?)
-                """, [.int(batchId), .text(connection), .int(Int64(limit))])
-        else {
-            return UploadBatch(id: batchId, points: [])
+                "UPDATE point SET batch_id = ? WHERE id IN (SELECT id FROM point WHERE \(free) AND \(condition))",
+                [.int(batch.id), .text(connection)] + values)
         }
-        let points = queryPoints(
+        guard openIfNeeded(), claim("attempts = 0 ORDER BY ts LIMIT ?", [.int(Int64(limit))]) else {
+            batch.claimFailed = true
+            return batch
+        }
+        if changes() == 0 {
+            let retry = "attempts > 0 AND \(Self.notWaiting) ORDER BY attempts, ts LIMIT 1"
+            guard claim(retry, Self.notWaitingValues(now)) else {
+                batch.claimFailed = true
+                return batch
+            }
+            batch.attempts = Int(scalarInt("SELECT attempts FROM point WHERE batch_id = ?", [.int(batch.id)]) ?? 0)
+        }
+        batch.points = queryPoints(
             "SELECT \(Self.pointColumns) FROM point WHERE batch_id = ? ORDER BY ts",
-            [.int(batchId)])
-        return UploadBatch(id: batchId, points: points)
+            [.int(batch.id)])
+        return batch
+    }
+
+    /// The longest a point is set aside.
+    public static let longestWait: TimeInterval = 24 * 3_600
+
+    /// Not set aside until later. A time further ahead than any wait means the clock was changed: don't trust it.
+    private static let notWaiting = "(retry_at IS NULL OR retry_at <= ? OR retry_at > ?)"
+
+    private static func notWaitingValues(_ now: Date) -> [Value] {
+        [.double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970 + longestWait)]
+    }
+
+    /// A point failed on its own: it goes behind the others, and waits until `retryAt` when the server takes others.
+    public func setAside(batchId: Int64, retryAt: Date?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard openIfNeeded() else { return }
+        run(
+            "UPDATE point SET attempts = attempts + 1, retry_at = ?, batch_id = NULL WHERE batch_id = ?",
+            [.optional(retryAt?.timeIntervalSince1970), .int(batchId)])
+    }
+
+    /// The user wants everything sent now: points set aside until later don't wait any longer.
+    public func endWaits(connection: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard openIfNeeded() else { return }
+        run("UPDATE point SET retry_at = NULL WHERE retry_at IS NOT NULL AND conn = ?", [.text(connection)])
+    }
+
+    /// Points of this connection the server refused (see `markRejected`).
+    public func rejectedCount(connection: String?) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let connection, openIfNeeded() else { return 0 }
+        return Int(
+            scalarInt(
+                "SELECT COUNT(*) FROM point WHERE uploaded_at IS NULL AND rejected = 1 AND conn = ?",
+                [.text(connection)]) ?? 0)
+    }
+
+    /// The user chose to send the refused points again (e.g. after a server update).
+    public func retryRejected(connection: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard openIfNeeded() else { return }
+        run(
+            """
+            UPDATE point SET rejected = 0, attempts = 0, retry_at = NULL
+            WHERE uploaded_at IS NULL AND rejected = 1 AND conn = ?
+            """, [.text(connection)])
     }
 
     /// Returns false when the database could not record it (the points stay claimed until the next launch).
@@ -215,7 +317,8 @@ public final class PointStore: @unchecked Sendable {
         run("UPDATE point SET batch_id = NULL WHERE batch_id = ?", [.int(batchId)])
     }
 
-    /// The server refused these points even one at a time. They stay on the device for diagnosis.
+    /// GeoPulse refused this point on its own while it takes others. It stays on the phone, and is only sent again
+    /// when the user asks (`retryRejected`).
     public func markRejected(batchId: Int64) {
         lock.lock()
         defer { lock.unlock() }
@@ -412,10 +515,13 @@ public final class PointStore: @unchecked Sendable {
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               ts REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, h_acc REAL NOT NULL,
               alt REAL, v_acc REAL, speed REAL, course REAL, battery REAL,
-              trig TEXT NOT NULL, batch_id INTEGER, uploaded_at REAL, rejected INTEGER NOT NULL DEFAULT 0, conn TEXT)
+              trig TEXT NOT NULL, batch_id INTEGER, uploaded_at REAL, rejected INTEGER NOT NULL DEFAULT 0, conn TEXT,
+              attempts INTEGER NOT NULL DEFAULT 0, retry_at REAL)
             """)
         // Added after the first builds; fails harmlessly when the column exists.
         exec("ALTER TABLE point ADD COLUMN conn TEXT")
+        exec("ALTER TABLE point ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+        exec("ALTER TABLE point ADD COLUMN retry_at REAL")
         exec("CREATE INDEX IF NOT EXISTS point_pending ON point(uploaded_at, rejected, ts)")
         exec("CREATE INDEX IF NOT EXISTS point_batch ON point(batch_id)")
         // The newest point (Status screen, after every stored point) without scanning the table.

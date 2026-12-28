@@ -26,6 +26,22 @@ export default {
     cancel: 'Abbrechen',
     changePasswordSubmit: 'Passwort ändern',
     setPasswordSubmit: 'Passwort festlegen',
+    deleteAccount: {
+        heading: 'Konto löschen',
+        description: 'Lösche dein Konto und alle Daten darin endgültig.',
+        button: 'Konto löschen…',
+        dialogTitle: 'Dein Konto löschen?',
+        warning: 'Dadurch werden dein Standortverlauf, deine Zeitleiste, Reisen, Favoriten, Freigaben und Einstellungen gelöscht, und du wirst überall abgemeldet. Das lässt sich nicht rückgängig machen. Exportiere deine Daten vorher, wenn du sie behalten möchtest.',
+        passwordLabel: 'Gib zur Bestätigung dein Passwort ein',
+        emailLabel: 'Gib zur Bestätigung {email} ein',
+        confirm: 'Mein Konto löschen',
+        wrongPassword: 'Das Passwort ist falsch.',
+        failed: 'Das Konto konnte nicht gelöscht werden.',
+        done: {
+            title: 'Konto gelöscht',
+            detail: 'Du bist abgemeldet. Deine Daten werden vom Server entfernt.'
+        }
+    },
     validation: {
         currentRequired: 'Aktuelles Passwort ist erforderlich',
         newRequired: 'Neues Passwort ist erforderlich',

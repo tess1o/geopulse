@@ -403,4 +403,22 @@ final class ProfileSettingsTests: XCTestCase {
         XCTAssertEqual(AppearanceForm.hex("#abc"), "")
         XCTAssertEqual(AppearanceForm.hex(nil), "")
     }
+
+    func testAnAccountDeletionIsConfirmedWithThePasswordOrTheEmail() throws {
+        var withPassword = AccountDeletion(hasPassword: true, email: "me@example.com")
+        XCTAssertFalse(withPassword.isConfirmed)
+        withPassword.confirmation = " secret "
+        XCTAssertTrue(withPassword.isConfirmed)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: withPassword.request()) as? [String: String], ["password": " secret "])
+
+        var singleSignOn = AccountDeletion(hasPassword: false, email: "me@example.com")
+        singleSignOn.confirmation = "you@example.com"
+        XCTAssertFalse(singleSignOn.isConfirmed)
+        singleSignOn.confirmation = " Me@example.com "
+        XCTAssertTrue(singleSignOn.isConfirmed)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: singleSignOn.request()) as? [String: String], ["email": "Me@example.com"])
+        XCTAssertFalse(AccountDeletion(hasPassword: false, email: "").isConfirmed, "the email isn't known")
+    }
 }

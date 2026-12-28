@@ -37,6 +37,8 @@ data:
   # Sign-in sessions
   GEOPULSE_AUTH_SESSION_IDLE_TIMEOUT: {{ .Values.config.session.idleTimeout | quote }}
   GEOPULSE_AUTH_SESSION_ABSOLUTE_TIMEOUT: {{ .Values.config.session.absoluteTimeout | quote }}
+  GEOPULSE_AUTH_API_SESSION_IDLE_TIMEOUT: {{ .Values.config.session.apiIdleTimeout | quote }}
+  GEOPULSE_AUTH_API_SESSION_ABSOLUTE_TIMEOUT: {{ .Values.config.session.apiAbsoluteTimeout | quote }}
   GEOPULSE_AUTH_ACCESS_TOKEN_LIFESPAN: {{ .Values.config.session.accessTokenLifespan | quote }}
 
   # GPS Filtering

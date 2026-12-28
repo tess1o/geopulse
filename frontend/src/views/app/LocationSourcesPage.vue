@@ -24,6 +24,8 @@
           </div>
         </div>
 
+        <ConnectIphoneCard />
+
         <LocationSourceQuickSetupGuide
           v-if="!hasAnySources"
           @quick-setup="startQuickSetup"
@@ -115,6 +117,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
 import OnboardingTour from '@/components/OnboardingTour.vue'
+import ConnectIphoneCard from '@/components/connect-app/ConnectIphoneCard.vue'
 import LocationSourceDialog from '@/components/location-sources/LocationSourceDialog.vue'
 import LocationSourceQuickSetupGuide from '@/components/location-sources/LocationSourceQuickSetupGuide.vue'
 import LocationSourceInstructionsCard from '@/components/location-sources/LocationSourceInstructionsCard.vue'

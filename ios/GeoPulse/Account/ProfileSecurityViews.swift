@@ -83,6 +83,14 @@ struct SecuritySettingsView: View {
             } footer: {
                 Text("Tokens let scripts, Home Assistant and AI clients use GeoPulse without your password.")
             }
+            Section {
+                NavigationLink {
+                    DeleteAccountView()
+                } label: {
+                    Text("Delete Account").foregroundStyle(.red)
+                }
+                .disabled(account.profile == nil || account.profile?.demoMode == true)
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Security")
@@ -262,6 +270,85 @@ struct PasswordSettingsView: View {
         } catch {
             account.handle(error)
             failure = PasswordChange.message(for: error)
+        }
+    }
+}
+
+// MARK: - Delete account
+
+struct DeleteAccountView: View {
+    @EnvironmentObject private var account: AccountModel
+    @State private var deletion = AccountDeletion(hasPassword: true, email: "")
+    @State private var started = false
+    @State private var confirming = false
+    @State private var deleting = false
+    @State private var failure: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                Text(
+                    "This deletes your location history, timeline, trips, favorites, shares and settings from the server, "
+                        + "and signs you out everywhere. It can't be undone.")
+                Text("Recording stops, and the points stored on this iPhone are removed.")
+            } footer: {
+                Text("To keep your data, export it first: Library → Export & Import.")
+            }
+            Section {
+                if deletion.hasPassword {
+                    SecureField("Password", text: $deletion.confirmation)
+                        .textContentType(.password)
+                        .focused($focused)
+                } else {
+                    TextField("Email", text: $deletion.confirmation)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused)
+                }
+            } footer: {
+                Text(deletion.hasPassword ? "Enter your password to confirm." : "Type \(deletion.email) to confirm.")
+            }
+            Section {
+                Button(role: .destructive) {
+                    focused = false
+                    confirming = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        if deleting { ProgressView() } else { Text("Delete My Account") }
+                        Spacer()
+                    }
+                }
+                .disabled(!deletion.isConfirmed || deleting)
+            }
+        }
+        .navigationTitle("Delete Account")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(deleting)
+        .onAppear {
+            guard !started else { return }
+            started = true
+            deletion = AccountDeletion(
+                hasPassword: account.profile?.hasPassword != false, email: account.profile?.email ?? "")
+        }
+        .confirmationDialog("Delete your GeoPulse account?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete My Account", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text("Everything in it is deleted for good.")
+        }
+        .saveFailure($failure, title: "Couldn't Delete the Account")
+    }
+
+    private func delete() async {
+        deleting = true
+        defer { deleting = false }
+        do {
+            // Signed out afterwards: the Library goes back to its sign-in prompt by itself.
+            try await account.deleteAccount(deletion)
+        } catch {
+            failure = AccountDeletion.message(for: error)
         }
     }
 }

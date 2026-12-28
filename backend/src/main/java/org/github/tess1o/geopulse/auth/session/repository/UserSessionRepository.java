@@ -26,8 +26,16 @@ public class UserSessionRepository implements PanacheRepositoryBase<UserSessionE
                 .firstResultOptional();
     }
 
-    public Optional<UserSessionEntity> findByPreviousRefreshTokenHash(String refreshTokenHash) {
-        return find("previousRefreshTokenHash", refreshTokenHash).firstResultOptional();
+    /** Locked like {@link #findByRefreshTokenHashForUpdate}: a repeated refresh replaces the tokens too. */
+    public Optional<UserSessionEntity> findByPreviousRefreshTokenHashForUpdate(String refreshTokenHash) {
+        return find("previousRefreshTokenHash", refreshTokenHash)
+                .withLock(LockModeType.PESSIMISTIC_WRITE)
+                .firstResultOptional();
+    }
+
+    /** Records that the client uses the access token of the last refresh, unless it was replaced meanwhile. */
+    public void confirmRefresh(UUID sessionId, String accessTokenHash) {
+        update("refreshConfirmed = true WHERE id = ?1 AND tokenHash = ?2", sessionId, accessTokenHash);
     }
 
     public int revokeAllForUser(UUID userId, UUID exceptSessionId, SessionRevocationReason reason, Instant now) {

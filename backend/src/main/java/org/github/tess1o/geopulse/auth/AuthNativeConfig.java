@@ -1,5 +1,14 @@
 package org.github.tess1o.geopulse.auth;
 
+import org.github.tess1o.geopulse.auth.appconnection.model.AppAuthorizationRequest;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppAuthorizationResponse;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionClaimRequest;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionClaimResponse;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionRequestEntity;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionResponse;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionSessionRequest;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionStatus;
+import org.github.tess1o.geopulse.auth.appconnection.model.AppConnectionStatusResponse;
 import org.github.tess1o.geopulse.auth.dto.LogoutResponse;
 import org.github.tess1o.geopulse.auth.session.model.SessionAuthMethod;
 import org.github.tess1o.geopulse.auth.session.model.SessionClientType;
@@ -61,6 +70,15 @@ import org.github.tess1o.geopulse.auth.oidc.model.UserOidcConnectionEntity;
                 SessionClientType.class,
                 SessionAuthMethod.class,
                 SessionRevocationReason.class,
+                AppAuthorizationRequest.class,
+                AppAuthorizationResponse.class,
+                AppConnectionClaimRequest.class,
+                AppConnectionClaimResponse.class,
+                AppConnectionRequestEntity.class,
+                AppConnectionResponse.class,
+                AppConnectionSessionRequest.class,
+                AppConnectionStatus.class,
+                AppConnectionStatusResponse.class,
         }
 )
 public class AuthNativeConfig {
