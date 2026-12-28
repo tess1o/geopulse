@@ -12,6 +12,7 @@ import org.github.tess1o.geopulse.coverage.model.CoverageSettingsRequest;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatusSnapshot;
+import org.github.tess1o.geopulse.coverage.model.CoverageTile;
 import org.github.tess1o.geopulse.coverage.model.CoverageTileKey;
 
 @RegisterForReflection(targets = {
@@ -26,6 +27,7 @@ import org.github.tess1o.geopulse.coverage.model.CoverageTileKey;
         CoverageSummary.class,
         CoverageStatus.class,
         CoverageStatusSnapshot.class,
+        CoverageTile.class,
         CoverageTileKey.class
 })
 public class CoverageNativeConfig {

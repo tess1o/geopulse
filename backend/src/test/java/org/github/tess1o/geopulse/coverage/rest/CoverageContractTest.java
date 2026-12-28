@@ -101,6 +101,61 @@ class CoverageContractTest {
                 403, "COVERAGE_DISABLED");
         assertProblemEnvelope(authenticated(ownerToken).when().get(COVERAGE + "/summary"),
                 403, "COVERAGE_DISABLED");
+        assertProblemEnvelope(authenticated(ownerToken).queryParam("grid", 1000)
+                        .when().get(COVERAGE + "/tiles/12/1206/1540"),
+                403, "COVERAGE_DISABLED");
+    }
+
+    /** Tile 12/1206/1540 holds cells x -8239..-8229 and y 4960..4970 of the 1000 m grid around (-74.0, 40.7). */
+    @Test
+    void tilesHoldEveryCellThatIntersectsThem() {
+        enableCoverage();
+        // Tiles of 64 x 64 cells, as in cellsAreIndexTriplesInIndexOrderAndReportTruncation. Cell (-8229, 4968),
+        // index 27 * 64 + 40, crosses into the tile to the east; (-8219, 4968), index 37 * 64 + 40, is in that tile only.
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "INSERT INTO coverage_tiles (user_id, grid_m, tile_x, tile_y, cell_idx, cell_count) " +
+                                "VALUES (:userId, 1000, -129, 77, '{1192,1193,1256,1768,2408}', '{3,1,7,2,5}'), " +
+                                "       (:userId, 1000, 0, 0, '{0}', '{9}'), " +
+                                "       (:userId, 50, -2575, 1552, '{3043}', '{2}')")
+                .setParameter("userId", ownerId)
+                .executeUpdate());
+
+        Response tile = authenticated(ownerToken).queryParam("grid", 1000)
+                .when().get(COVERAGE + "/tiles/12/1206/1540");
+        assertThat(tile.statusCode()).isEqualTo(200);
+        assertThat(tile.jsonPath().getInt("gridMeters")).isEqualTo(1000);
+        assertThat(tile.jsonPath().getList("cells")).containsExactly(
+                List.of(-8238, 4968, 3), List.of(-8238, 4969, 1), List.of(-8237, 4968, 7),
+                List.of(-8229, 4968, 2));
+
+        Response east = authenticated(ownerToken).queryParam("grid", 1000)
+                .when().get(COVERAGE + "/tiles/12/1207/1540");
+        assertThat(east.jsonPath().getList("cells")).containsExactly(
+                List.of(-8229, 4968, 2), List.of(-8219, 4968, 5));
+    }
+
+    @Test
+    void tilesRejectUnknownTilesAndGridsTooFineForTheZoom() {
+        enableCoverage();
+
+        assertProblemEnvelope(authenticated(ownerToken).when().get(COVERAGE + "/tiles/12/1206/1540"),
+                400, "UNSUPPORTED_COVERAGE_GRID");
+        assertProblemEnvelope(authenticated(ownerToken).queryParam("grid", 30)
+                        .when().get(COVERAGE + "/tiles/12/1206/1540"),
+                400, "UNSUPPORTED_COVERAGE_GRID");
+        assertProblemEnvelope(authenticated(ownerToken).queryParam("grid", 20)
+                        .when().get(COVERAGE + "/tiles/11/603/770"),
+                400, "INVALID_COVERAGE_TILE");
+        assertProblemEnvelope(authenticated(ownerToken).queryParam("grid", 1000)
+                        .when().get(COVERAGE + "/tiles/12/4096/0"),
+                400, "INVALID_COVERAGE_TILE");
+        assertProblemEnvelope(authenticated(ownerToken).queryParam("grid", 1000)
+                        .when().get(COVERAGE + "/tiles/25/0/0"),
+                400, "INVALID_COVERAGE_TILE");
+        assertThat(authenticated(ownerToken).queryParam("grid", 40000)
+                .when().get(COVERAGE + "/tiles/0/0/0").statusCode())
+                .as("the coarsest grid fits the whole world")
+                .isEqualTo(200);
     }
 
     @Test

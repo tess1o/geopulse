@@ -4,12 +4,6 @@ import { normalizeApiError } from '@/utils/apiErrorDetail'
 
 export const useCoverageStore = defineStore('coverage', {
   state: () => ({
-    cells: Object.freeze([]),
-    cellsGrid: 50,
-    cellsTruncated: false,
-    loadingCells: false,
-    cellsError: null,
-    cellsRequestSeq: 0,
     summaryByGrid: {},
     summaryLoading: false,
     summaryError: null,
@@ -22,9 +16,6 @@ export const useCoverageStore = defineStore('coverage', {
   }),
 
   getters: {
-    getCells: (state) => state.cells,
-    isCellsLoading: (state) => state.loadingCells,
-    getCellsError: (state) => state.cellsError,
     getSummaryByGrid: (state) => (grid) => state.summaryByGrid[grid] || null,
     isSummaryLoading: (state) => state.summaryLoading,
     getSummaryError: (state) => state.summaryError,
@@ -35,16 +26,6 @@ export const useCoverageStore = defineStore('coverage', {
   },
 
   actions: {
-    clearCells() {
-      this.cells = Object.freeze([])
-      this.cellsTruncated = false
-    },
-
-    cancelCoverageCellsRequests() {
-      this.cellsRequestSeq += 1
-      this.loadingCells = false
-    },
-
     async fetchCoverageStatus(options = {}) {
       const silent = options?.silent === true
 
@@ -111,44 +92,13 @@ export const useCoverageStore = defineStore('coverage', {
       }
     },
 
-    async fetchCoverageCells(bbox, grid, options = {}) {
-      const silent = options?.silent === true
-      const requestSeq = ++this.cellsRequestSeq
-
-      try {
-        if (!silent) {
-          this.loadingCells = true
-          this.cellsError = null
-        }
-
-        const data = await apiService.get('/coverage/cells', {
-          bbox,
-          grid
-        })
-        if (requestSeq !== this.cellsRequestSeq) {
-          return null
-        }
-
-        if (!Array.isArray(data?.cells) || !Number.isFinite(data.gridMeters) || data.gridMeters <= 0) {
-          throw new Error('Invalid coverage cells response')
-        }
-        if (options.shouldCommit?.(data) !== false) {
-          this.cells = Object.freeze(data.cells)
-          this.cellsGrid = data.gridMeters
-          this.cellsTruncated = data.truncated === true
-        }
-        return data
-      } catch (error) {
-        console.error('Error fetching coverage cells:', error)
-        if (!silent && requestSeq === this.cellsRequestSeq) {
-          this.cellsError = normalizeApiError(error, 'Failed to fetch coverage cells')
-        }
-        return null
-      } finally {
-        if (!silent && requestSeq === this.cellsRequestSeq) {
-          this.loadingCells = false
-        }
+    /** The `[cellX, cellY, count]` cells of a map tile; the map layers own tile state, so nothing is kept here. */
+    async fetchCoverageTile(z, x, y, grid) {
+      const data = await apiService.get(`/coverage/tiles/${z}/${x}/${y}`, { grid })
+      if (!Array.isArray(data?.cells)) {
+        throw new Error('Invalid coverage tile response')
       }
+      return data.cells
     },
 
     async fetchCoverageSummary(grid, options = {}) {

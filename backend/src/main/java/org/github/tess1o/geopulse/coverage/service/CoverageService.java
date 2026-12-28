@@ -13,6 +13,8 @@ import org.github.tess1o.geopulse.coverage.model.CoverageProgressPhase;
 import org.github.tess1o.geopulse.coverage.model.CoverageSummary;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatus;
 import org.github.tess1o.geopulse.coverage.model.CoverageStatusSnapshot;
+import org.github.tess1o.geopulse.coverage.model.CoverageTile;
+import org.github.tess1o.geopulse.coverage.model.CoverageTileRange;
 import org.github.tess1o.geopulse.coverage.repository.CoverageRepository;
 import org.github.tess1o.geopulse.prometheus.GeoPulseWorkloadMetrics;
 import org.github.tess1o.geopulse.user.model.UserEntity;
@@ -172,6 +174,12 @@ public class CoverageService {
         ensureGridSupported(gridMeters);
         int boundedLimit = Math.max(1, Math.min(limit, CoverageDefaults.MAX_CELLS_PER_VIEW));
         return coverageRepository.findCoverageCells(userId, minLon, minLat, maxLon, maxLat, gridMeters, boundedLimit);
+    }
+
+    /** The cells of a map tile; {@link CoverageTileRange#of} validates the tile and the grid. */
+    public CoverageTile getCoverageTile(UUID userId, CoverageTileRange range) {
+        ensureGridSupported(range.gridMeters());
+        return new CoverageTile(range.gridMeters(), coverageRepository.findTileCells(userId, range));
     }
 
     /**

@@ -15,7 +15,12 @@ vi.mock('@/components/maps', () => ({
     setup: () => ({ map: mocks.map }),
     template: '<div><slot name="overlays" :map="map" :isReady="true" /></div>'
   },
-  CoverageLayer: { name: 'CoverageLayer', props: ['map', 'cells', 'gridMeters', 'visible'], template: '<div />' }
+  CoverageLayer: {
+    name: 'CoverageLayer',
+    props: ['map', 'loadTile', 'detail', 'refreshKey', 'visible'],
+    emits: ['state'],
+    template: '<div />'
+  }
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ demoReadOnly: false }) }))
 vi.mock('@/stores/location', () => ({ useLocationStore: () => ({ getLastKnownPosition: async () => null }) }))
@@ -39,13 +44,13 @@ const createMap = (zoom = 15, engine = 'RASTER') => {
   })
 }
 
-describe('coverage view requests', () => {
+describe('coverage map', () => {
   let wrapper
   let currentStatus
-  let respondWithCells
-  const cellsRequests = () => apiService.get.mock.calls.filter(([url]) => url === '/coverage/cells')
   const summaryRequests = () => apiService.get.mock.calls.filter(([url]) => url === '/coverage/summary')
   const statusRequests = () => apiService.get.mock.calls.filter(([url]) => url === '/coverage/status')
+  const coverageLayer = () => wrapper.findComponent({ name: 'CoverageLayer' })
+  const detailDropdown = () => wrapper.findComponent({ name: 'Dropdown' })
 
   const openPage = async (zoom = 15, engine = 'RASTER') => {
     mocks.map = createMap(zoom, engine)
@@ -63,8 +68,11 @@ describe('coverage view requests', () => {
     await flushPromises()
     wrapper.findComponent({ name: 'MapContainer' }).vm.$emit('map-ready', mocks.map)
     await flushPromises()
-    await vi.advanceTimersByTimeAsync(350)
-    await flushPromises()
+  }
+
+  const emitTilesState = async (state) => {
+    coverageLayer().vm.$emit('state', { loading: false, error: false, empty: false, ...state })
+    await nextTick()
   }
 
   beforeEach(() => {
@@ -74,11 +82,9 @@ describe('coverage view requests', () => {
     mocks.confirmRequire = vi.fn()
     setActivePinia(createPinia())
     currentStatus = { userEnabled: true, processing: false, hasCells: true, lastProcessed: '2026-11-01T00:00:00Z' }
-    respondWithCells = grid => ({ gridMeters: grid, truncated: false, cells: [[1, 2, 3]] })
-    apiService.get.mockImplementation(async (url, params) => {
+    apiService.get.mockImplementation(async (url) => {
       if (url === '/coverage/status') return { ...currentStatus }
       if (url === '/coverage/summary') return { areaSquareKm: 1 }
-      if (url === '/coverage/cells') return respondWithCells(params.grid)
       throw new Error(`Unexpected API request: ${url}`)
     })
   })
@@ -88,147 +94,61 @@ describe('coverage view requests', () => {
     vi.useRealTimers()
   })
 
-  it('steps through coarser auto grids for the same view and starts fresh after zooming in', async () => {
-    respondWithCells = grid => ({ gridMeters: grid, truncated: grid < 250, cells: [[1, 2, 3]] })
-    await openPage()
-    expect(cellsRequests().map(([, params]) => params)).toEqual([
-      { bbox: '1,2,3,4', grid: 20 },
-      { bbox: '1,2,3,4', grid: 50 },
-      { bbox: '1,2,3,4', grid: 250 }
-    ])
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(250)
-
-    mocks.map.zoom = 16
-    mocks.map.west = 1.5
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests().slice(3).map(([, params]) => params.grid)).toEqual([20, 50, 250])
-  })
-
-  it('stops auto coarsening at 40000 metres even if the response remains truncated', async () => {
-    respondWithCells = grid => ({ gridMeters: grid, truncated: true, cells: [[1, 2, 3]] })
-    await openPage()
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 50, 250, 1000, 5000, 20000, 40000])
-    expect(useCoverageStore().cellsTruncated).toBe(true)
-  })
-
-  it('commits only the final auto-grid response while preserving drawn cells during retries', async () => {
-    const store = useCoverageStore()
-    const previousCells = Object.freeze([[9, 9, 9]])
-    store.cells = previousCells
-    store.cellsGrid = 1000
-    const committed = vi.fn()
-    const stop = watch(() => store.cells, committed, { flush: 'sync' })
-    let finishRequest
-    respondWithCells = grid => grid < 250
-      ? { gridMeters: grid, truncated: true, cells: [[grid, 2, 3]] }
-      : new Promise(resolve => { finishRequest = resolve })
+  it('draws coverage tiles from the store at the chosen detail', async () => {
     await openPage()
 
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 50, 250])
-    expect(committed).not.toHaveBeenCalled()
-    expect(store.cells).toBe(previousCells)
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(1000)
-    const finalCells = [[250, 2, 3]]
-    finishRequest({ gridMeters: 250, truncated: false, cells: finalCells })
-    await flushPromises()
-    expect(committed).toHaveBeenCalledTimes(1)
-    expect(store.cells).toBe(finalCells)
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(250)
-    stop()
+    expect(coverageLayer().props()).toMatchObject({ map: mocks.map, detail: 'auto', visible: true })
+    apiService.get.mockResolvedValueOnce({ gridMeters: 20, cells: [[1, 2, 3]] })
+    expect(await coverageLayer().props('loadTile')(15, 1, 2, 20)).toEqual([[1, 2, 3]])
+    expect(apiService.get).toHaveBeenLastCalledWith('/coverage/tiles/15/1/2', { grid: 20 })
+
+    expect(detailDropdown().vm.$attrs.options.map(option => option.value)).toEqual(['less', 'auto', 'more'])
+    detailDropdown().vm.$emit('update:modelValue', 'more')
+    await nextTick()
+    expect(coverageLayer().props('detail')).toBe('more')
   })
 
-  it.each([['RASTER', 15], ['VECTOR', 14]])('remembers a stepped-up grid for pans at the same %s zoom', async (engine, zoom) => {
-    respondWithCells = grid => ({ gridMeters: grid, truncated: grid < 250, cells: [[1, 2, 3]] })
+  it.each([
+    ['RASTER', 15, 'auto', '20 m cells'],
+    ['VECTOR', 14, 'auto', '20 m cells'],
+    ['RASTER', 15, 'less', '50 m cells'],
+    ['RASTER', 9, 'auto', '1 km cells'],
+    ['RASTER', 9, 'more', '250 m cells']
+  ])('names the cell size shown on the %s map at zoom %s with %s detail', async (engine, zoom, detail, text) => {
     await openPage(zoom, engine)
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests()).toHaveLength(3)
-
-    respondWithCells = grid => ({ gridMeters: grid, truncated: false, cells: [[1, 2, 3]] })
-    mocks.map.west = 1.5
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 50, 250, 250])
-
-    // A zoom change within the same grid threshold must still reset the remembered step-up.
-    mocks.map.zoom += 1
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests().at(-1)[1].grid).toBe(20)
-  })
-
-  it('resets the remembered auto grid when the grid selection changes', async () => {
-    respondWithCells = grid => ({ gridMeters: grid, truncated: grid < 250, cells: [[1, 2, 3]] })
-    await openPage()
-    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
-    dropdown.vm.$emit('update:modelValue', 50)
+    detailDropdown().vm.$emit('update:modelValue', detail)
     await nextTick()
-    await vi.advanceTimersByTimeAsync(350)
-    respondWithCells = grid => ({ gridMeters: grid, truncated: false, cells: [[1, 2, 3]] })
-    dropdown.vm.$emit('update:modelValue', 'auto')
-    await nextTick()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 50, 250, 50, 20])
+    expect(wrapper.find('.map-meta').text()).toBe(text)
   })
 
-  it('shows a hint for a truncated manual grid without coarsening it', async () => {
+  it('explains a view without coverage and a tile that failed to load', async () => {
     await openPage()
-    respondWithCells = grid => ({ gridMeters: grid, truncated: true, cells: [[1, 2, 3]] })
-    wrapper.findComponent({ name: 'Dropdown' }).vm.$emit('update:modelValue', 50)
-    await nextTick()
-    await vi.advanceTimersByTimeAsync(350)
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 50])
-    expect(wrapper.find('.truncation-hint').text()).toBe('Zoom in to see all cells')
+    await emitTilesState({ empty: true })
+    expect(wrapper.text()).toContain('No coverage in current view')
+
+    await emitTilesState({ error: true })
+    expect(wrapper.text()).not.toContain('No coverage in current view')
+    expect(wrapper.find('.map-meta').text()).toBe('Failed to refresh current view')
   })
 
-  it.each([['RASTER', 15], ['VECTOR', 14]])('uses the same auto grid for equivalent %s views', async (engine, zoom) => {
-    await openPage(zoom, engine)
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20])
-  })
-
-  it('keeps the fetched grid on old cells while a zoom request is pending', async () => {
+  it('covers the map while its first tiles load, then only says it is updating', async () => {
     await openPage()
-    let finishRequest
-    respondWithCells = grid => new Promise(resolve => { finishRequest = () => resolve({ gridMeters: grid, truncated: false, cells: [[4, 5, 6]] }) })
-    mocks.map.zoom = 10
-    mocks.map.move()
-    await nextTick()
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(20)
-    await vi.advanceTimersByTimeAsync(350)
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(20)
-    finishRequest()
-    await flushPromises()
-    expect(wrapper.findComponent({ name: 'CoverageLayer' }).props('gridMeters')).toBe(1000)
+    await emitTilesState({ loading: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.text()).toContain('Loading coverage')
+
+    await emitTilesState({ loading: false })
+    expect(wrapper.text()).not.toContain('Loading coverage')
+    await emitTilesState({ loading: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.text()).not.toContain('Loading coverage')
+    expect(wrapper.find('.map-meta').text()).toBe('Updating...')
   })
 
-  it('abandons truncation retries when the viewport changes during the request', async () => {
+  it('hides the coverage layer while coverage is off', async () => {
+    currentStatus.userEnabled = false
     await openPage()
-    let finishRequest
-    respondWithCells = grid => new Promise(resolve => { finishRequest = () => resolve({ gridMeters: grid, truncated: true, cells: [[4, 5, 6]] }) })
-    mocks.map.west = 1.1
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    mocks.map.west = 1.2
-    mocks.map.move()
-    finishRequest()
-    await flushPromises()
-    expect(cellsRequests().map(([, params]) => params.grid)).toEqual([20, 20])
-    expect(useCoverageStore().cells).toEqual([[1, 2, 3]])
-  })
-
-  it('discards a final response when its viewport is no longer current', async () => {
-    await openPage()
-    let finishRequest
-    respondWithCells = grid => new Promise(resolve => { finishRequest = () => resolve({ gridMeters: grid, truncated: false, cells: [[4, 5, 6]] }) })
-    mocks.map.west = 1.1
-    mocks.map.move()
-    await vi.advanceTimersByTimeAsync(350)
-    mocks.map.west = 1.2
-    mocks.map.move()
-    finishRequest()
-    await flushPromises()
-    expect(useCoverageStore().cells).toEqual([[1, 2, 3]])
+    expect(coverageLayer().props('visible')).toBe(false)
   })
 
   it('polls every minute while idle and every five seconds during processing', async () => {
@@ -260,21 +180,25 @@ describe('coverage view requests', () => {
     currentStatus.revision = 1
     await openPage()
     expect(summaryRequests()).toHaveLength(1)
+    expect(coverageLayer().props('refreshKey')).toBe(0)
     await vi.advanceTimersByTimeAsync(60000)
     expect(summaryRequests()).toHaveLength(1)
 
     currentStatus.revision = 2
     await vi.advanceTimersByTimeAsync(60000)
     expect(summaryRequests()).toHaveLength(2)
+    expect(coverageLayer().props('refreshKey')).toBe(1)
     currentStatus.processing = true
+    currentStatus.revision = 3
     await vi.advanceTimersByTimeAsync(60000)
-    expect(summaryRequests()).toHaveLength(2)
+    expect(coverageLayer().props('refreshKey')).toBe(1)
     // A rebuild of past months may leave the cursor and the revision as they were.
     currentStatus.processing = false
     await vi.advanceTimersByTimeAsync(5000)
-    expect(summaryRequests()).toHaveLength(3)
+    expect(summaryRequests()).toHaveLength(4)
+    expect(coverageLayer().props('refreshKey')).toBe(2)
     await vi.advanceTimersByTimeAsync(60000)
-    expect(summaryRequests()).toHaveLength(3)
+    expect(summaryRequests()).toHaveLength(4)
   })
 
   it('shows the area as rebuilding without asking for it, and loads it when the rebuild ends', async () => {
@@ -282,7 +206,7 @@ describe('coverage view requests', () => {
     await openPage()
     expect(summaryRequests()).toHaveLength(0)
     expect(wrapper.text()).toContain('Rebuilding')
-    expect(cellsRequests().length).toBeGreaterThan(0)
+    expect(coverageLayer().props('visible')).toBe(true)
 
     currentStatus.rebuilding = false
     await vi.advanceTimersByTimeAsync(60000)
@@ -308,7 +232,6 @@ describe('stopping a coverage calculation', () => {
   const lastConfirmation = () => mocks.confirmRequire.mock.calls.at(-1)[0]
   const resumeButton = () => wrapper.findAllComponents({ name: 'Button' })
     .find(button => button.classes().includes('coverage-resume-button'))
-  const respondWithCells = grid => ({ gridMeters: grid, truncated: false, cells: [] })
 
   const openPage = async () => {
     mocks.map = createMap()
@@ -344,7 +267,6 @@ describe('stopping a coverage calculation', () => {
     apiService.get.mockImplementation(async (url) => {
       if (url === '/coverage/status') return { ...currentStatus }
       if (url === '/coverage/summary') return { areaSquareKm: 1 }
-      if (url === '/coverage/cells') return { gridMeters: 20, truncated: false, cells: [] }
       throw new Error(`Unexpected API request: ${url}`)
     })
     apiService.put.mockImplementation(async (url, body) => {
@@ -592,7 +514,6 @@ describe('stopping a coverage calculation', () => {
         return { ...currentStatus }
       }
       if (url === '/coverage/summary') return { areaSquareKm: 1 }
-      if (url === '/coverage/cells') return respondWithCells(20)
       throw new Error(`Unexpected API request: ${url}`)
     })
     await openPage()
@@ -616,7 +537,6 @@ describe('stopping a coverage calculation', () => {
         return { ...currentStatus }
       }
       if (url === '/coverage/summary') return { areaSquareKm: 1 }
-      if (url === '/coverage/cells') return respondWithCells(20)
       throw new Error(`Unexpected API request: ${url}`)
     })
     await openPage()

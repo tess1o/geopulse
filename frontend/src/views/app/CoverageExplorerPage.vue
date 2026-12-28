@@ -9,15 +9,15 @@
     >
       <div class="coverage-toolbar" :aria-label="t('analytics.coverageExplorer.controlsAriaLabel')">
         <div class="grid-control">
-          <label for="coverage-grid" class="control-label">{{ t('analytics.coverageExplorer.gridLabel') }}</label>
+          <label for="coverage-detail" class="control-label">{{ t('analytics.coverageExplorer.detailLabel') }}</label>
           <Dropdown
-              input-id="coverage-grid"
-              v-model="selectedGrid"
-              :options="gridOptions"
+              input-id="coverage-detail"
+              v-model="selectedDetail"
+              :options="detailOptions"
               optionLabel="label"
               optionValue="value"
               class="grid-dropdown"
-              :aria-label="t('analytics.coverageExplorer.gridAriaLabel')"
+              :aria-label="t('analytics.coverageExplorer.detailAriaLabel')"
           />
         </div>
         <div class="coverage-actions">
@@ -104,10 +104,7 @@
             <span v-else-if="showCoverageUpdatingMeta">{{ t('analytics.coverageExplorer.updatingMeta') }}</span>
             <span v-else-if="showNoCoverageDataYet">{{ t('analytics.coverageExplorer.noCoverageDataYet') }}</span>
             <span v-else-if="showNoCoverageInView">{{ t('analytics.coverageExplorer.noCoverageInView') }}</span>
-            <span v-else>{{ t('analytics.coverageExplorer.cellsInView', { count: coverageCells.length.toLocaleString() }) }}</span>
-            <small v-if="cellsTruncated && selectedGrid !== 'auto'" class="truncation-hint">
-              {{ t('analytics.coverageExplorer.zoomInForAllCells') }}
-            </small>
+            <span v-else>{{ cellSizeText }}</span>
           </div>
         </div>
         <div class="map-container">
@@ -123,9 +120,11 @@
               <CoverageLayer
                   v-if="map && isReady"
                   :map="map"
-                  :cells="coverageCells"
-                  :grid-meters="cellsGrid"
-                  :visible="true"
+                  :load-tile="coverageStore.fetchCoverageTile"
+                  :detail="selectedDetail"
+                  :refresh-key="mapRefreshKey"
+                  :visible="coverageAllowed"
+                  @state="onTilesState"
               />
             </template>
           </MapContainer>
@@ -266,6 +265,7 @@ import {useLocationStore} from '@/stores/location'
 import {showDemoModeToast} from '@/utils/demoMode'
 import {formatApiErrorDetail} from '@/utils/apiErrorDetail'
 import {isVectorMapInstance} from '@/maps/contracts/mapContracts'
+import {coverageGridForZoom} from '@/maps/shared/coverageTiles'
 import {intlLocale} from '@/locales'
 
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
@@ -283,32 +283,25 @@ const mapInstance = ref(null)
 const mapCenter = ref([51.505, -0.09])
 const mapZoom = ref(10)
 
-const gridOptions = computed(() => [
-  {label: t('analytics.coverageExplorer.gridAuto'), value: 'auto'},
-  {label: t('analytics.coverageExplorer.grid20m'), value: 20},
-  {label: t('analytics.coverageExplorer.grid50m'), value: 50},
-  {label: t('analytics.coverageExplorer.grid250m'), value: 250},
-  {label: t('analytics.coverageExplorer.grid1km'), value: 1000},
-  {label: t('analytics.coverageExplorer.grid5km'), value: 5000},
-  {label: t('analytics.coverageExplorer.grid20km'), value: 20000},
-  {label: t('analytics.coverageExplorer.grid40km'), value: 40000}
+const detailOptions = computed(() => [
+  {label: t('analytics.coverageExplorer.detailLess'), value: 'less'},
+  {label: t('analytics.coverageExplorer.detailAuto'), value: 'auto'},
+  {label: t('analytics.coverageExplorer.detailMore'), value: 'more'}
 ])
-const selectedGrid = ref('auto')
+const selectedDetail = ref('auto')
+// The map layer reloads its tiles when this changes.
+const mapRefreshKey = ref(0)
+// What the coverage tiles in view say, from the map layer.
+const tilesState = ref({loading: false, error: false, empty: false})
+const tilesLoadedOnce = ref(false)
 
 const {
-  cells: storeCells,
-  cellsGrid,
-  cellsTruncated,
-  loadingCells,
-  cellsError,
   status,
   statusLoading,
   statusError,
   statusStale,
   settingsUpdating
 } = storeToRefs(coverageStore)
-const coverageCells = computed(() => storeCells.value || [])
-const coverageLoading = computed(() => loadingCells.value)
 const coverageStatus = computed(() => status.value)
 const userEnabled = computed(() => coverageStatus.value?.userEnabled ?? false)
 const processing = computed(() => coverageStatus.value?.processing ?? false)
@@ -411,7 +404,7 @@ const hasCoverageHistory = computed(() => coverageStatus.value?.hasCells ?? fals
 const statusReady = computed(() => status.value !== null)
 const coverageAllowed = computed(() => userEnabled.value)
 const statusErrorMessage = computed(() => statusError.value ? t('analytics.coverageExplorer.statusUnavailable') : '')
-const cellsErrorMessage = computed(() => cellsError.value ? t('analytics.coverageExplorer.refreshFailed') : '')
+const cellsErrorMessage = computed(() => tilesState.value.error ? t('analytics.coverageExplorer.refreshFailed') : '')
 const demoReadOnly = computed(() => authStore.demoReadOnly)
 
 const userCoverageEnabled = ref(false)
@@ -457,28 +450,20 @@ const showDemoCoverageReadOnlyToast = () => {
 
 const adjustedZoom = computed(() => mapZoom.value + (isVectorMapInstance(mapInstance.value) ? 1 : 0))
 
-const getGridForZoom = (zoom) => {
-  if (zoom <= 4) return 40000
-  if (zoom <= 6) return 20000
-  if (zoom <= 8) return 5000
-  if (zoom <= 10) return 1000
-  if (zoom <= 12) return 250
-  if (zoom <= 14) return 50
-  return 20
+// Tiles are 256 px, so their zoom is the raster map's.
+const shownGrid = computed(() => coverageGridForZoom(Math.round(adjustedZoom.value), selectedDetail.value))
+const cellSizeText = computed(() => shownGrid.value >= 1000
+  ? t('analytics.coverageExplorer.cellSizeKilometers', {size: (shownGrid.value / 1000).toLocaleString(intlLocale())})
+  : t('analytics.coverageExplorer.cellSizeMeters', {size: shownGrid.value.toLocaleString(intlLocale())}))
+
+const onTilesState = (state) => {
+  tilesState.value = state
+  if (!state.loading) {
+    tilesLoadedOnce.value = true
+  }
 }
 
-const effectiveGrid = computed(() => {
-  if (selectedGrid.value === 'auto') {
-    return getGridForZoom(adjustedZoom.value)
-  }
-  return selectedGrid.value
-})
-
-let fetchTimer = null
 let mapMoveHandler = null
-let lastRequestKey = ''
-let fetchRequestId = 0
-let autoGrid = null
 let coverageOverlayTimer = null
 let coverageMetaTimer = null
 const showCoverageLoadingOverlay = ref(false)
@@ -487,16 +472,14 @@ const showCoverageUpdatingMeta = ref(false)
 const showNoCoverageDataYet = computed(() =>
   coverageAllowed.value
   && !processing.value
-  && !coverageLoading.value
-  && coverageCells.value.length === 0
   && !hasCoverageHistory.value
 )
 
 const showNoCoverageInView = computed(() =>
   coverageAllowed.value
   && !processing.value
-  && !coverageLoading.value
-  && coverageCells.value.length === 0
+  && !tilesState.value.loading
+  && tilesState.value.empty
   && hasCoverageHistory.value
 )
 
@@ -511,82 +494,6 @@ const formattedArea = computed(() => {
   if (!summary.value) return t('analytics.coverageExplorer.areaZero')
   return t('analytics.coverageExplorer.areaValue', { value: formatNumber(summary.value.areaSquareKm) })
 })
-
-const getBboxFromMap = () => {
-  if (!mapInstance.value) return null
-  const bounds = mapInstance.value.getBounds()
-  const round = (value) => Math.round(value * 10000) / 10000
-  const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
-
-  let west = bounds.getWest()
-  let east = bounds.getEast()
-  let south = bounds.getSouth()
-  let north = bounds.getNorth()
-
-  if (east - west >= 360) {
-    west = -180
-    east = 180
-  } else {
-    west = clamp(west, -180, 180)
-    east = clamp(east, -180, 180)
-  }
-
-  south = clamp(south, -90, 90)
-  north = clamp(north, -90, 90)
-
-  return [
-    round(west),
-    round(south),
-    round(east),
-    round(north)
-  ].join(',')
-}
-
-const fetchCoverage = async () => {
-  if (!coverageAllowed.value || processing.value) return
-  const bbox = getBboxFromMap()
-  if (!bbox) return
-
-  const selection = selectedGrid.value
-  const zoom = adjustedZoom.value
-  const requestKey = `${selection}:${zoom}:${bbox}`
-  if (requestKey === lastRequestKey) return
-  lastRequestKey = requestKey
-
-  const requestId = ++fetchRequestId
-  const isCurrentView = () => requestId === fetchRequestId
-    && bbox === getBboxFromMap()
-    && zoom === adjustedZoom.value
-    && selection === selectedGrid.value
-    && coverageAllowed.value
-    && !processing.value
-  let grid = selection === 'auto' ? autoGrid || effectiveGrid.value : effectiveGrid.value
-  const getNextGrid = () => gridOptions.value.find(option => option.value > grid)?.value
-  while (true) {
-    const response = await coverageStore.fetchCoverageCells(bbox, grid, {
-      shouldCommit: response => isCurrentView()
-        && (selection !== 'auto' || !response.truncated || !getNextGrid())
-    })
-    if (requestId !== fetchRequestId) return
-    if (response === null) {
-      lastRequestKey = ''
-      return
-    }
-    if (!isCurrentView()) return
-    if (selection !== 'auto' || !response.truncated) return
-    const nextGrid = getNextGrid()
-    if (!nextGrid) return
-    autoGrid = nextGrid
-    grid = nextGrid
-  }
-}
-
-const scheduleFetch = () => {
-  if (fetchTimer) {
-    clearTimeout(fetchTimer)
-  }
-  fetchTimer = setTimeout(fetchCoverage, 350)
-}
 
 let statusPollTimer = null
 
@@ -647,12 +554,8 @@ const handleCoverageToggle = async () => {
       } else {
         stopStatusPolling()
       }
-      coverageStore.cancelCoverageCellsRequests()
-      coverageStore.clearCells()
       coverageStore.invalidateSummary(summaryGrid)
       summary.value = null
-      lastRequestKey = ''
-      fetchRequestId += 1
       return
     }
 
@@ -662,8 +565,6 @@ const handleCoverageToggle = async () => {
     }
 
     await loadSummary()
-    lastRequestKey = ''
-    scheduleFetch()
   } catch (error) {
     userCoverageEnabled.value = userEnabled.value
     const detail = formatApiErrorDetail(error, t('analytics.coverageExplorer.updateSettingsFailed'))
@@ -771,8 +672,7 @@ const handleCoverageRecalculation = async () => {
       return
     }
     await loadSummary()
-    lastRequestKey = ''
-    scheduleFetch()
+    mapRefreshKey.value += 1
   } catch (error) {
     const detail = formatApiErrorDetail(error, t('analytics.coverageExplorer.recalculateFailed'))
     coverageActionError.value = detail
@@ -828,7 +728,6 @@ const handleMapReady = async (map) => {
 
   mapMoveHandler = () => {
     mapZoom.value = map.getZoom()
-    scheduleFetch()
   }
   map.on('moveend', mapMoveHandler)
   map.on('zoomend', mapMoveHandler)
@@ -845,12 +744,6 @@ const handleMapReady = async (map) => {
   mapMoveHandler()
 }
 
-watch([adjustedZoom, selectedGrid], () => {
-  autoGrid = null
-  lastRequestKey = ''
-  scheduleFetch()
-})
-
 watch(status, (value) => {
   if (!value) return
   userCoverageEnabled.value = value.userEnabled
@@ -860,8 +753,10 @@ const refreshCoverage = () => {
   if (!coverageAllowed.value) return
   coverageStore.invalidateSummary(summaryGrid)
   loadSummary()
-  lastRequestKey = ''
-  scheduleFetch()
+  // The map is not reloaded while processing; it is when processing ends.
+  if (!processing.value) {
+    mapRefreshKey.value += 1
+  }
 }
 
 // The revision changes whenever the map or the area total does; a rebuild of past months may not move the cursor.
@@ -882,18 +777,15 @@ watch(coverageAllowed, (allowed) => {
     if (!processing.value) {
       stopStatusPolling()
     }
-    coverageStore.cancelCoverageCellsRequests()
-    coverageStore.clearCells()
     coverageStore.invalidateSummary(summaryGrid)
     summary.value = null
     summaryLoading.value = false
-    lastRequestKey = ''
-    fetchRequestId += 1
+    tilesState.value = {loading: false, error: false, empty: false}
+    tilesLoadedOnce.value = false
     return
   }
   loadSummary()
   startStatusPolling()
-  scheduleFetch()
 })
 
 watch([processing, () => coverageProgress.value !== null, statusReady], () => {
@@ -910,48 +802,35 @@ watch(stopping, (isStopping, wasStopping) => {
   }
 })
 
-watch(() => [coverageLoading.value, coverageCells.value.length], ([isLoading, cellCount]) => {
+const clearLoadingTimers = () => {
+  if (coverageOverlayTimer) {
+    clearTimeout(coverageOverlayTimer)
+    coverageOverlayTimer = null
+  }
+  if (coverageMetaTimer) {
+    clearTimeout(coverageMetaTimer)
+    coverageMetaTimer = null
+  }
+}
+
+watch(() => tilesState.value.loading, (isLoading) => {
+  clearLoadingTimers()
   if (!isLoading) {
-    if (coverageOverlayTimer) {
-      clearTimeout(coverageOverlayTimer)
-      coverageOverlayTimer = null
-    }
-    if (coverageMetaTimer) {
-      clearTimeout(coverageMetaTimer)
-      coverageMetaTimer = null
-    }
     showCoverageLoadingOverlay.value = false
     showCoverageUpdatingMeta.value = false
     return
   }
 
-  // Keep existing cells visible while refreshing to avoid map flicker.
-  if (cellCount > 0) {
-    if (coverageOverlayTimer) {
-      clearTimeout(coverageOverlayTimer)
-      coverageOverlayTimer = null
-    }
-    showCoverageLoadingOverlay.value = false
-    if (coverageMetaTimer) {
-      clearTimeout(coverageMetaTimer)
-    }
+  // Drawn tiles stay while others load; only a map with nothing drawn yet gets the overlay.
+  if (tilesLoadedOnce.value) {
     coverageMetaTimer = setTimeout(() => {
-      if (coverageLoading.value && coverageCells.value.length > 0) {
-        showCoverageUpdatingMeta.value = true
-      }
+      showCoverageUpdatingMeta.value = tilesState.value.loading
     }, 250)
     return
   }
-
-  if (coverageOverlayTimer) {
-    clearTimeout(coverageOverlayTimer)
-  }
   coverageOverlayTimer = setTimeout(() => {
-    if (coverageLoading.value && coverageCells.value.length === 0) {
-      showCoverageLoadingOverlay.value = true
-    }
+    showCoverageLoadingOverlay.value = tilesState.value.loading && !tilesLoadedOnce.value
   }, 300)
-  showCoverageUpdatingMeta.value = false
 })
 
 onMounted(() => {
@@ -963,22 +842,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (fetchTimer) {
-    clearTimeout(fetchTimer)
-    fetchTimer = null
-  }
-  if (coverageOverlayTimer) {
-    clearTimeout(coverageOverlayTimer)
-    coverageOverlayTimer = null
-  }
-  if (coverageMetaTimer) {
-    clearTimeout(coverageMetaTimer)
-    coverageMetaTimer = null
-  }
+  clearLoadingTimers()
   showCoverageLoadingOverlay.value = false
   showCoverageUpdatingMeta.value = false
-  coverageStore.cancelCoverageCellsRequests()
-  fetchRequestId += 1
   stopStatusPolling()
   if (mapInstance.value && mapMoveHandler) {
     mapInstance.value.off('moveend', mapMoveHandler)
@@ -1127,10 +993,6 @@ onBeforeUnmount(() => {
 .map-meta {
   color: var(--gp-text-muted);
   font-size: 0.85rem;
-}
-
-.truncation-hint {
-  display: block;
 }
 
 .map-container {

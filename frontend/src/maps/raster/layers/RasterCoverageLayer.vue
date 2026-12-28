@@ -3,19 +3,33 @@
 <script setup>
 import { onBeforeUnmount, watch } from 'vue'
 import L from 'leaflet'
+import {
+  COVERAGE_TILE_SIZE,
+  coverageGridForZoom,
+  coverageTileKey,
+  coverageTileKeysInView,
+  createCoverageTileTracker,
+  drawCoverageTile
+} from '@/maps/shared/coverageTiles'
 
 const props = defineProps({
   map: {
     type: Object,
     default: null
   },
-  cells: {
-    type: Array,
-    default: () => []
+  // (z, x, y, grid) => Promise of [cellX, cellY, count] cells
+  loadTile: {
+    type: Function,
+    required: true
   },
-  gridMeters: {
-    type: Number,
-    default: 50
+  detail: {
+    type: String,
+    default: 'auto'
+  },
+  // A change reloads every tile, keeping the drawn ones until the new ones are in.
+  refreshKey: {
+    type: [Number, String],
+    default: 0
   },
   visible: {
     type: Boolean,
@@ -32,132 +46,125 @@ const props = defineProps({
   maxOpacity: {
     type: Number,
     default: 0.85
-  },
-  maxCellsToRender: {
-    type: Number,
-    default: 12000
   }
 })
 
-let coverageLayer = null
-let renderer = null
+const emit = defineEmits(['state'])
+
+const CoverageGridLayer = L.GridLayer.extend({
+  createTile(coords, done) {
+    const tile = L.DomUtil.create('canvas', 'leaflet-tile')
+    const ratio = window.devicePixelRatio || 1
+    tile.width = Math.round(COVERAGE_TILE_SIZE * ratio)
+    tile.height = tile.width
+    this.options.drawTile(coords, tile).then(() => done(null, tile), error => done(error, tile))
+    return tile
+  }
+})
+
+const tracker = createCoverageTileTracker()
+let layer = null
+// A layer loading behind the shown one, which replaces it once its tiles are in.
+let nextLayer = null
 let currentMap = null
-const cellLayers = new Map()
+let generation = 0
 
-const removeLayer = () => {
-  if (!coverageLayer) return
+const emitState = () => {
+  if (!currentMap) return
+  const bounds = currentMap.getBounds()
+  const keys = coverageTileKeysInView({
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth()
+  }, Math.round(currentMap.getZoom()))
+  emit('state', tracker.state(keys))
+}
+
+const drawTile = async ({ x, y, z }, canvas) => {
+  const tileGeneration = generation
+  const grid = coverageGridForZoom(z, props.detail)
+  // Tiles of an older layer are still drawn while it is shown, but say nothing about the view.
+  const key = () => tileGeneration === generation ? coverageTileKey(z, x, y) : null
+  tracker.started()
+  emitState()
   try {
-    const layerMap = coverageLayer._map || currentMap || props.map
-    if (layerMap) {
-      coverageLayer.clearLayers()
-      layerMap.removeLayer(coverageLayer)
-      renderer?.remove()
-    }
-  } catch (e) {
-    // ignore cleanup errors
-  }
-  cellLayers.clear()
-  coverageLayer = null
-  renderer = null
-  currentMap = null
-}
-
-const getOpacity = (count, maxCount) => {
-  if (!Number.isFinite(count) || count <= 0) return props.minOpacity
-  if (!Number.isFinite(maxCount) || maxCount <= 0) return props.minOpacity
-  const normalized = Math.log1p(count) / Math.log1p(maxCount)
-  return Math.min(props.maxOpacity, Math.max(props.minOpacity, props.minOpacity + normalized * (props.maxOpacity - props.minOpacity)))
-}
-
-const renderCells = () => {
-  if (!props.map) {
-    removeLayer()
-    return
-  }
-
-  if (!props.visible) {
-    removeLayer()
-    return
-  }
-
-  if (currentMap && currentMap !== props.map) {
-    removeLayer()
-  }
-
-  if (!coverageLayer) {
-    renderer = L.canvas({ padding: 0.5 })
-    coverageLayer = L.layerGroup().addTo(props.map)
-    currentMap = props.map
-  }
-
-  const maxCells = props.maxCellsToRender > 0
-    ? props.cells.slice(0, props.maxCellsToRender)
-    : props.cells
-
-  if (!maxCells?.length) {
-    if (cellLayers.size > 0) {
-      coverageLayer.clearLayers()
-      cellLayers.clear()
-    }
-    return
-  }
-
-  const maxCount = maxCells.reduce((max, cell) => {
-    const value = Number(cell?.[2] ?? 0)
-    return value > max ? value : max
-  }, 0)
-
-  const grid = props.gridMeters
-  const crs = L.CRS.EPSG3857
-  const visibleKeys = new Set()
-
-  maxCells.forEach((cell) => {
-    if (!Array.isArray(cell)) return
-    const [cellX, cellY, seenCount] = cell
-    if (!Number.isFinite(cellX) || !Number.isFinite(cellY)) return
-
-    const key = `${cellX}:${cellY}`
-    visibleKeys.add(key)
-
-    const swPoint = L.point(cellX * grid, cellY * grid)
-    const nePoint = L.point((cellX + 1) * grid, (cellY + 1) * grid)
-    const sw = crs.unproject(swPoint)
-    const ne = crs.unproject(nePoint)
-    const bounds = L.latLngBounds(sw, ne)
-
-    const opacity = getOpacity(Number(seenCount ?? 0), maxCount)
-    const style = {
-      renderer,
+    const cells = await props.loadTile(z, x, y, grid)
+    drawCoverageTile(canvas.getContext('2d'), cells, {
+      z, x, y, grid,
+      size: canvas.width,
       color: props.fillColor,
-      weight: 0,
-      fillColor: props.fillColor,
-      fillOpacity: opacity,
-      interactive: false
-    }
-
-    const existing = cellLayers.get(key)
-    if (existing) {
-      existing.setBounds(bounds)
-      existing.setStyle(style)
-    } else {
-      const rectangle = L.rectangle(bounds, style).addTo(coverageLayer)
-      cellLayers.set(key, rectangle)
-    }
-  })
-
-  for (const [key, rectangle] of cellLayers.entries()) {
-    if (visibleKeys.has(key)) continue
-    coverageLayer.removeLayer(rectangle)
-    cellLayers.delete(key)
+      minOpacity: props.minOpacity,
+      maxOpacity: props.maxOpacity
+    })
+    tracker.settled(key(), cells.length)
+  } catch (error) {
+    tracker.failed(key())
+    throw error
+  } finally {
+    emitState()
   }
 }
 
-watch(
-  () => [props.map, props.visible, props.gridMeters, props.fillColor, props.minOpacity, props.maxOpacity, props.cells],
-  () => renderCells()
-)
-
-onBeforeUnmount(() => {
-  removeLayer()
+const createLayer = () => new CoverageGridLayer({
+  pane: 'overlayPane',
+  tileSize: COVERAGE_TILE_SIZE,
+  // Tiles are only redrawn when they load, so they are not reloaded mid-zoom.
+  updateWhenZooming: false,
+  drawTile
 })
+
+const removeLayers = () => {
+  for (const shown of [layer, nextLayer]) {
+    try {
+      shown?.remove()
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+  layer = null
+  nextLayer = null
+  currentMap?.off('moveend', emitState)
+  currentMap = null
+  tracker.reset()
+}
+
+const showLayer = () => {
+  if (!props.map || !props.visible) {
+    removeLayers()
+    return
+  }
+  if (currentMap && currentMap !== props.map) {
+    removeLayers()
+  }
+  if (layer) return
+  generation += 1
+  currentMap = props.map
+  currentMap.on('moveend', emitState)
+  layer = createLayer().addTo(currentMap)
+}
+
+const reloadLayer = () => {
+  if (!layer) {
+    showLayer()
+    return
+  }
+  generation += 1
+  tracker.reset()
+  nextLayer?.remove()
+  const loading = createLayer().setOpacity(0)
+  nextLayer = loading
+  loading.once('load', () => {
+    if (nextLayer !== loading) return
+    layer.remove()
+    layer = loading.setOpacity(1)
+    nextLayer = null
+  })
+  loading.addTo(currentMap)
+}
+
+watch(() => [props.map, props.visible], showLayer, { immediate: true })
+watch(() => [props.refreshKey, props.detail, props.fillColor, props.minOpacity, props.maxOpacity], reloadLayer)
+
+onBeforeUnmount(removeLayers)
 </script>
