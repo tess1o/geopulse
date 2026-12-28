@@ -12,7 +12,6 @@ import org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportRequ
         ImmichSearchResponse.ImmichSearchAssets.class,
         ImmichAsset.class,
         ImmichAlbum.class,
-        ImmichAlbumDetail.class,
         ImmichPhotoDto.class,
         ImmichPhotoSearchRequest.class,
         ImmichPhotoSearchResponse.class,

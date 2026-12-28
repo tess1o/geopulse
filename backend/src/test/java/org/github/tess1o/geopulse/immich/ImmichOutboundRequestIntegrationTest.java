@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.immich.client.ImmichClient;
 import org.github.tess1o.geopulse.immich.model.ImmichPreferences;
+import org.github.tess1o.geopulse.immich.model.ImmichSearchRequest;
 import org.github.tess1o.geopulse.testsupport.TestActor;
 import org.github.tess1o.geopulse.testsupport.TestUserFactory;
 import org.github.tess1o.geopulse.user.model.UserEntity;
@@ -126,7 +127,8 @@ class ImmichOutboundRequestIntegrationTest {
 
     @Test
     void albumIdThatIsNotAnImmichIdIsRejectedBeforeAnyUpstreamRequest() {
-        assertThatThrownBy(() -> immichClient.getAlbumAssetIds(immichUrl(), "key", "../users/me").join())
+        ImmichSearchRequest search = ImmichSearchRequest.builder().albumIds(List.of("../users/me")).build();
+        assertThatThrownBy(() -> immichClient.searchAssets(immichUrl(), "key", search).join())
                 .hasMessageContaining("Invalid Immich album ID");
         assertThat(requests).isEmpty();
     }

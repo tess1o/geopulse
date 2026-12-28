@@ -26,8 +26,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -105,10 +106,12 @@ public class ImmichTimelineImportService {
         }
 
         CompletableFuture<String> ownerFuture = immichClient.getCurrentUserId(prefs.getServerUrl(), prefs.getApiKey());
-        CompletableFuture<ImmichSearchResponse> searchFuture =
-                immichClient.searchAssetsAllPages(prefs.getServerUrl(), prefs.getApiKey(), search.build());
-        List<CompletableFuture<Set<String>>> albumFutures = request.albumIds().stream()
-                .map(albumId -> immichClient.getAlbumAssetIds(prefs.getServerUrl(), prefs.getApiKey(), albumId))
+        // Immich keeps only assets in every album listed in one search, so ask for each album on its own
+        List<CompletableFuture<ImmichSearchResponse>> searchFutures = request.albumIds().isEmpty()
+                ? List.of(immichClient.searchAssetsAllPages(prefs.getServerUrl(), prefs.getApiKey(), search.build()))
+                : request.albumIds().stream()
+                .map(albumId -> immichClient.searchAssetsAllPages(prefs.getServerUrl(), prefs.getApiKey(),
+                        search.albumIds(List.of(albumId)).build()))
                 .toList();
 
         String ownerId;
@@ -119,21 +122,18 @@ public class ImmichTimelineImportService {
             throw new GeoPulseException(IMPORT_FAILED, "GeoPulse could not identify your Immich user. Make sure "
                     + "the Immich API key has the user.read permission. " + e.getMessage(), e);
         }
-        ImmichSearchResponse response = await(searchFuture);
-        if (response.isTruncated()) {
-            throw new GeoPulseException(IMPORT_FAILED,
-                    "Immich returned more photos than GeoPulse reads at once. Choose a shorter period or some albums.");
-        }
-        List<ImmichAsset> assets = response.getAssets() == null || response.getAssets().getItems() == null
-                ? List.of()
-                : response.getAssets().getItems();
-        if (!albumFutures.isEmpty()) {
-            Set<String> albumAssetIds = new HashSet<>();
-            for (CompletableFuture<Set<String>> albumFuture : albumFutures) {
-                albumAssetIds.addAll(await(albumFuture));
+        Map<String, ImmichAsset> assetsById = new LinkedHashMap<>();
+        for (CompletableFuture<ImmichSearchResponse> searchFuture : searchFutures) {
+            ImmichSearchResponse response = await(searchFuture);
+            if (response.isTruncated()) {
+                throw new GeoPulseException(IMPORT_FAILED,
+                        "Immich returned more photos than GeoPulse reads at once. Choose a shorter period or some albums.");
             }
-            assets = assets.stream().filter(asset -> albumAssetIds.contains(asset.getId())).toList();
+            if (response.getAssets() != null && response.getAssets().getItems() != null) {
+                response.getAssets().getItems().forEach(asset -> assetsById.putIfAbsent(asset.getId(), asset));
+            }
         }
+        List<ImmichAsset> assets = List.copyOf(assetsById.values());
 
         Duration minStay = Duration.ofMinutes(
                 timelineConfigurationProvider.getConfigurationForUser(userId).getStaypointMinDurationMinutes());
