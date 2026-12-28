@@ -463,6 +463,7 @@ components:
       - GEOCODING_RESULT_NOT_FOUND
       - IMMICH_PHOTO_NOT_FOUND
       - INVALID_BOUNDING_BOX
+      - INVALID_COVERAGE_TILE
       - INVALID_POI_REQUEST
       - POI_UNAVAILABLE
       - POI_IMAGE_NOT_FOUND
@@ -1855,6 +1856,26 @@ components:
         areaSquareKm:
           format: double
           type: number
+    CoverageTile:
+      type: object
+      properties:
+        gridMeters:
+          format: int32
+          description: Grid cell size in meters.
+          type: integer
+          example: 50
+        cells:
+          description: "Cells as `[cellX, cellY, seenCount]`."
+          type: array
+          items:
+            type: array
+            items:
+              format: int64
+              type: integer
+          example:
+          - - 11152
+            - 6522
+            - 3
     CreateApiTokenRequest:
       required:
       - scopes
@@ -14176,6 +14197,75 @@ paths:
       security:
       - bearerAuth: []
       - apiKey: []
+  /api/v1/coverage/tiles/{z}/{x}/{y}:
+    get:
+      summary: Get coverage tile
+      description: |-
+        Returns the explored grid cells that intersect the 256 px map tile `z/x/y` (XYZ scheme, Web Mercator), as `[cellX, cellY, seenCount]` in EPSG:3857 cells of `gridMeters`. A cell that crosses a tile edge is returned for both tiles. A tile may hold at most 512 cells along a side, so its cells are never truncated; finer grids for the zoom fail with INVALID_COVERAGE_TILE, except the 40000 m grid, which is always allowed. Coverage must be enabled.
+
+        **Access:** Any signed-in user, with a session or an API token.
+      operationId: CoverageResource_getCoverageTile
+      tags:
+      - Coverage
+      parameters:
+      - description: "Tile column, from 0 at -180° longitude."
+        example: 1206
+        name: x
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      - description: "Tile row, from 0 at the north edge."
+        example: 1540
+        name: "y"
+        in: path
+        required: true
+        schema:
+          format: int64
+          type: integer
+      - description: "Tile zoom, 0 to 24."
+        example: 12
+        name: z
+        in: path
+        required: true
+        schema:
+          format: int32
+          type: integer
+      - description: "Grid cell size in meters: 20, 50, 250, 1000, 5000, 20000, or\
+          \ 40000. Required."
+        example: 1000
+        name: grid
+        in: query
+        schema:
+          format: int32
+          type: integer
+      responses:
+        "200":
+          description: Coverage tile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageTile"
+        "400":
+          description: Invalid coverage tile or grid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "403":
+          description: The authenticated user does not have permission to access this
+            resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblemResponse"
+        "401":
+          description: Authentication is required or the provided credentials are
+            invalid.
+      security:
+      - bearerAuth: []
+      - apiKey: []
   /api/v1/debug-imports:
     post:
       summary: Start a debug import
@@ -24588,7 +24678,7 @@ paths:
       - apiKey: []
 info:
   title: GeoPulse API
-  version: 2.6.0
+  version: 2.6.1
   description: "REST API of GeoPulse, a self-hosted location timeline. Authentication,\
     \ examples, and guides: https://geopulse.cc/docs/api/intro"
   contact:

@@ -386,7 +386,7 @@ Set your desired version (check [GitHub Releases](https://github.com/tess1o/geop
 :::
 
 ```bash
-VERSION=2.6.0
+VERSION=2.6.1
 ```
 
 Create a temporary download directory:
@@ -454,8 +454,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 You should see:
 ```
-geopulse-frontend-2.6.0.tar.gz: OK
-geopulse-backend-native-amd64-2.6.0: OK
+geopulse-frontend-2.6.1.tar.gz: OK
+geopulse-backend-native-amd64-2.6.1: OK
 ```
 
 :::caution Checksum Verification
@@ -1310,7 +1310,7 @@ The new version may change the database schema when it starts. With this backup 
 #### 3. Set the New Version
 
 ```bash
-NEW_VERSION=2.6.0
+NEW_VERSION=2.6.1
 ```
 
 #### 4. Choose the Backend File
