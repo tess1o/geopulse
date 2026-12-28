@@ -38,7 +38,6 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -209,8 +208,6 @@ class ImmichTimelineImportIntegrationTest {
                 .thenReturn(CompletableFuture.completedFuture("owner-1"));
         when(immichClient.searchAssetsAllPages(anyString(), anyString(), any(ImmichSearchRequest.class)))
                 .thenReturn(CompletableFuture.completedFuture(response));
-        when(immichClient.getAlbumAssetIds(anyString(), anyString(), anyString()))
-                .thenReturn(CompletableFuture.completedFuture(Set.of()));
     }
 
     private void persistTrackedHour(Instant start) {

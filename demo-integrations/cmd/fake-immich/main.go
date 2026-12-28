@@ -60,7 +60,7 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"res": "pong"})
 	})
 	mux.HandleFunc("GET /api/server/version", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]int{"major": 1, "minor": 140, "patch": 0})
+		writeJSON(w, http.StatusOK, map[string]int{"major": 3, "minor": 0, "patch": 3})
 	})
 	mux.HandleFunc("POST /api/search/metadata", s.authed(s.searchMetadata))
 	mux.HandleFunc("GET /api/albums", s.authed(s.listAlbums))
@@ -133,6 +133,7 @@ type searchRequest struct {
 	Type        string     `json:"type"`
 	City        string     `json:"city"`
 	Country     string     `json:"country"`
+	AlbumIds    []string   `json:"albumIds"`
 	IsFavorite  *bool      `json:"isFavorite"`
 	WithExif    bool       `json:"withExif"`
 	Order       string     `json:"order"`
@@ -152,10 +153,18 @@ func (s *server) searchMetadata(w http.ResponseWriter, r *http.Request, library 
 		size = defaultPageSize
 	}
 	size = min(size, maxPageSize)
+	inAlbums, ok := albumFilter(library, request.AlbumIds)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Bad Request", "Not found or no album.read access")
+		return
+	}
 
 	var matches []*Asset
 	if request.Type == "" || strings.EqualFold(request.Type, "IMAGE") {
 		for _, asset := range library.Assets {
+			if inAlbums != nil && !inAlbums[asset.ID] {
+				continue
+			}
 			if request.TakenAfter != nil && asset.TakenAt.Before(*request.TakenAfter) {
 				continue
 			}
@@ -191,6 +200,28 @@ func (s *server) searchMetadata(w http.ResponseWriter, r *http.Request, library 
 		"albums": map[string]any{"total": 0, "count": 0, "items": []any{}, "facets": []any{}, "nextPage": nil},
 		"assets": map[string]any{"total": len(matches), "count": len(items), "items": items, "facets": []any{}, "nextPage": nextPage},
 	})
+}
+
+// albumFilter returns the IDs of assets in every one of albumIDs, as Immich's albumIds search filter
+// does, or nil when no album is asked for. ok is false when an album is not in the library.
+func albumFilter(library *Library, albumIDs []string) (assetIDs map[string]bool, ok bool) {
+	if len(albumIDs) == 0 {
+		return nil, true
+	}
+	for i, albumID := range albumIDs {
+		index := slices.IndexFunc(library.Albums, func(album *Album) bool { return album.ID == albumID })
+		if index < 0 {
+			return nil, false
+		}
+		inAlbum := map[string]bool{}
+		for _, asset := range library.Albums[index].Assets {
+			if i == 0 || assetIDs[asset.ID] {
+				inAlbum[asset.ID] = true
+			}
+		}
+		assetIDs = inAlbum
+	}
+	return assetIDs, true
 }
 
 // placeAliases maps spellings GeoPulse may send (from GeoNames or reverse geocoding) to a demo region.
@@ -246,7 +277,7 @@ func canonicalPlace(name string) string {
 func (s *server) listAlbums(w http.ResponseWriter, r *http.Request, library *Library) {
 	albums := make([]map[string]any, 0, len(library.Albums))
 	for _, album := range library.Albums {
-		albums = append(albums, albumJSON(album, library.Owner, false))
+		albums = append(albums, albumJSON(album, library.Owner))
 	}
 	writeJSON(w, http.StatusOK, albums)
 }
@@ -254,7 +285,7 @@ func (s *server) listAlbums(w http.ResponseWriter, r *http.Request, library *Lib
 func (s *server) getAlbum(w http.ResponseWriter, r *http.Request, library *Library) {
 	for _, album := range library.Albums {
 		if album.ID == r.PathValue("id") {
-			writeJSON(w, http.StatusOK, albumJSON(album, library.Owner, r.URL.Query().Get("withoutAssets") != "true"))
+			writeJSON(w, http.StatusOK, albumJSON(album, library.Owner))
 			return
 		}
 	}
@@ -375,15 +406,11 @@ func assetJSON(asset *Asset, owner demodata.User, withExif bool) map[string]any 
 	return result
 }
 
-func albumJSON(album *Album, owner demodata.User, withAssets bool) map[string]any {
+// albumJSON is an album as Immich 3.x describes it: since 3.0 it no longer lists the assets, which
+// clients get from POST /api/search/metadata with albumIds instead.
+func albumJSON(album *Album, owner demodata.User) map[string]any {
 	// Assets are newest first.
 	newest, oldest := album.Assets[0], album.Assets[len(album.Assets)-1]
-	assets := []map[string]any{}
-	if withAssets {
-		for _, asset := range album.Assets {
-			assets = append(assets, assetJSON(asset, owner, true))
-		}
-	}
 	return map[string]any{
 		"id":                         album.ID,
 		"albumName":                  album.Name,
@@ -398,7 +425,6 @@ func albumJSON(album *Album, owner demodata.User, withAssets bool) map[string]an
 		"hasSharedLink":              false,
 		"startDate":                  oldest.TakenAt,
 		"endDate":                    newest.TakenAt,
-		"assets":                     assets,
 		"assetCount":                 len(album.Assets),
 		"isActivityEnabled":          false,
 		"order":                      "desc",

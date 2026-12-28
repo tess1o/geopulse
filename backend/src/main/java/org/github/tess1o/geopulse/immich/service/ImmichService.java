@@ -24,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -260,10 +259,11 @@ public class ImmichService {
         return immichClient.searchAssets(serverUrl, apiKey, testSearchRequest)
                 .thenApply(response -> {
                     log.info("Successfully connected to Immich server at {} for user {}", serverUrl, userId);
+                    // Assets in the first page; Immich 4 dropped "total", which had always equalled "count"
                     int totalAssets = response != null
                             && response.getAssets() != null
-                            && response.getAssets().getTotal() != null
-                            ? response.getAssets().getTotal()
+                            && response.getAssets().getCount() != null
+                            ? response.getAssets().getCount()
                             : 0;
                     return TestImmichConnectionResponse.builder()
                             .success(true)
@@ -351,17 +351,12 @@ public class ImmichService {
         }
 
         CompletableFuture<List<ImmichPhotoDto>> searchFuture = inFlightPhotoSearches.computeIfAbsent(cacheKey, ignored -> {
-            CompletableFuture<ImmichSearchResponse> searchResponseFuture =
-                    immichClient.searchAssetsAllPages(immichPrefs.getServerUrl(), immichPrefs.getApiKey(), immichSearchRequest);
-            CompletableFuture<Set<String>> albumAssetIdsFuture = searchRequest.getAlbumId() != null
-                    ? immichClient.getAlbumAssetIds(immichPrefs.getServerUrl(), immichPrefs.getApiKey(), searchRequest.getAlbumId())
-                    : CompletableFuture.completedFuture(null);
-
-            return searchResponseFuture.thenCombine(albumAssetIdsFuture, (response, albumAssetIds) -> {
-                List<ImmichPhotoDto> allFilteredPhotos = extractAndFilterPhotos(response, searchRequest, albumAssetIds);
-                cacheSearchResult(cacheKey, allFilteredPhotos);
-                return allFilteredPhotos;
-            });
+            return immichClient.searchAssetsAllPages(immichPrefs.getServerUrl(), immichPrefs.getApiKey(), immichSearchRequest)
+                    .thenApply(response -> {
+                        List<ImmichPhotoDto> allFilteredPhotos = extractAndFilterPhotos(response, searchRequest);
+                        cacheSearchResult(cacheKey, allFilteredPhotos);
+                        return allFilteredPhotos;
+                    });
         });
         return searchFuture.whenComplete((ignoredResult, throwable) -> {
             inFlightPhotoSearches.remove(cacheKey, searchFuture);
@@ -373,6 +368,8 @@ public class ImmichService {
 
     private ImmichSearchRequest createImmichSearchRequest(ImmichPhotoSearchRequest searchRequest) {
         SearchLocationFilter locationFilter = resolveSearchLocationFilter(searchRequest);
+        // A blank album ID is still an album filter: the search fails rather than returning every photo
+        String albumId = searchRequest.getAlbumId() == null ? null : searchRequest.getAlbumId().trim();
 
         return ImmichSearchRequest.builder()
                 .takenAfter(searchRequest.getStartDate().format(DateTimeFormatter.ISO_INSTANT))
@@ -380,6 +377,7 @@ public class ImmichService {
                 .type("IMAGE")
                 .city(locationFilter.city())
                 .country(locationFilter.country())
+                .albumIds(albumId == null ? null : List.of(albumId))
                 .withExif(true)
                 .build();
     }
@@ -454,13 +452,6 @@ public class ImmichService {
         return distance <= searchRequest.getRadiusMeters();
     }
 
-    private boolean filterByAlbum(ImmichAsset asset, Set<String> albumAssetIds) {
-        if (albumAssetIds == null) {
-            return true;
-        }
-        return albumAssetIds.contains(asset.getId());
-    }
-
     private ImmichPhotoDto mapToPhotoDto(ImmichAsset asset) {
         ImmichExifInfo exifInfo = asset.getExifInfo();
         Integer width = asset.getWidth() != null ? asset.getWidth() : exifInfo != null ? exifInfo.getExifImageWidth() : null;
@@ -529,14 +520,13 @@ public class ImmichService {
         return first.getTakenAt().isAfter(second.getTakenAt()) ? first : second;
     }
 
-    private List<ImmichPhotoDto> extractAndFilterPhotos(ImmichSearchResponse response, ImmichPhotoSearchRequest searchRequest, Set<String> albumAssetIds) {
+    private List<ImmichPhotoDto> extractAndFilterPhotos(ImmichSearchResponse response, ImmichPhotoSearchRequest searchRequest) {
         List<ImmichAsset> assets = response.getAssets() != null && response.getAssets().getItems() != null
                 ? response.getAssets().getItems()
                 : List.of();
 
         return assets.stream()
                 .filter(asset -> filterByLocation(asset, searchRequest))
-                .filter(asset -> filterByAlbum(asset, albumAssetIds))
                 .map(asset -> mapToPhotoDto(asset))
                 .collect(Collectors.toMap(
                         ImmichPhotoDto::getId,
@@ -693,7 +683,7 @@ public class ImmichService {
             Double radiusMeters,
             String city,
             String country,
-            String albumId
+            List<String> albumIds
     ) {
         static PhotoSearchCacheKey from(UUID userId, ImmichPhotoSearchRequest request, ImmichSearchRequest immichRequest) {
             return new PhotoSearchCacheKey(
@@ -705,7 +695,7 @@ public class ImmichService {
                     request.getRadiusMeters(),
                     trim(immichRequest.getCity()),
                     trim(immichRequest.getCountry()),
-                    trim(request.getAlbumId())
+                    immichRequest.getAlbumIds()
             );
         }
 

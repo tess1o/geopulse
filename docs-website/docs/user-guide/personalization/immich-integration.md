@@ -17,6 +17,8 @@ You can set up Immich integration from your **Profile → Immich** tab (`/app/pr
   permissions: **asset.read**, **asset.download**, **asset.view**. To add stays from your photos (see below), it also
   needs **user.read**, and **album.read** to pick albums.
 
+Limiting photos to an album, in a share link or an import, needs Immich 1.135 or later.
+
 Once you provide the **Immich URL** and **API Key**, GeoPulse will automatically test the connection and display the
 status.
 

@@ -16,7 +16,6 @@ import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.immich.model.ImmichAlbum;
-import org.github.tess1o.geopulse.immich.model.ImmichAlbumDetail;
 import org.github.tess1o.geopulse.immich.model.ImmichAsset;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchRequest;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchResponse;
@@ -25,13 +24,10 @@ import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 @ApplicationScoped
 @Slf4j
@@ -63,6 +59,9 @@ public class ImmichClient {
     }
 
     public CompletableFuture<ImmichSearchResponse> searchAssets(String baseUrl, String apiKey, ImmichSearchRequest request) {
+        if (request.getAlbumIds() != null && !request.getAlbumIds().stream().allMatch(ImmichClient::isImmichId)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Immich album ID"));
+        }
         Buffer body;
         try {
             body = Buffer.buffer(objectMapper.writeValueAsString(request));
@@ -179,16 +178,7 @@ public class ImmichClient {
     }
 
     private ImmichSearchRequest copyRequestForNextPage(ImmichSearchRequest request, int nextPage, int pageSize) {
-        return ImmichSearchRequest.builder()
-                .takenAfter(request.getTakenAfter())
-                .takenBefore(request.getTakenBefore())
-                .type(request.getType())
-                .city(request.getCity())
-                .country(request.getCountry())
-                .withExif(request.isWithExif())
-                .page(nextPage)
-                .size(pageSize)
-                .build();
+        return request.toBuilder().page(nextPage).size(pageSize).build();
     }
 
     public CompletableFuture<List<ImmichAlbum>> listAlbums(String baseUrl, String apiKey) {
@@ -208,20 +198,6 @@ public class ImmichClient {
                         throw new IllegalStateException("Immich user response has no id");
                     }
                     return user.getId();
-                });
-    }
-
-    public CompletableFuture<Set<String>> getAlbumAssetIds(String baseUrl, String apiKey, String albumId) {
-        if (!isImmichId(albumId)) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Immich album ID"));
-        }
-        return send(HttpMethod.GET, baseUrl, apiKey, "/api/albums/" + albumId, 0, null)
-                .thenApply(response -> {
-                    ImmichAlbumDetail album = read(response, "Failed to parse Immich album response",
-                            json -> objectMapper.readValue(json, ImmichAlbumDetail.class));
-                    return album.getAssets() == null
-                            ? Collections.<String>emptySet()
-                            : album.getAssets().stream().map(ImmichAsset::getId).collect(Collectors.toSet());
                 });
     }
 
