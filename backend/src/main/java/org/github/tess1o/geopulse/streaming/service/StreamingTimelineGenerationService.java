@@ -284,7 +284,7 @@ public class StreamingTimelineGenerationService {
             countTimelineGpsPoints(trigger, estimatedCount);
 
             stageStart = metricsStart();
-            String environmentDatasetVersion = prepareBoatEvidence(userId, config, jobId);
+            String environmentDatasetVersion = prepareBoatEvidence(userId, config, jobId, restart.pointsFrom(), null);
             recordTimelineStage(stageStart, trigger, "boat_prepare", "success");
             memoryDiagnostics.checkpoint(userId, jobId, "boat_prepare_end", Map.of("estimatedGpsPoints", estimatedCount));
 
@@ -688,7 +688,7 @@ public class StreamingTimelineGenerationService {
 
     /** Detection, trip post-processing and the merge pass from {@code restart}, reading points up to {@code until}. */
     private Detection detect(UUID userId, Restart restart, Instant until, TimelineConfig config, UUID jobId) {
-        String version = prepareBoatEvidence(userId, config, jobId);
+        String version = prepareBoatEvidence(userId, config, jobId, restart.pointsFrom(), until);
         var points = new CountingIterable<>(new StreamingGpsIterable(gpsPointRepository, userId,
                 restart.pointsFrom(), until, 10_000, version));
         List<TimelineEvent> events = keepRestartStayStartReason(keepRestartStayStart(userId,
@@ -1012,7 +1012,9 @@ public class StreamingTimelineGenerationService {
 
     private String prepareBoatEvidence(UUID userId,
                                        TimelineConfig config,
-                                       UUID jobId) {
+                                       UUID jobId,
+                                       Instant pointsFrom,
+                                       Instant pointsUntil) {
         long boatEvidenceStartNanos = System.nanoTime();
         if (boatSetupService == null || !boatSetupService.shouldUseBoatSetup(config)) {
             log.info("Boat evidence preparation skipped for user {} in {} ms", userId, elapsedMillis(boatEvidenceStartNanos));
@@ -1027,7 +1029,9 @@ public class StreamingTimelineGenerationService {
                 // `phase` comes from BoatSetupService as free-text (not yet a stable catalog key), so it
                 // is passed through as the fallback under a shared generic step key.
                 (phase, percentage) -> updateProgress(jobId, "boatEvidencePhase", phase, 3, percentage,
-                        Map.of("boatEvidenceAvailable", true))
+                        Map.of("boatEvidenceAvailable", true)),
+                pointsFrom,
+                pointsUntil
         );
         updateProgress(jobId, "boatEvidenceReady", "Boat water evidence ready", 3, 35,
                 Map.of("boatEvidenceAvailable", true));

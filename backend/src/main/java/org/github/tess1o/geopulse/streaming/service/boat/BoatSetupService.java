@@ -52,7 +52,8 @@ public class BoatSetupService {
     public static final String DOCS_URL = "https://geopulse.cc/docs/user-guide/timeline/boat-setup";
     private static final int ENRICH_BATCH_SIZE = 25_000;
     private static final long DATASET_LOCK_KEY = 0x600A7L;
-    private static final long USER_LOCK_NAMESPACE = 0x600A7000L;
+    /** How often a timeline read looks the dataset up again when it was replaced under it. */
+    private static final int MAX_DATASET_CHANGES = 3;
 
     @Inject
     EntityManager entityManager;
@@ -114,29 +115,21 @@ public class BoatSetupService {
         DatasetState datasetState = getDatasetState();
         String datasetVersion = gpsPointEnvironmentService.getCurrentEnvironmentDatasetVersion();
         boolean datasetReady = datasetVersion != null;
-        long missing = datasetReady
-                ? gpsPointEnvironmentService.countMissingOrStale(userId,
-                GpsPointEnvironmentService.DEFAULT_START_DATE,
-                datasetVersion)
-                : 0;
+        boolean evidenceReady = datasetReady && gpsPointEnvironmentService.isEvidenceReady(userId, datasetVersion);
 
-        BoatSetupStatusDTO.EnvironmentStatus environmentStatus = !datasetReady
-                ? BoatSetupStatusDTO.EnvironmentStatus.PENDING
-                : (missing == 0 ? BoatSetupStatusDTO.EnvironmentStatus.READY
-                : BoatSetupStatusDTO.EnvironmentStatus.PENDING);
+        BoatSetupStatusDTO.EnvironmentStatus environmentStatus = evidenceReady
+                ? BoatSetupStatusDTO.EnvironmentStatus.READY : BoatSetupStatusDTO.EnvironmentStatus.PENDING;
         BoatSetupStatusDTO.ErrorCode errorCode = BoatSetupStatusDTO.ErrorCode.from(datasetState.errorCode());
         BoatSetupStatusDTO currentStatus = BoatSetupStatusDTO.builder()
-                .status(datasetReady && missing == 0
+                .status(evidenceReady
                         ? BoatSetupStatusDTO.Status.READY : BoatSetupStatusDTO.Status.PENDING)
                 .datasetStatus(BoatSetupStatusDTO.DatasetStatus.from(datasetState.status()))
                 .userEnvironmentStatus(environmentStatus)
                 .phase(datasetReady
-                        ? (missing == 0 ? BoatSetupStatusDTO.Phase.BOAT_SETUP_IS_READY
+                        ? (evidenceReady ? BoatSetupStatusDTO.Phase.BOAT_SETUP_IS_READY
                         : BoatSetupStatusDTO.Phase.GPS_WATER_EVIDENCE_NEEDS_ENRICHMENT)
                         : BoatSetupStatusDTO.Phase.WATER_DATASET_IS_NOT_IMPORTED)
-                .progressPercentage(datasetReady && missing == 0 ? 100 : 0)
-                .processedGpsPoints(datasetReady ? Math.max(0, gpsPointEnvironmentService.countClassified(userId, datasetVersion)) : null)
-                .totalGpsPoints(datasetReady ? gpsPointEnvironmentService.countEligible(userId, GpsPointEnvironmentService.DEFAULT_START_DATE) : null)
+                .progressPercentage(evidenceReady ? 100 : 0)
                 .docsUrl(DOCS_URL)
                 .datasetVersion(datasetVersion)
                 .featureCount(datasetState.featureCount())
@@ -159,6 +152,10 @@ public class BoatSetupService {
     public BoatSetupStartResponseDTO startSetup(UUID userId) {
         assertRestoreNotBlocked();
         BoatSetupStatusDTO currentStatus = getCurrentSetupStatus(userId);
+        if ((currentStatus == null || currentStatus.status() != BoatSetupStatusDTO.Status.READY)
+                && settleCompleteEvidence(userId)) {
+            currentStatus = getCurrentSetupStatus(userId);
+        }
         if (currentStatus != null && currentStatus.status() == BoatSetupStatusDTO.Status.READY) {
             return BoatSetupStartResponseDTO.builder()
                     .jobId(currentStatus.jobId())
@@ -204,6 +201,29 @@ public class BoatSetupService {
         return getStatus(userId);
     }
 
+    /**
+     * A user the repair has not reached yet, such as every user right after the upgrade that added it, can already
+     * have complete evidence. Records that, so turning Boat on needs no setup job; one set-based check, no
+     * classification.
+     *
+     * @return true when the user's evidence is complete
+     */
+    boolean settleCompleteEvidence(UUID userId) {
+        String datasetVersion = gpsPointEnvironmentService.getCurrentEnvironmentDatasetVersion();
+        if (datasetVersion == null) {
+            return false;
+        }
+        try {
+            return gpsPointEnvironmentService.settleWithoutClassifying(userId, datasetVersion);
+        } catch (RuntimeException e) {
+            if (!GpsPointEnvironmentService.isLockConflict(e)) {
+                throw e;
+            }
+            log.debug("Boat water evidence of user {} is busy; leaving it to the setup job", userId);
+            return false;
+        }
+    }
+
     public Optional<BoatSetupStatusDTO> getJobStatus(UUID userId, UUID jobId) {
         failStaleStartingJobs(userId);
         try {
@@ -226,10 +246,45 @@ public class BoatSetupService {
         }
     }
 
-    public String ensureReadyForUser(UUID userId, TimelineConfig config, BiConsumer<String, Integer> progressSink) {
+    /**
+     * Makes sure the points a timeline generation reads in [{@code pointsFrom}, {@code pointsUntil}) have water
+     * evidence; {@code pointsUntil} null means no end. Joins the caller's transaction, so an import also classifies
+     * the points it has not committed yet.
+     *
+     * @return the dataset version the evidence was classified against, or null when Boat is off
+     */
+    public String ensureReadyForUser(UUID userId, TimelineConfig config, BiConsumer<String, Integer> progressSink,
+                                     Instant pointsFrom, Instant pointsUntil) {
         if (!shouldUseBoatSetup(config)) {
             return null;
         }
+        for (int attempt = 1; ; attempt++) {
+            String datasetVersion = ensureDatasetVersion(progressSink);
+            progress(progressSink, "Classifying GPS water evidence", 28);
+            if (!gpsPointEnvironmentService.classifyForRead(userId, datasetVersion, pointsFrom, pointsUntil,
+                    ENRICH_BATCH_SIZE).datasetChanged()) {
+                progress(progressSink, "GPS water evidence ready", 35);
+                return datasetVersion;
+            }
+            if (attempt == MAX_DATASET_CHANGES) {
+                throw new IllegalStateException("The water dataset kept changing while GPS water evidence was classified");
+            }
+            log.info("The water dataset changed while classifying GPS water evidence of user {}; looking it up again",
+                    userId);
+        }
+    }
+
+    /**
+     * Background repair of a Boat user's evidence. Leaves a user that another transaction is busy with for a later
+     * run instead of waiting for it.
+     *
+     * @return true when the user's evidence is complete
+     */
+    public boolean ensureReadyForEnabledUserInBackground(UUID userId) {
+        return repairUserEvidence(userId, ensureDatasetVersion(null), null, false);
+    }
+
+    private String ensureDatasetVersion(BiConsumer<String, Integer> progressSink) {
         assertRestoreNotBlocked();
 
         String datasetVersion = gpsPointEnvironmentService.getCurrentEnvironmentDatasetVersion();
@@ -248,16 +303,7 @@ public class BoatSetupService {
         }
 
         progress(progressSink, "Preparing Boat water evidence", 25);
-        ensureUserEnvironmentReady(userId, datasetVersion, null, progressSink);
         return datasetVersion;
-    }
-
-    public void ensureReadyForEnabledUserInBackground(UUID userId) {
-        try {
-            ensureReadyForUser(userId, TimelineConfig.builder().boatEnabled(true).build(), null);
-        } catch (Exception e) {
-            log.warn("Background Boat setup failed for user {}: {}", userId, e.getMessage(), e);
-        }
     }
 
     private void runSetupJob(UUID userId, UUID jobId) {
@@ -269,7 +315,7 @@ public class BoatSetupService {
             if (datasetVersion == null) {
                 throw new IllegalStateException("Water dataset import completed without a usable dataset version");
             }
-            ensureUserEnvironmentReady(userId, datasetVersion, jobId, null);
+            repairUserEvidence(userId, datasetVersion, jobId, true);
             if (!reclassifyExistingTrips(userId, jobId)) {
                 return;
             }
@@ -375,7 +421,6 @@ public class BoatSetupService {
                     .setParameter("featureCount", featureCount)
                     .executeUpdate());
 
-            inTx(() -> entityManager.createNativeQuery("TRUNCATE TABLE gps_point_environment").executeUpdate());
             updateDatasetState("READY", "Water dataset ready", 100, null, null, DATASET_VERSION, featureCount);
             updateJob(jobId, null, "READY", null, "Water dataset ready", 70, null);
         } catch (Exception e) {
@@ -517,58 +562,83 @@ public class BoatSetupService {
         });
     }
 
-    private void ensureUserEnvironmentReady(UUID userId,
-                                            String datasetVersion,
-                                            UUID jobId,
-                                            BiConsumer<String, Integer> progressSink) {
-        long userLockKey = USER_LOCK_NAMESPACE + Math.abs(userId.hashCode());
-        try (AdvisoryLock lock = tryAdvisoryLock(userLockKey)) {
-            if (!lock.isLocked()) {
-                waitForUserEnvironment(userId, datasetVersion, jobId, progressSink);
-                return;
-            }
-            long missingCount = gpsPointEnvironmentService.countMissingOrStale(
-                    userId,
-                    GpsPointEnvironmentService.DEFAULT_START_DATE,
-                    datasetVersion
-            );
-            long totalGpsPoints = gpsPointEnvironmentService.countEligible(
-                    userId,
-                    GpsPointEnvironmentService.DEFAULT_START_DATE
-            );
-            if (missingCount <= 0) {
-                updateJob(jobId, null, null, "READY", "GPS water evidence ready", 100,
-                        Map.of("processedGpsPoints", totalGpsPoints, "totalGpsPoints", totalGpsPoints));
-                progress(progressSink, "GPS water evidence ready", 35);
-                return;
-            }
+    /**
+     * Repairs the user's whole history page by page, each page in its own short transaction.
+     *
+     * @param waitIfBusy wait (up to three hours) while another transaction holds the user's evidence, instead of
+     *                   returning false
+     */
+    private boolean repairUserEvidence(UUID userId, String datasetVersion, UUID jobId, boolean waitIfBusy) {
+        if (gpsPointEnvironmentService.isEvidenceReady(userId, datasetVersion)) {
+            updateJob(jobId, null, null, "READY", "GPS water evidence ready", 99, null);
+            return true;
+        }
 
-            updateJob(jobId, null, null, "RUNNING", "Classifying GPS water evidence", 72,
-                    Map.of("processedGpsPoints", 0L, "totalGpsPoints", missingCount));
-            progress(progressSink, "Classifying GPS water evidence", 28);
+        long total = jobId != null ? gpsPointEnvironmentService.countPendingCandidates(userId, datasetVersion) : 0;
+        updateJob(jobId, null, null, "RUNNING", "Classifying GPS water evidence", 72,
+                Map.of("processedGpsPoints", 0L, "totalGpsPoints", total));
 
-            long processed = 0;
-            while (true) {
-                int batchCount = gpsPointEnvironmentService.enrichNextBatch(
-                        userId,
-                        GpsPointEnvironmentService.DEFAULT_START_DATE,
-                        datasetVersion,
-                        ENRICH_BATCH_SIZE
-                );
-                if (batchCount <= 0) {
-                    break;
+        Instant deadline = Instant.now().plus(Duration.ofHours(3));
+        long processed = 0;
+        while (true) {
+            assertRestoreNotBlocked();
+            GpsPointEnvironmentService.EvidenceBatch batch = repairNextPage(userId, datasetVersion);
+            if (batch.datasetChanged()) {
+                if (!waitIfBusy) {
+                    log.info("The water dataset changed while repairing Boat water evidence of user {}; "
+                            + "repairing it later", userId);
+                    return false;
                 }
-                processed += batchCount;
-                int setupProgress = 72 + (int) Math.min(27, Math.floor(processed * 27.0d / missingCount));
-                int timelineProgress = 28 + (int) Math.min(7, Math.floor(processed * 7.0d / missingCount));
-                updateJob(jobId, null, null, "RUNNING", "Classifying GPS water evidence", setupProgress,
-                        Map.of("processedGpsPoints", processed, "totalGpsPoints", missingCount));
-                progress(progressSink, "Classifying GPS water evidence", timelineProgress);
+                if (Instant.now().isAfter(deadline)) {
+                    throw new IllegalStateException("Timed out waiting for the replaced water dataset");
+                }
+                String currentVersion = gpsPointEnvironmentService.getCurrentEnvironmentDatasetVersion();
+                if (currentVersion == null) {
+                    // A re-import that has not committed its new version yet.
+                    updateJob(jobId, null, null, "RUNNING", "Waiting for water dataset import", 72, null);
+                    sleep(Duration.ofSeconds(2));
+                } else {
+                    datasetVersion = currentVersion;
+                }
+                continue;
             }
+            if (batch.busy()) {
+                if (!waitIfBusy) {
+                    log.info("Boat water evidence of user {} is busy in another transaction; repairing it later", userId);
+                    return false;
+                }
+                if (Instant.now().isAfter(deadline)) {
+                    throw new IllegalStateException("Timed out waiting for GPS water evidence");
+                }
+                updateJob(jobId, null, null, "RUNNING", "Waiting for GPS water evidence", 72, null);
+                sleep(Duration.ofSeconds(2));
+                continue;
+            }
+            processed += batch.examined();
+            long progressTotal = Math.max(total, processed);
+            double fraction = progressTotal > 0 ? (double) processed / progressTotal : 0;
+            updateJob(jobId, null, null, "RUNNING", "Classifying GPS water evidence",
+                    72 + (int) (27 * fraction), Map.of("processedGpsPoints", processed, "totalGpsPoints", progressTotal));
+            if (batch.ready()) {
+                break;
+            }
+        }
 
-            updateJob(jobId, null, null, "READY", "GPS water evidence ready", 99,
-                    Map.of("processedGpsPoints", processed, "totalGpsPoints", missingCount));
-            progress(progressSink, "GPS water evidence ready", 35);
+        updateJob(jobId, null, null, "READY", "GPS water evidence ready", 99,
+                Map.of("processedGpsPoints", processed, "totalGpsPoints", processed));
+        return true;
+    }
+
+    /** A page that ran into another transaction's lock counts as busy: that transaction may run for hours. */
+    private GpsPointEnvironmentService.EvidenceBatch repairNextPage(UUID userId, String datasetVersion) {
+        try {
+            return gpsPointEnvironmentService.repairNextPage(userId, datasetVersion, ENRICH_BATCH_SIZE);
+        } catch (RuntimeException e) {
+            if (!GpsPointEnvironmentService.isLockConflict(e)) {
+                throw e;
+            }
+            log.debug("Boat water evidence repair of user {} ran into a lock: {}", userId, e.getMessage());
+            return GpsPointEnvironmentService.EvidenceBatch.BUSY;
         }
     }
 
@@ -588,29 +658,6 @@ public class BoatSetupService {
             sleep(Duration.ofSeconds(2));
         }
         throw new IllegalStateException("Timed out waiting for water dataset import");
-    }
-
-    private void waitForUserEnvironment(UUID userId,
-                                        String datasetVersion,
-                                        UUID jobId,
-                                        BiConsumer<String, Integer> progressSink) {
-        updateJob(jobId, null, null, "RUNNING", "Waiting for GPS water evidence", 72, null);
-        progress(progressSink, "Waiting for GPS water evidence", 28);
-        Instant deadline = Instant.now().plus(Duration.ofHours(3));
-        while (Instant.now().isBefore(deadline)) {
-            long missing = gpsPointEnvironmentService.countMissingOrStale(
-                    userId,
-                    GpsPointEnvironmentService.DEFAULT_START_DATE,
-                    datasetVersion
-            );
-            if (missing == 0) {
-                updateJob(jobId, null, null, "READY", "GPS water evidence ready", 99, null);
-                progress(progressSink, "GPS water evidence ready", 35);
-                return;
-            }
-            sleep(Duration.ofSeconds(2));
-        }
-        throw new IllegalStateException("Timed out waiting for GPS water evidence");
     }
 
     private Optional<BoatSetupStatusDTO> getLatestJob(UUID userId, boolean activeOnly) {
