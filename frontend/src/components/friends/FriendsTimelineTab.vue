@@ -63,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useFriendsTimelineStore } from '@/stores/friendsTimeline'
 import { useDateRangeStore } from '@/stores/dateRange'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import { useToast } from 'primevue/usetoast'
 import ProgressSpinner from 'primevue/progressspinner'
 import FriendsTimelineMap from './FriendsTimelineMap.vue'
@@ -116,7 +117,7 @@ async function loadTimelineData() {
     toast.add({
       severity: 'error',
       summary: t('friends.timelineTab.loadFailedTitle'),
-      detail: error.message || t('friends.timelineTab.loadFailedDetail'),
+      detail: formatApiErrorDetail(error, t('friends.timelineTab.loadFailedDetail')),
       life: 5000
     })
   }

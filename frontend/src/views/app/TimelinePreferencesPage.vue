@@ -1228,7 +1228,7 @@ const savePreferences = async (saveType = 'full', explicitChanges = null) => {
       toast.add({
         severity: 'error',
         summary: t('timelinePreferences.page.toasts.boatSetupFailedSummary'),
-        detail: error.message || t('timelinePreferences.page.toasts.boatSetupEnableFailedFallback'),
+        detail: formatApiErrorDetail(error, t('timelinePreferences.page.toasts.boatSetupEnableFailedFallback')),
         life: 7000
       })
     }
@@ -1248,7 +1248,7 @@ const savePreferences = async (saveType = 'full', explicitChanges = null) => {
       toast.add({
         severity: 'error',
         summary: t('common.error'),
-        detail: error.message || t('timelinePreferences.page.toasts.saveFailedFallback'),
+        detail: formatApiErrorDetail(error, t('timelinePreferences.page.toasts.saveFailedFallback')),
         life: 5000
       })
     }

@@ -4,6 +4,7 @@ import { useTripsStore } from '@/stores/trips'
 import { t } from '@/locales'
 import { periodLabel } from '@/utils/favoriteHistory'
 import { useTimezone } from '@/composables/useTimezone'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const SAVED_FAVORITE_SOURCE_TYPES = new Set(['favorite-point', 'favorite-area'])
 const LOCAL_SOURCE_TYPES = new Set([...SAVED_FAVORITE_SOURCE_TYPES, 'geocoding'])
@@ -171,7 +172,7 @@ export const useTripPlanLocationSearch = (options = {}) => {
         return
       }
       suggestions.value = []
-      error.value = searchError.response?.data?.message || searchError.userMessage || searchError.message || t('trips.search.failed')
+      error.value = formatApiErrorDetail(searchError, t('trips.search.failed'))
     } finally {
       if (currentRequestToken === requestToken.value) {
         isLoading.value = false

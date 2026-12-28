@@ -118,6 +118,7 @@ import { useToast } from 'primevue/usetoast'
 import { useTimelineLabelsStore } from '@/stores/timelineLabels'
 import { useTimelineLabel } from '@/composables/useTimelineLabel'
 import { useTimezone } from '@/composables/useTimezone'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -242,7 +243,7 @@ const updateTimelineLabel = async () => {
     toast.add({
       severity: 'error',
       summary: t('common.error'),
-      detail: error.message || t('miscDialogs.editTimelineLabel.toasts.updateFailedFallback'),
+      detail: formatApiErrorDetail(error, t('miscDialogs.editTimelineLabel.toasts.updateFailedFallback')),
       life: 3000
     })
   } finally {

@@ -73,6 +73,7 @@ import { useToast } from 'primevue/usetoast'
 import { useTimelineStore } from '@/stores/timeline'
 import { useTimezone } from '@/composables/useTimezone'
 import { getMovementTypeSeverity as getTransportSeverity } from '@/constants/movementTypes'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const props = defineProps({
   visible: {
@@ -164,7 +165,7 @@ const save = async () => {
     toast.add({
       severity: 'error',
       summary: t('tripDialogs.movementTypeQuickEdit.toasts.updateFailedSummary'),
-      detail: error.message || t('tripDialogs.movementTypeQuickEdit.toasts.updateFailedFallback'),
+      detail: formatApiErrorDetail(error, t('tripDialogs.movementTypeQuickEdit.toasts.updateFailedFallback')),
       life: 3000
     })
   } finally {
@@ -200,7 +201,7 @@ const reset = async () => {
     toast.add({
       severity: 'error',
       summary: t('tripDialogs.movementTypeQuickEdit.toasts.resetFailedSummary'),
-      detail: error.message || t('tripDialogs.movementTypeQuickEdit.toasts.resetFailedFallback'),
+      detail: formatApiErrorDetail(error, t('tripDialogs.movementTypeQuickEdit.toasts.resetFailedFallback')),
       life: 3000
     })
   } finally {

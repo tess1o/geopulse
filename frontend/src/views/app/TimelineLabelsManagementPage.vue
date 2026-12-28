@@ -350,6 +350,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useTimelineLabelsStore } from '@/stores/timelineLabels'
 import { useTripsStore } from '@/stores/trips'
 import { useTimezone } from '@/composables/useTimezone'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
 import BaseCard from '@/components/ui/base/BaseCard.vue'
@@ -565,7 +566,7 @@ const unlinkTagFromTrip = (tag) => {
         toast.add({
           severity: 'error',
           summary: 'Failed to Unlink',
-          detail: error.response?.data?.message || error.message || 'Failed to unlink timeline label',
+          detail: formatApiErrorDetail(error, t('trips.managementPage.toasts.unlinkFailedFallback')),
           life: 4000
         })
       }
@@ -599,7 +600,7 @@ const deleteLinkedTag = async (mode) => {
     toast.add({
       severity: 'error',
       summary: 'Error',
-      detail: error.response?.data?.message || error.message || 'Failed to delete timeline label',
+      detail: formatApiErrorDetail(error, 'Failed to delete timeline label'),
       life: 3500
     })
   } finally {
@@ -640,7 +641,7 @@ const createTripWorkspace = async (tag) => {
     toast.add({
       severity: 'error',
       summary: 'Cannot Create Trip Plan',
-      detail: error.response?.data?.message || error.message || 'Failed to create plan from timeline label',
+      detail: formatApiErrorDetail(error, t('trips.managementPage.toasts.conversionFailedFallback')),
       life: 5000
     })
   }
@@ -695,7 +696,7 @@ const deleteTag = (tag) => {
         toast.add({
           severity: 'error',
           summary: 'Error',
-          detail: error.message || 'Failed to delete timeline label',
+          detail: formatApiErrorDetail(error, 'Failed to delete timeline label'),
           life: 3000
         })
       }
@@ -740,7 +741,7 @@ const bulkDelete = () => {
         toast.add({
           severity: 'error',
           summary: 'Error',
-          detail: error.message || 'Failed to delete timeline labels',
+          detail: formatApiErrorDetail(error, 'Failed to delete timeline labels'),
           life: 3000
         })
       }

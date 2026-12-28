@@ -449,11 +449,6 @@ const handleDemoLogin = async (persona) => {
 
 
 const getLoginErrorMessage = (error, formattedError) => {
-  // If the server provided a specific message, prioritize it
-  if (error.response?.data?.message) {
-    return error.response.data.message
-  }
-  
   // Login-specific error messages. The auth store rethrows a normalized error with no `response`,
   // so the status comes from formatError, which reads it from either shape.
   switch (formattedError.status) {
@@ -472,10 +467,6 @@ const getLoginErrorMessage = (error, formattedError) => {
 }
 
 const getDemoLoginErrorMessage = (error, formattedError) => {
-  if (error.response?.data?.message) {
-    return error.response.data.message
-  }
-
   switch (formattedError.status) {
     case 400:
       return t('auth.login.errors.chooseProfile')

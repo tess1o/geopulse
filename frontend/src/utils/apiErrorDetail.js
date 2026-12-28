@@ -27,11 +27,20 @@ export const formatViolationField = (field) => {
     .replace(/^./, char => char.toUpperCase())
 }
 
-const fallbackDetail = (data, error, fallback) => {
-  if (data?.detail) return data.detail
-  if (data?.title) return data.title
-  return error?.message || fallback || 'An unexpected error occurred'
-}
+/**
+ * The message of an error the app threw on purpose, e.g. `new Error(t('...'))`.
+ *
+ * Axios errors ("Network Error", "Request failed with status code N") and runtime errors (a TypeError
+ * from a malformed response) carry technical text, so their messages are never shown to users.
+ */
+const deliberateMessage = (error) => (
+  error instanceof Error && error.name === 'Error' && !error.isAxiosError && !error.response
+    ? error.message || null
+    : null
+)
+
+/** What explains the failure: the server's detail or title, or a deliberate message. Null when nothing does. */
+const explanation = (data, error) => data?.detail || data?.title || deliberateMessage(error)
 
 export const normalizeApiError = (error, fallback) => {
   if (error?.isApiError === true) {
@@ -39,6 +48,7 @@ export const normalizeApiError = (error, fallback) => {
   }
 
   const data = error?.response?.data || {}
+  const detail = explanation(data, error)
   return {
     isApiError: true,
     status: error?.response?.status ?? data?.status ?? null,
@@ -54,7 +64,9 @@ export const normalizeApiError = (error, fallback) => {
           detail: violation?.detail || violation?.message || null
         }))
       : [],
-    detail: fallbackDetail(data, error, fallback)
+    detail: detail || fallback || 'An unexpected error occurred',
+    // The detail is only the store's fallback, so a caller's own fallback (usually translated) reads better.
+    detailIsFallback: !detail
   }
 }
 
@@ -124,5 +136,5 @@ export const formatApiErrorDetail = (error, fallback) => {
       .filter(Boolean)
       .join('; ')
   }
-  return withErrorReference(problem.detail, error)
+  return withErrorReference(problem.detailIsFallback && fallback ? fallback : problem.detail, error)
 }

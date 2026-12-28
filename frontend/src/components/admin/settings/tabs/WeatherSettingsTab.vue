@@ -129,6 +129,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAdminStore } from '@/stores/admin'
 import { showDemoReadOnlyToast } from '@/utils/demoMode'
 import { parseSettingValue } from '@/utils/settingHelpers'
+import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -228,7 +229,7 @@ const processWeatherNow = async () => {
       detail: result.alreadyRunning ? t('adminProviderSettings.weatherSettingsTab.toasts.alreadyRunningDetail') : t('adminProviderSettings.weatherSettingsTab.toasts.processingRequestedDetail'), life: 4000 })
     await loadStatus()
   } catch (error) {
-    toast.add({ severity: 'error', summary: t('adminProviderSettings.weatherSettingsTab.toasts.unableToStart'), detail: error.message, life: 5000 })
+    toast.add({ severity: 'error', summary: t('adminProviderSettings.weatherSettingsTab.toasts.unableToStart'), detail: formatApiErrorDetail(error), life: 5000 })
   } finally { processingWeatherNow.value = false }
 }
 
@@ -297,7 +298,7 @@ const saveAllChanges = async () => {
     await reloadSettings()
     await loadStatus()
   } catch (error) {
-    toast.add({ severity: 'error', summary: t('adminProviderSettings.shared.saveFailed'), detail: error.message, life: 5000 })
+    toast.add({ severity: 'error', summary: t('adminProviderSettings.shared.saveFailed'), detail: formatApiErrorDetail(error), life: 5000 })
   } finally { isSaving.value = false }
 }
 const testConnection = async () => {
@@ -313,7 +314,7 @@ const testConnection = async () => {
     })
     await loadStatus()
   } catch (error) {
-    toast.add({ severity: 'error', summary: t('adminProviderSettings.shared.connectionFailed'), detail: error.message, life: 5000 })
+    toast.add({ severity: 'error', summary: t('adminProviderSettings.shared.connectionFailed'), detail: formatApiErrorDetail(error, t('adminProviderSettings.weatherSettingsTab.toasts.weatherUnreachable')), life: 5000 })
   } finally { testingConnection.value = false }
 }
 const numberMin = setting => setting.key === 'weather.ongoing.interval-minutes' ? 30 : 0
