@@ -45,8 +45,8 @@ class ValhallaMapMatchingProviderTest {
         ValhallaTraceRouteResponse response = new ValhallaTraceRouteResponse();
         ValhallaTraceRouteResponse.ValhallaGeometry primaryGeometry = new ValhallaTraceRouteResponse.ValhallaGeometry();
         primaryGeometry.setCoordinates(List.of(
-                List.of(25.612151, 49.540552),
-                List.of(25.597602, 49.544325)
+                List.of(-0.107849, 51.500552),
+                List.of(-0.122398, 51.504325)
         ));
         response.setGeometry(primaryGeometry);
 

@@ -1,7 +1,7 @@
 <template>
   <Card
     class="timeline-card timeline-card--overnight-data-gap"
-    :class="{ 'timeline-card--selected': isSelected }"
+    :class="{ 'timeline-card--selected': isSelected, 'timeline-card--likely-stay': dataGapItem.likelyPlaceName }"
     role="button"
     tabindex="0"
     :aria-pressed="isSelected"
@@ -35,7 +35,10 @@
 
     <template #subtitle>
       <div class="timeline-subtitle">
-        <span class="gap-label">📵 {{ t('timeline.dataGap.subtitle') }}</span>
+        <span v-if="dataGapItem.likelyPlaceName" class="gap-label">
+          📍 {{ t('timeline.dataGap.likelyStillAt', { place: dataGapItem.likelyPlaceName }) }}
+        </span>
+        <span v-else class="gap-label">📵 {{ t('timeline.dataGap.subtitle') }}</span>
       </div>
     </template>
 
@@ -46,7 +49,8 @@
       </div>
       <div class="overnight-data-gap-content">
         <p class="duration-detail">
-          📈 {{ t('timeline.dataGap.totalDuration') }} <span class="duration-value">{{ getGapDuration() }}</span>
+          📈 {{ dataGapItem.likelyPlaceName ? t('timeline.dataGap.noNewDataFor') : t('timeline.dataGap.totalDuration') }}
+          <span class="duration-value">{{ getGapDuration() }}</span>
         </p>
         <p class="duration-detail">
           ⏱️ {{ t('timeline.dataGap.onThisDay') }}
@@ -58,7 +62,7 @@
           :label="t('missingActivity.fillGap')" @click.stop="emit('reconstruct', dataGapItem)" />
 
         <!-- Help section for gap configuration guidance -->
-        <DataGapHelpSection :duration-seconds="gapDurationSeconds" />
+        <DataGapHelpSection v-if="!dataGapItem.likelyPlaceName" :duration-seconds="gapDurationSeconds" />
       </div>
     </template>
   </Card>
@@ -296,6 +300,11 @@ const handleNoteSaved = (note) => {
 .timeline-card--overnight-data-gap {
   background-color: var(--gp-timeline-card-gap);
   border-left: 4px solid var(--gp-warning-strong);
+}
+
+.timeline-card--likely-stay {
+  background-color: var(--gp-timeline-card-stay);
+  border-left-style: dashed;
 }
 
 .timeline-timestamp {

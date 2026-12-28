@@ -510,21 +510,21 @@ class StreamingTimelineProcessorTest {
             });
 
         List<GPSPoint> points = Arrays.asList(
-            createGpsPoint(Instant.parse("2026-07-12T09:06:46Z"), 49.547896, 25.595152, 0.0, 2.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:08:16Z"), 49.548400, 25.594169, 1.1111111111111112, 4.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:11:16Z"), 49.546935, 25.593016, 1.1111111111111112, 4.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:14:16Z"), 49.546136, 25.591888, 0.5555555555555556, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:17:16Z"), 49.546761, 25.589489, 0.8333333333333333, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:20:16Z"), 49.546368, 25.588111, 0.8333333333333333, 2.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:23:16Z"), 49.545500, 25.586527, 0.8333333333333333, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:26:16Z"), 49.546474, 25.584697, 0.8333333333333333, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:29:16Z"), 49.547252, 25.583258, 0.8333333333333333, 8.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:32:16Z"), 49.548312, 25.581359, 0.8333333333333333, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:35:16Z"), 49.548410, 25.581285, 0.0, 6.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:36:46Z"), 49.548586, 25.581334, 0.0, 3.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:39:46Z"), 49.548581, 25.581312, 0.0, 6.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:42:46Z"), 49.548586, 25.581316, 0.0, 7.0),
-            createGpsPoint(Instant.parse("2026-07-12T09:45:46Z"), 49.548580, 25.581321, 0.0, 10.0)
+            createGpsPoint(Instant.parse("2026-07-12T09:06:46Z"), 51.507896, -0.124848, 0.0, 2.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:08:16Z"), 51.508400, -0.125831, 1.1111111111111112, 4.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:11:16Z"), 51.506935, -0.126984, 1.1111111111111112, 4.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:14:16Z"), 51.506136, -0.128112, 0.5555555555555556, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:17:16Z"), 51.506761, -0.130511, 0.8333333333333333, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:20:16Z"), 51.506368, -0.131889, 0.8333333333333333, 2.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:23:16Z"), 51.505500, -0.133473, 0.8333333333333333, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:26:16Z"), 51.506474, -0.135303, 0.8333333333333333, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:29:16Z"), 51.507252, -0.136742, 0.8333333333333333, 8.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:32:16Z"), 51.508312, -0.138641, 0.8333333333333333, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:35:16Z"), 51.508410, -0.138715, 0.0, 6.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:36:46Z"), 51.508586, -0.138666, 0.0, 3.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:39:46Z"), 51.508581, -0.138688, 0.0, 6.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:42:46Z"), 51.508586, -0.138684, 0.0, 7.0),
+            createGpsPoint(Instant.parse("2026-07-12T09:45:46Z"), 51.508580, -0.138679, 0.0, 10.0)
         );
 
         List<TimelineEvent> events = processor.processPoints(points, walkingConfig, testUserId);
@@ -644,15 +644,15 @@ class StreamingTimelineProcessorTest {
             });
 
         List<GPSPoint> points = Arrays.asList(
-            createGpsPoint(Instant.parse("2026-06-29T15:00:00Z"), 49.5500, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:01:00Z"), 49.5520, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:02:00Z"), 49.5540, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:03:00Z"), 49.5560, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:04:00Z"), 49.5580, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:05:00Z"), 49.5600, 25.6000, 2.5, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T15:06:00Z"), 49.5605, 25.6000, 1.4, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T15:07:00Z"), 49.5605, 25.6020, 1.4, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T15:08:00Z"), 49.5605, 25.6040, 1.4, 15.0, false)
+            createGpsPoint(Instant.parse("2026-06-29T15:00:00Z"), 51.5100, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:01:00Z"), 51.5120, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:02:00Z"), 51.5140, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:03:00Z"), 51.5160, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:04:00Z"), 51.5180, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:05:00Z"), 51.5200, -0.1200, 2.5, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T15:06:00Z"), 51.5205, -0.1200, 1.4, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T15:07:00Z"), 51.5205, -0.1180, 1.4, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T15:08:00Z"), 51.5205, -0.1160, 1.4, 15.0, false)
         );
 
         List<TimelineEvent> events = processor.processPoints(points, boatConfig, testUserId);
@@ -704,18 +704,18 @@ class StreamingTimelineProcessorTest {
             });
 
         List<GPSPoint> points = Arrays.asList(
-            createGpsPoint(Instant.parse("2026-06-25T18:17:41Z"), 49.569005, 25.573084, 2.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:19:11Z"), 49.567381, 25.573826, 6.0, 4.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:21:43Z"), 49.564925, 25.575779, 9.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:24:43Z"), 49.561541, 25.578912, 9.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:28:11Z"), 49.557881, 25.582067, 10.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:31:11Z"), 49.554735, 25.586510, 6.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:32:41Z"), 49.554557, 25.586770, 0.0, 7.0, false),
-            createGpsPoint(Instant.parse("2026-06-25T18:34:11Z"), 49.554158, 25.586638, 8.0, 5.0, true),
-            createGpsPoint(Instant.parse("2026-06-25T18:35:41Z"), 49.553263, 25.586580, 1.0, 4.0, false),
-            createGpsPoint(Instant.parse("2026-06-25T18:38:41Z"), 49.552932, 25.588299, 4.0, 5.0, false),
-            createGpsPoint(Instant.parse("2026-06-25T18:41:41Z"), 49.552799, 25.591423, 5.0, 2.0, false),
-            createGpsPoint(Instant.parse("2026-06-25T18:44:41Z"), 49.552350, 25.594869, 4.0, 4.0, false)
+            createGpsPoint(Instant.parse("2026-06-25T18:17:41Z"), 51.529005, -0.146916, 2.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:19:11Z"), 51.527381, -0.146174, 6.0, 4.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:21:43Z"), 51.524925, -0.144221, 9.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:24:43Z"), 51.521541, -0.141088, 9.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:28:11Z"), 51.517881, -0.137933, 10.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:31:11Z"), 51.514735, -0.133490, 6.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:32:41Z"), 51.514557, -0.133230, 0.0, 7.0, false),
+            createGpsPoint(Instant.parse("2026-06-25T18:34:11Z"), 51.514158, -0.133362, 8.0, 5.0, true),
+            createGpsPoint(Instant.parse("2026-06-25T18:35:41Z"), 51.513263, -0.133420, 1.0, 4.0, false),
+            createGpsPoint(Instant.parse("2026-06-25T18:38:41Z"), 51.512932, -0.131701, 4.0, 5.0, false),
+            createGpsPoint(Instant.parse("2026-06-25T18:41:41Z"), 51.512799, -0.128577, 5.0, 2.0, false),
+            createGpsPoint(Instant.parse("2026-06-25T18:44:41Z"), 51.512350, -0.125131, 4.0, 4.0, false)
         );
 
         List<TimelineEvent> events = processor.processPoints(points, boatConfig, testUserId);
@@ -762,14 +762,14 @@ class StreamingTimelineProcessorTest {
             });
 
         List<GPSPoint> points = Arrays.asList(
-            createGpsPoint(Instant.parse("2026-06-29T16:00:00Z"), 49.5500, 25.6000, 8.0, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T16:01:00Z"), 49.5520, 25.6000, 8.0, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T16:02:00Z"), 49.5540, 25.6000, 8.0, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T16:03:00Z"), 49.5560, 25.6000, 8.0, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T16:04:00Z"), 49.5580, 25.6000, 8.0, 15.0, true),
-            createGpsPoint(Instant.parse("2026-06-29T16:05:00Z"), 49.5600, 25.6000, 8.0, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T16:06:00Z"), 49.5620, 25.6000, 8.0, 15.0, false),
-            createGpsPoint(Instant.parse("2026-06-29T16:07:00Z"), 49.5640, 25.6000, 8.0, 15.0, false)
+            createGpsPoint(Instant.parse("2026-06-29T16:00:00Z"), 51.5100, -0.1200, 8.0, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T16:01:00Z"), 51.5120, -0.1200, 8.0, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T16:02:00Z"), 51.5140, -0.1200, 8.0, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T16:03:00Z"), 51.5160, -0.1200, 8.0, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T16:04:00Z"), 51.5180, -0.1200, 8.0, 15.0, true),
+            createGpsPoint(Instant.parse("2026-06-29T16:05:00Z"), 51.5200, -0.1200, 8.0, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T16:06:00Z"), 51.5220, -0.1200, 8.0, 15.0, false),
+            createGpsPoint(Instant.parse("2026-06-29T16:07:00Z"), 51.5240, -0.1200, 8.0, 15.0, false)
         );
 
         List<TimelineEvent> events = processor.processPoints(points, boatConfig, testUserId);

@@ -1,0 +1,159 @@
+name: iOS CI
+
+# Runs only when the iOS app changes; backend and frontend changes go through PR CI.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - '!ios/**.md'
+      - '.github/workflows/ios-ci.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - '!ios/**.md'
+      - '.github/workflows/ios-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: Swift Format
+    runs-on: xcode-27
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # The swift-format of the Xcode the app is built with; ios/.swift-format holds the rules.
+      - name: Check formatting
+        run: |
+          xcrun swift-format --version
+          xcrun swift-format lint --strict --configuration ios/.swift-format --recursive \
+            ios/GeoPulse ios/GeoPulseTests ios/TrackerCore/Sources ios/TrackerCore/Tests ios/TrackerCore/Package.swift
+
+  trackercore-tests:
+    name: TrackerCore Unit Tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios/TrackerCore
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v6
+        with:
+          path: ios/TrackerCore/.build
+          key: ${{ runner.os }}-trackercore-${{ hashFiles('ios/TrackerCore/Package.swift', 'ios/TrackerCore/**/*.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-trackercore-
+
+      # The *LiveTests skip themselves without GEOPULSE_LIVE_URL, so no server is needed here.
+      - name: Run TrackerCore tests
+        run: swift test --parallel --xunit-output .build/test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trackercore-test-results
+          path: ios/TrackerCore/.build/test-results*.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  app:
+    name: iOS App Build and Unit Tests (Simulator)
+    runs-on: xcode-27
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E '^\s+iPhone' | head -5
+
+      - name: Cache Swift packages
+        uses: actions/cache@v6
+        with:
+          path: ios/build/SourcePackages
+          key: ${{ runner.os }}-ios-spm-${{ hashFiles('ios/GeoPulse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-ios-spm-
+
+      # No signing in CI: a simulator build needs no team, and Local.xcconfig is git-ignored.
+      # -quiet keeps only warnings and errors in the log; xcodebuild's exit code fails the step.
+      - name: Build GeoPulse for the simulator
+        run: |
+          xcodebuild build \
+            -project ios/GeoPulse.xcodeproj \
+            -scheme GeoPulse \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/build/DerivedData \
+            -clonedSourcePackagesDirPath ios/build/SourcePackages \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet
+
+      - name: Run the app's unit tests
+        env:
+          DERIVED_DATA: ios/build/DerivedData   # the build above, not a second one
+        run: ios/scripts/test-app.sh
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: geopulse-app-test-results
+          path: ios/build/GeoPulseTests.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  smoke:
+    name: Simulator Smoke Test
+    runs-on: xcode-27
+    timeout-minutes: 30
+    # After the build and unit tests: the smoke test is the slow end-to-end check (about 4 minutes of tracking).
+    needs: [app]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # A new simulator, deleted afterwards; the app records against a local mock of the upload API and the run fails
+      # when no heartbeat or no moving point reached it.
+      - name: Track in the simulator
+        shell: bash   # -eo pipefail: the script's exit code, not tee's
+        run: |
+          mkdir -p ios/build
+          ios/scripts/simulator-smoke-test.sh 2>&1 | tee ios/build/smoke-test.log
+
+      - name: Upload the smoke test log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-smoke-test-log
+          path: ios/build/smoke-test.log
+          retention-days: 7

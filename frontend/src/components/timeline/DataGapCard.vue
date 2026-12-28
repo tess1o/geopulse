@@ -1,7 +1,7 @@
 <template>
   <Card
     class="timeline-card timeline-card--data-gap"
-    :class="{ 'timeline-card--selected': isSelected }"
+    :class="{ 'timeline-card--selected': isSelected, 'timeline-card--likely-stay': dataGapItem.likelyPlaceName }"
     role="button"
     tabindex="0"
     :aria-pressed="isSelected"
@@ -40,7 +40,10 @@
 
     <template #subtitle>
       <div class="timeline-subtitle">
-        ❓ {{ t('timeline.dataGap.subtitle') }}
+        <template v-if="dataGapItem.likelyPlaceName">
+          📍 {{ t('timeline.dataGap.likelyStillAt', { place: dataGapItem.likelyPlaceName }) }}
+        </template>
+        <template v-else>❓ {{ t('timeline.dataGap.subtitle') }}</template>
       </div>
     </template>
 
@@ -50,12 +53,12 @@
           :read-only="readOnly" @history="emit('show-edit-history', dataGapItem)" />
       </div>
       <div class="data-gap-content">
-        <p class="gap-detail">
+        <p v-if="!dataGapItem.likelyPlaceName" class="gap-detail">
           📅 {{ t('timeline.dataGap.endTimeLabel') }}
           <span class="detail-value">{{ formattedEndTime }}</span>
         </p>
         <p class="gap-detail">
-          ⏱️ {{ t('timeline.dataGap.durationLabel') }}
+          ⏱️ {{ dataGapItem.likelyPlaceName ? t('timeline.dataGap.noNewDataFor') : t('timeline.dataGap.durationLabel') }}
           <span class="detail-value">{{ formatDuration(dataGapItem.durationSeconds) }}</span>
         </p>
 
@@ -64,7 +67,7 @@
           :label="t('missingActivity.fillGap')" @click.stop="emit('reconstruct', dataGapItem)" />
 
         <!-- Help section for gap configuration guidance -->
-        <DataGapHelpSection :duration-seconds="dataGapItem.durationSeconds" />
+        <DataGapHelpSection v-if="!dataGapItem.likelyPlaceName" :duration-seconds="dataGapItem.durationSeconds" />
       </div>
     </template>
   </Card>
@@ -284,6 +287,11 @@ const formattedEndTime = computed(() => {
 .timeline-card--data-gap {
   background-color: var(--gp-timeline-card-gap);
   border-left: 4px solid var(--gp-warning);
+}
+
+.timeline-card--likely-stay {
+  background-color: var(--gp-timeline-card-stay);
+  border-left-style: dashed;
 }
 
 .timeline-timestamp {

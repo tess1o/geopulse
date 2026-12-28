@@ -208,6 +208,8 @@ export default {
         fallbackAlt: 'Photo'
     },
     dataGap: {
+        likelyStillAt: 'Likely still at {place}',
+        noNewDataFor: 'No new data for:',
         subtitle: 'Data Gap - Unknown Activity',
         endTimeLabel: 'End Time:',
         durationLabel: 'Duration:',

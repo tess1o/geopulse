@@ -205,6 +205,8 @@ export default {
         fallbackAlt: 'Foto'
     },
     dataGap: {
+        likelyStillAt: 'Waarschijnlijk nog bij {place}',
+        noNewDataFor: 'Zonder nieuwe gegevens:',
         subtitle: 'Datagap - Onbekende activiteit',
         endTimeLabel: 'Eindtijd:',
         durationLabel: 'Duur:',

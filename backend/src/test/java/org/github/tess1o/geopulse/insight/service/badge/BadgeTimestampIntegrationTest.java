@@ -134,8 +134,8 @@ class BadgeTimestampIntegrationTest {
         trip.setDistanceMeters(distanceMeters);
         trip.setTripDuration(durationSeconds);
         trip.setMovementType(movementType);
-        trip.setStartPoint(GeoUtils.createPoint(25.595304, 49.550959));
-        trip.setEndPoint(GeoUtils.createPoint(25.595555, 49.547470));
+        trip.setStartPoint(GeoUtils.createPoint(-0.124696, 51.510959));
+        trip.setEndPoint(GeoUtils.createPoint(-0.124445, 51.507470));
         trip.setLastUpdated(Instant.now());
         trip.setCreatedAt(Instant.now());
         entityManager.persist(trip);
@@ -145,7 +145,7 @@ class BadgeTimestampIntegrationTest {
         GpsPointEntity point = new GpsPointEntity();
         point.setUser(testUser);
         point.setTimestamp(timestamp);
-        point.setCoordinates(GeoUtils.createPoint(25.595304, 49.550959));
+        point.setCoordinates(GeoUtils.createPoint(-0.124696, 51.510959));
         point.setSourceType(GpsSourceType.OWNTRACKS);
         point.setCreatedAt(Instant.now());
         entityManager.persist(point);

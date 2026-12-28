@@ -90,7 +90,7 @@ class GpsGlitchAtStayIntegrationTest {
                 .tripArrivalDetectionMinDurationSeconds(60)
                 .tripSustainedStopMinDurationSeconds(70)
                 .build());
-        double[] home = track.place(49.54715989, 25.59589803);
+        double[] home = track.place(51.50715989, -0.12410197);
         favoriteLocationService.addFavorite(userId, new AddPointToFavoritesDto("Home", home[0], home[1]));
         return userId;
     }
@@ -100,17 +100,17 @@ class GpsGlitchAtStayIntegrationTest {
         List<OwnTracksLocationMessage> messages = new ArrayList<>();
         Instant time = Instant.parse("2026-10-24T04:00:05Z");
         for (; time.isBefore(Instant.parse("2026-10-24T05:52:00Z")); time = time.plusSeconds(150)) {
-            messages.add(point(track, 49.547084, 25.595885, time, 5.0, 0.0));
+            messages.add(point(track, 51.507084, -0.124115, time, 5.0, 0.0));
         }
-        messages.add(point(track, 49.547036, 25.595853, Instant.parse("2026-10-24T05:52:05Z"), 23.0, 0.0));
-        messages.add(point(track, 49.547036, 25.595821, Instant.parse("2026-10-24T05:54:35Z"), 10.0, 9.0));
-        messages.add(point(track, 49.547147, 25.596000, Instant.parse("2026-10-24T05:57:00Z"), 22.0, null));
+        messages.add(point(track, 51.507036, -0.124147, Instant.parse("2026-10-24T05:52:05Z"), 23.0, 0.0));
+        messages.add(point(track, 51.507036, -0.124179, Instant.parse("2026-10-24T05:54:35Z"), 10.0, 9.0));
+        messages.add(point(track, 51.507147, -0.124000, Instant.parse("2026-10-24T05:57:00Z"), 22.0, null));
         // The glitch: 71 m away, then back home, both at the same second
-        messages.add(point(track, 49.546539, 25.595244, GLITCH, 42.0, null));
-        messages.add(point(track, 49.547054, 25.595884, GLITCH, 17.0, null));
+        messages.add(point(track, 51.506539, -0.124756, GLITCH, 42.0, null));
+        messages.add(point(track, 51.507054, -0.124116, GLITCH, 17.0, null));
         for (time = Instant.parse("2026-10-24T05:59:35Z"); time.isBefore(Instant.parse("2026-10-24T07:00:00Z"));
              time = time.plusSeconds(150)) {
-            messages.add(point(track, 49.547094, 25.595934, time, 8.0, null));
+            messages.add(point(track, 51.507094, -0.124066, time, 8.0, null));
         }
         return messages;
     }

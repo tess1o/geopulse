@@ -10,6 +10,7 @@ import org.github.tess1o.geopulse.streaming.model.shared.MovementTypeSource;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Timeline responses without entity graphs or dirty-checking snapshots. */
@@ -100,6 +101,24 @@ public class TimelineReadRepository {
                     dto.setExplanation(explanation(row));
                     return dto;
                 }).toList();
+    }
+
+    /**
+     * The place of the latest stay starting before {@code time}, or empty when a trip started after it: then the user
+     * was on the way somewhere, not at that place.
+     */
+    public Optional<String> findPlaceOfStayBefore(UUID userId, Instant time) {
+        return entityManager.createQuery("""
+                select s.locationName from TimelineStayEntity s
+                where s.user.id = :userId and s.locationName is not null
+                    and s.timestamp = (select max(l.timestamp) from TimelineStayEntity l
+                        where l.user.id = :userId and l.timestamp <= :time)
+                    and not exists (select 1 from TimelineTripEntity t
+                        where t.user.id = :userId and t.timestamp <= :time and t.timestamp > s.timestamp)
+                """, String.class)
+                .setParameter("userId", userId).setParameter("time", time)
+                .setMaxResults(1)
+                .getResultStream().findFirst();
     }
 
     @SuppressWarnings("unchecked")

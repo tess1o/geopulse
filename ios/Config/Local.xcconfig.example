@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (git-ignored).
+// Team ID: Xcode → Settings → Accounts → your Apple ID → the team's "Team ID",
+// or developer.apple.com → Membership details.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Bundle IDs are global. With a free (Personal Team) account, pick one nobody else uses.
+PRODUCT_BUNDLE_IDENTIFIER = org.github.tess1o.geopulse.ios

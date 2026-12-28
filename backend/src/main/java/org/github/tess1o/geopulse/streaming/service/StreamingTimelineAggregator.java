@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 @Slf4j
 public class StreamingTimelineAggregator {
+    /** How long after the last point the user is still assumed to be where they stayed: a night without points. */
+    private static final Duration LIKELY_PLACE_MAX_AGE = Duration.ofHours(12);
+
     @jakarta.inject.Inject
     StreamingDataGapService dataGapService;
 
@@ -228,12 +231,23 @@ public class StreamingTimelineAggregator {
             attachEditCounts("DATA_GAP", timeline.getDataGaps().stream().map(TimelineDataGapDTO::getId).toList(),
                     counts -> timeline.getDataGaps().forEach(gap -> gap.setActiveEditCount(
                             counts.getOrDefault(gap.getId(), 0))));
+            // Only for the owner: the stay may be outside the range a viewer is allowed to see.
+            timeline.getDataGaps().stream().filter(TimelineDataGapDTO::isOngoing)
+                    .forEach(gap -> addLikelyPlace(userId, gap));
         }
 
         log.debug("Retrieved {} stays, {} trips, {} data gaps",
                 timeline.getStaysCount(), timeline.getTripsCount(), timeline.getDataGapsCount());
 
         return timeline;
+    }
+
+    /** A phone that is not moving may send nothing for hours: name the place of the stay the ongoing gap follows. */
+    private void addLikelyPlace(UUID userId, TimelineDataGapDTO gap) {
+        if (gap.getStartTime().plus(LIKELY_PLACE_MAX_AGE).isAfter(Instant.now())) {
+            timelineReadRepository.findPlaceOfStayBefore(userId, gap.getStartTime())
+                    .ifPresent(gap::setLikelyPlaceName);
+        }
     }
 
     private void attachEditCounts(String targetType, List<Long> ids, Consumer<Map<Long, Integer>> consumer) {

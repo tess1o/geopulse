@@ -112,7 +112,7 @@ class FriendshipRepositoryIntegrationTest {
         GpsPointEntity gpsPoint = new GpsPointEntity();
         gpsPoint.setUser(user);
         gpsPoint.setTimestamp(timestamp);
-        gpsPoint.setCoordinates(GeoUtils.createPoint(25.595304, 49.550959));
+        gpsPoint.setCoordinates(GeoUtils.createPoint(-0.124696, 51.510959));
         gpsPoint.setBattery(battery);
         gpsPoint.setAccuracy(12.5);
         gpsPoint.setSourceType(GpsSourceType.OWNTRACKS);

@@ -59,33 +59,33 @@ class GeoapifyResponseAdapterTest {
         adapter.countryMapper = identityCountryMapper();
 
         GeoapifyResponse.Result properties = new GeoapifyResponse.Result();
-        properties.setFormatted("Ternopil Oblast, Ukraine");
-        properties.setCity("Ternopil");
-        properties.setCountry("Ukraine");
+        properties.setFormatted("Greater London, United Kingdom");
+        properties.setCity("London");
+        properties.setCountry("United Kingdom");
 
         GeoapifyResponse.Geometry geometry = new GeoapifyResponse.Geometry();
         geometry.setType("Point");
-        geometry.setCoordinates(List.of(25.56069945, 49.54139765));
+        geometry.setCoordinates(List.of(-0.15930055, 51.50139765));
 
         GeoapifyResponse.Feature feature = new GeoapifyResponse.Feature();
         feature.setProperties(properties);
         feature.setGeometry(geometry);
-        feature.setBbox(List.of(25.55, 49.53, 25.57, 49.55));
+        feature.setBbox(List.of(-0.17, 51.49, -0.15, 51.51));
 
         GeoapifyResponse response = new GeoapifyResponse();
         response.setFeatures(List.of(feature));
 
         FormattableGeocodingResult result = adapter.adapt(
                 response,
-                GeoUtils.createPoint(25.56069945, 49.54139765),
+                GeoUtils.createPoint(-0.15930055, 51.50139765),
                 "Geoapify");
 
         assertThat(result.getProviderName()).isEqualTo("Geoapify");
-        assertThat(result.getFormattedDisplayName()).isEqualTo("Ternopil Oblast, Ukraine");
-        assertThat(result.getCity()).isEqualTo("Ternopil");
-        assertThat(result.getCountry()).isEqualTo("Ukraine");
-        assertThat(result.getResultCoordinates().getX()).isEqualTo(25.56069945);
-        assertThat(result.getResultCoordinates().getY()).isEqualTo(49.54139765);
+        assertThat(result.getFormattedDisplayName()).isEqualTo("Greater London, United Kingdom");
+        assertThat(result.getCity()).isEqualTo("London");
+        assertThat(result.getCountry()).isEqualTo("United Kingdom");
+        assertThat(result.getResultCoordinates().getX()).isEqualTo(-0.15930055);
+        assertThat(result.getResultCoordinates().getY()).isEqualTo(51.50139765);
         assertThatObject(result.getBoundingBox()).isNotNull();
     }
 

@@ -64,12 +64,12 @@ class MapMatchingServiceChunkingTest {
     void rejectsTinyMatchedFragmentsForLongContinuousTrip() {
         MapMatchingService service = serviceWithQualityConfig();
         List<MapMatchingPointDTO> input = List.of(
-                point("2026-08-23T10:00:00Z", 25.60, 49.55),
+                point("2026-08-23T10:00:00Z", -0.12, 51.51),
                 point("2026-08-23T10:30:00Z", 25.90, 49.35),
                 point("2026-08-23T11:00:00Z", 26.20, 49.25)
         );
         List<List<MapMatchedPointDTO>> fragments = List.of(
-                List.of(matched(25.60, 49.55), matched(25.61, 49.55)),
+                List.of(matched(-0.12, 51.51), matched(-0.11, 51.51)),
                 List.of(matched(26.19, 49.25), matched(26.20, 49.25))
         );
 
@@ -80,12 +80,12 @@ class MapMatchingServiceChunkingTest {
     void acceptsContinuousMatchedGeometryForLongTrip() {
         MapMatchingService service = serviceWithQualityConfig();
         List<MapMatchingPointDTO> input = List.of(
-                point("2026-08-23T10:00:00Z", 25.60, 49.55),
+                point("2026-08-23T10:00:00Z", -0.12, 51.51),
                 point("2026-08-23T10:30:00Z", 25.90, 49.35),
                 point("2026-08-23T11:00:00Z", 26.20, 49.25)
         );
         List<List<MapMatchedPointDTO>> matched = List.of(List.of(
-                matched(25.60, 49.55),
+                matched(-0.12, 51.51),
                 matched(25.90, 49.35),
                 matched(26.20, 49.25)
         ));

@@ -167,8 +167,8 @@ class GoogleTimelineImportStrategyTest {
         // Should have multiple interpolated points for the visit (90 minutes = 18 points at 5-minute intervals + end point)
         assertTrue(importedPoints.size() >= 2, "Visit should generate multiple interpolated points");
         // Verify all points have the same coordinates (stationary visit)
-        double expectedLat = 49.547321;
-        double expectedLng = 25.596540;
+        double expectedLat = 51.507321;
+        double expectedLng = -0.123460;
         for (GpsPointEntity point : importedPoints) {
             assertEquals(expectedLat, point.getLatitude(), 0.000001, "Visit latitude should match");
             assertEquals(expectedLng, point.getLongitude(), 0.000001, "Visit longitude should match");
@@ -305,8 +305,8 @@ class GoogleTimelineImportStrategyTest {
         record.setEndTime(Instant.now().minus(2, ChronoUnit.HOURS).minus(30, ChronoUnit.MINUTES));
         GoogleTimelineActivity activity = new GoogleTimelineActivity();
         activity.setProbability("0.986925");
-        activity.setStart("geo:49.547223,25.596034");
-        activity.setEnd("geo:49.547197,25.596019");
+        activity.setStart("geo:51.507223,-0.123966");
+        activity.setEnd("geo:51.507197,-0.123981");
         activity.setDistanceMeters("4340.700195");
         GoogleTimelineActivityCandidate candidate = new GoogleTimelineActivityCandidate();
         candidate.setType("in passenger vehicle");
@@ -326,7 +326,7 @@ class GoogleTimelineImportStrategyTest {
         candidate.setProbability("0.616064");
         candidate.setSemanticType("Searched Address");
         candidate.setPlaceID("ChIJiyxE8rE2MEcRsPnfTWjOrTs");
-        candidate.setPlaceLocation("geo:49.547321,25.596540");
+        candidate.setPlaceLocation("geo:51.507321,-0.123460");
         visit.setTopCandidate(candidate);
         record.setVisit(visit);
         return record;
@@ -337,10 +337,10 @@ class GoogleTimelineImportStrategyTest {
         record.setEndTime(Instant.now().minus(30, ChronoUnit.MINUTES));
         GoogleTimelinePath[] path = new GoogleTimelinePath[10];
         String[] geoPoints = {
-            "geo:49.547060,25.595861", "geo:49.547696,25.595886", "geo:49.547253,25.596003",
-            "geo:49.546880,25.598610", "geo:49.549219,25.597159", "geo:49.553510,25.599488",
-            "geo:49.556324,25.598566", "geo:49.561016,25.594819", "geo:49.564105,25.592134",
-            "geo:49.565281,25.587533"
+            "geo:51.507060,-0.124139", "geo:51.507696,-0.124114", "geo:51.507253,-0.123997",
+            "geo:51.506880,-0.121390", "geo:51.509219,-0.122841", "geo:51.513510,-0.120512",
+            "geo:51.516324,-0.121434", "geo:51.521016,-0.125181", "geo:51.524105,-0.127866",
+            "geo:51.525281,-0.132467"
         };
         String[] offsets = {"79", "82", "83", "90", "91", "92", "93", "94", "95", "97"};
         for (int i = 0; i < path.length; i++) {
@@ -614,10 +614,10 @@ class GoogleTimelineImportStrategyTest {
             // Verify basic data integrity
             assertNotNull(point.getTimestamp(), "Timestamp should not be null");
             assertNotNull(point.getCoordinates(), "Coordinates should not be null");
-            assertTrue(point.getLatitude() > 49.0 && point.getLatitude() < 50.0,
-                    "Latitude should be in expected range (Ukraine)");
-            assertTrue(point.getLongitude() > 25.0 && point.getLongitude() < 26.0,
-                    "Longitude should be in expected range (Ukraine)");
+            assertTrue(point.getLatitude() > 51.0 && point.getLatitude() < 52.0,
+                    "Latitude should be in expected range (London)");
+            assertTrue(point.getLongitude() > -1.0 && point.getLongitude() < 0.0,
+                    "Longitude should be in expected range (London)");
             // Verify source type
             assertEquals(GpsSourceType.GOOGLE_TIMELINE, point.getSourceType(),
                     "Source type should be GOOGLE_TIMELINE");

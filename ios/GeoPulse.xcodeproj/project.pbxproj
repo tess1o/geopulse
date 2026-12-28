@@ -1,0 +1,426 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		6E000000000000000000000D /* TrackerCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6E000000000000000000000F /* TrackerCore */; };
+		6E0000000000000000000017 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 6E0000000000000000000019 /* MapLibre */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6E000000000000000000001B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6E0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6E0000000000000000000009;
+			remoteInfo = GeoPulse;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		6E0000000000000000000005 /* GeoPulse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GeoPulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E0000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		6E0000000000000000000007 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		6E000000000000000000001A /* GeoPulseTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GeoPulseTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		6E0000000000000000000008 /* GeoPulse */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GeoPulse;
+			sourceTree = "<group>";
+		};
+		6E000000000000000000001C /* GeoPulseTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GeoPulseTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6E000000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6E000000000000000000000D /* TrackerCore in Frameworks */,
+				6E0000000000000000000017 /* MapLibre in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E000000000000000000001D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		6E0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				6E0000000000000000000008 /* GeoPulse */,
+				6E000000000000000000001C /* GeoPulseTests */,
+				6E0000000000000000000004 /* Config */,
+				6E0000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6E0000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6E0000000000000000000005 /* GeoPulse.app */,
+				6E000000000000000000001A /* GeoPulseTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6E0000000000000000000004 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				6E0000000000000000000006 /* Info.plist */,
+				6E0000000000000000000007 /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6E0000000000000000000009 /* GeoPulse */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E0000000000000000000011 /* Build configuration list for PBXNativeTarget "GeoPulse" */;
+			buildPhases = (
+				6E000000000000000000000A /* Sources */,
+				6E000000000000000000000B /* Frameworks */,
+				6E000000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6E0000000000000000000008 /* GeoPulse */,
+			);
+			name = GeoPulse;
+			packageProductDependencies = (
+				6E000000000000000000000F /* TrackerCore */,
+				6E0000000000000000000019 /* MapLibre */,
+			);
+			productName = GeoPulse;
+			productReference = 6E0000000000000000000005 /* GeoPulse.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6E000000000000000000001E /* GeoPulseTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E000000000000000000001F /* Build configuration list for PBXNativeTarget "GeoPulseTests" */;
+			buildPhases = (
+				6E0000000000000000000020 /* Sources */,
+				6E000000000000000000001D /* Frameworks */,
+				6E0000000000000000000021 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6E0000000000000000000022 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6E000000000000000000001C /* GeoPulseTests */,
+			);
+			name = GeoPulseTests;
+			packageProductDependencies = (
+			);
+			productName = GeoPulseTests;
+			productReference = 6E000000000000000000001A /* GeoPulseTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6E0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					6E0000000000000000000009 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					6E000000000000000000001E = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 6E0000000000000000000009;
+					};
+				};
+			};
+			buildConfigurationList = 6E0000000000000000000010 /* Build configuration list for PBXProject "GeoPulse" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6E0000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6E000000000000000000000E /* XCLocalSwiftPackageReference "TrackerCore" */,
+				6E0000000000000000000018 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6E0000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6E0000000000000000000009 /* GeoPulse */,
+				6E000000000000000000001E /* GeoPulseTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6E000000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E0000000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6E000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E0000000000000000000020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6E0000000000000000000022 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6E0000000000000000000009 /* GeoPulse */;
+			targetProxy = 6E000000000000000000001B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6E0000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		6E0000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6E0000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6E0000000000000000000007 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GeoPulse;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "GeoPulse connects to your GeoPulse server when it runs on your local network.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "GeoPulse records your location in the background, including a point every few minutes while you stay in one place, and sends it to your own GeoPulse server. Choose Always so your timeline has no gaps.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GeoPulse records your location to build your timeline on your own GeoPulse server.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6E0000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6E0000000000000000000007 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GeoPulse;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "GeoPulse connects to your GeoPulse server when it runs on your local network.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "GeoPulse records your location in the background, including a point every few minutes while you stay in one place, and sends it to your own GeoPulse server. Choose Always so your timeline has no gaps.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GeoPulse records your location to build your timeline on your own GeoPulse server.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6E0000000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6E0000000000000000000007 /* Signing.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.github.tess1o.geopulse.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GeoPulse.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GeoPulse";
+			};
+			name = Debug;
+		};
+		6E0000000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6E0000000000000000000007 /* Signing.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.github.tess1o.geopulse.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GeoPulse.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GeoPulse";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6E0000000000000000000010 /* Build configuration list for PBXProject "GeoPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E0000000000000000000012 /* Debug */,
+				6E0000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E0000000000000000000011 /* Build configuration list for PBXNativeTarget "GeoPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E0000000000000000000014 /* Debug */,
+				6E0000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E000000000000000000001F /* Build configuration list for PBXNativeTarget "GeoPulseTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E0000000000000000000023 /* Debug */,
+				6E0000000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6E000000000000000000000E /* XCLocalSwiftPackageReference "TrackerCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TrackerCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6E0000000000000000000018 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6E000000000000000000000F /* TrackerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6E000000000000000000000E /* XCLocalSwiftPackageReference "TrackerCore" */;
+			productName = TrackerCore;
+		};
+		6E0000000000000000000019 /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6E0000000000000000000018 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 6E0000000000000000000001 /* Project object */;
+}

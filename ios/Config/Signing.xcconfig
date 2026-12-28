@@ -1,0 +1,7 @@
+// Signing for installing on your own iPhone.
+// Don't edit this file: copy Local.xcconfig.example to Local.xcconfig (git-ignored) and set your values there.
+
+PRODUCT_BUNDLE_IDENTIFIER = org.github.tess1o.geopulse.ios
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

@@ -80,8 +80,8 @@ class TraccarPositionTest {
                     "deviceTime": "2026-03-09T13:59:50.005+00:00",
                     "fixTime": "2026-03-09T13:59:50.005+00:00",
                     "valid": true,
-                    "latitude": 49.54708405872899,
-                    "longitude": 25.59591655700441,
+                    "latitude": 51.50708405872899,
+                    "longitude": -0.12408344299559,
                     "altitude": 306.74,
                     "speed": 0.0,
                     "course": 0.0,
@@ -94,8 +94,8 @@ class TraccarPositionTest {
                     "id": 1,
                     "attributes": {
                       "motionTime": 1773064411006,
-                      "motionLat": 49.54708398244619,
-                      "motionLon": 25.59591653224464
+                      "motionLat": 51.50708398244619,
+                      "motionLon": -0.12408346775536
                     },
                     "groupId": 0,
                     "calendarId": 0,
@@ -120,8 +120,8 @@ class TraccarPositionTest {
         assertNotNull(data);
         assertNotNull(data.getPosition());
         assertNotNull(data.getDevice());
-        assertEquals(49.54708405872899, data.getPosition().getLatitude());
-        assertEquals(25.59591655700441, data.getPosition().getLongitude());
+        assertEquals(51.50708405872899, data.getPosition().getLatitude());
+        assertEquals(-0.12408344299559, data.getPosition().getLongitude());
         assertEquals("93872193", data.getDevice().getUniqueId());
         assertEquals(95.0, data.getPosition().resolveBatteryLevel());
         assertEquals(Instant.parse("2026-03-09T13:59:50.005Z"), data.getPosition().resolveTimestamp());

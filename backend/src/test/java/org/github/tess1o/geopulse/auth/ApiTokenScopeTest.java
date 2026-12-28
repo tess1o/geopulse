@@ -199,6 +199,37 @@ class ApiTokenScopeTest {
     }
 
     @Test
+    void ingestOnlyTokenCanUploadMobileAppPoints() {
+        // The payload the iOS app sends: fractional-second timestamps, unknown values left out
+        String payload = """
+                {"points":[
+                  {"timestamp":"2026-12-22T09:15:30.123Z","coordinates":{"lat":49.8419,"lng":24.0315},
+                   "accuracy":8.5,"battery":82,"velocity":1.4,"altitude":296.2},
+                  {"timestamp":"2026-12-22T09:20:30.456Z","coordinates":{"lat":49.8412,"lng":24.0331},
+                   "accuracy":35}
+                ]}
+                """;
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            given().header("Authorization", "Bearer " + ingestToken)
+                    .header("X-Device-Id", "ios-test-device")
+                    .contentType(ContentType.JSON)
+                    .body(payload)
+                    .when().post("/api/v1/gps/points")
+                    .then().statusCode(200);
+        }
+
+        // Sending the same batch again (a retry after a lost response) does not duplicate points
+        given().header("X-API-Key", writeToken)
+                .queryParam("from", "2026-12-22T00:00:00Z")
+                .queryParam("to", "2026-12-23T00:00:00Z")
+                .when().get("/api/v1/gps/points/map")
+                .then()
+                .statusCode(200)
+                .body("totalCount", equalTo(2));
+    }
+
+    @Test
     void exportTokenCanStartExportsWithoutWrite() {
         Response response = given().header("X-API-Key", exportToken)
                 .contentType(ContentType.JSON)
