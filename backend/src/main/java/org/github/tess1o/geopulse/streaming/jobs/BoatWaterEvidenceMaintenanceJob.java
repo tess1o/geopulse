@@ -4,7 +4,6 @@ import io.quarkus.scheduler.Scheduled;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.prometheus.GeoPulseWorkloadMetrics;
@@ -25,53 +24,43 @@ public class BoatWaterEvidenceMaintenanceJob {
     BoatSetupService boatSetupService;
 
     @Inject
-    EntityManager entityManager;
-
-    @Inject
     GeoPulseWorkloadMetrics workloadMetrics;
 
     @ConfigProperty(name = "geopulse.boat.water-evidence.maintenance.max-users-per-run", defaultValue = "25")
     int maxUsersPerRun;
 
-    @Scheduled(every = "${geopulse.boat.water-evidence.maintenance.interval:15m}")
+    @Scheduled(every = "${geopulse.boat.water-evidence.maintenance.interval:15m}",
+            concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     @RunOnVirtualThread
     public void repairMissingBoatWaterEvidence() {
         long startedAtNanos = metricsStart();
         String result = "success";
+        try {
+            // Every GPS write is logged, Boat or not; only Boat users' entries are ever consumed.
+            gpsPointEnvironmentService.forgetUsersWithoutBoat(Math.max(1, maxUsersPerRun) * 40);
+        } catch (Exception e) {
+            result = "error";
+            log.warn("Failed to drop the Boat water evidence log of users without Boat: {}", e.getMessage(), e);
+        }
         String datasetVersion = gpsPointEnvironmentService.getCurrentEnvironmentDatasetVersion();
         if (datasetVersion == null) {
             recordMaintenance(startedAtNanos, "skipped");
             return;
         }
 
-        @SuppressWarnings("unchecked")
-        List<UUID> userIds = entityManager.createNativeQuery("""
-                        SELECT gp.user_id
-                        FROM gps_points gp
-                        JOIN users u ON u.id = gp.user_id
-                        LEFT JOIN gps_point_environment env ON env.gps_point_id = gp.id
-                        WHERE u.timeline_preferences ->> 'boatEnabled' = 'true'
-                          AND gp.coordinates IS NOT NULL
-                          AND (
-                              env.gps_point_id IS NULL
-                              OR env.environment_dataset_version <> :datasetVersion
-                          )
-                        GROUP BY gp.user_id
-                        ORDER BY MIN(gp.timestamp) ASC
-                        LIMIT :maxUsersPerRun
-                        """)
-                .setParameter("datasetVersion", datasetVersion)
-                .setParameter("maxUsersPerRun", Math.max(1, maxUsersPerRun))
-                .getResultList()
-                .stream()
-                .map(UUID.class::cast)
-                .toList();
+        try {
+            gpsPointEnvironmentService.dropClassifiedChanges(datasetVersion);
+        } catch (Exception e) {
+            result = "error";
+            log.warn("Failed to drop classified Boat water evidence log rows: {}", e.getMessage(), e);
+        }
+
+        List<UUID> userIds = gpsPointEnvironmentService.usersNeedingEvidence(datasetVersion, Math.max(1, maxUsersPerRun));
         countUsers("discovered", userIds.size());
 
         for (UUID userId : userIds) {
             try {
-                boatSetupService.ensureReadyForEnabledUserInBackground(userId);
-                countUsers("processed", 1);
+                countUsers(boatSetupService.ensureReadyForEnabledUserInBackground(userId) ? "processed" : "busy", 1);
             } catch (Exception e) {
                 result = "error";
                 countUsers("error", 1);

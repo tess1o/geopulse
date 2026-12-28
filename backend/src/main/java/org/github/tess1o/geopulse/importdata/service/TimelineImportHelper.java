@@ -62,8 +62,9 @@ public class TimelineImportHelper {
         // Update import progress immediately so frontend sees the change
         job.updateProgress(75, "Timeline generation in progress...");
 
-        // The imported points are already committed. If the generation below fails, this request makes the
-        // real-time job retry it instead of leaving the timeline without them; a successful generation clears it.
+        // The imported points commit with the import's transaction, which also runs the generation below. This
+        // request commits on its own: if the points are kept but the generation fails, it makes the real-time job
+        // retry it instead of leaving the timeline without them; a successful generation clears it.
         rebuildRequestRepository.requestIndependently(job.getUserId(), firstGpsPointDate);
 
         int maxRetries = 10;
