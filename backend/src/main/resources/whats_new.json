@@ -1,5 +1,24 @@
 [
   {
+    "version": "2.6.1",
+    "title": "GeoPulse 2.6.1",
+    "highlights": [
+      "Fixes five security issues in API token scopes, data import, OIDC account linking and the Immich, Memos and AI integrations. Upgrading is recommended for all installations",
+      "API tokens are limited to their scopes on every request. A token with limited scopes can no longer create a token with full access",
+      "GeoPulse exports no longer include friends and sharing permissions, and imports skip them. After moving to a new server, add friends again and choose what to share",
+      "When you link a new sign-in provider by verifying with one you already use, you must sign in with the same account at that provider",
+      "Immich, Memos and AI server addresses that point to cloud metadata endpoints are refused. Servers on your LAN, in Docker or on localhost still work",
+      "Coverage Explorer draws coverage as map tiles and shows every explored cell in view. Choose Less, Auto or More detail instead of a fixed grid size",
+      "Large GPS imports finish much faster when other users already have data. With Boat trips on, GPS uploads and timeline generation no longer wait for the background water check",
+      "Imported stays at the same spot now share one place instead of each getting its own, so visit counts and place search are correct without regenerating the timeline",
+      "Rewind's monthly heatmap now loads quickly for months with many GPS points and no longer slows down the database",
+      "Immich album filters now work with Immich 3.x and 4.x in share links and photo imports. Album filters need Immich 1.135 or later",
+      "Fixed Rewind PDF export on the native backend image, including embedded Immich photos",
+      "The account linking prompt appears again when an OIDC sign-in matches the email of an existing account"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.6.1"
+  },
+  {
     "version": "2.6.0",
     "title": "GeoPulse 2.6.0",
     "highlights": [
