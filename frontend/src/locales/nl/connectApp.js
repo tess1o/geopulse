@@ -15,7 +15,13 @@ export default {
     card: {
         title: 'GeoPulse voor iPhone',
         description: 'Verbind de app met dit account. U hoeft geen serveradres of wachtwoord te typen.',
-        button: 'iPhone verbinden'
+        button: 'iPhone verbinden',
+        connected: 'iPhone verbonden · laatste contact: {time}',
+        connectedMany: '{count} iPhones verbonden · laatste contact: {time}',
+        waiting: 'iPhone verbonden · nog geen locaties verzonden. Start de opname in GeoPulse op de iPhone.',
+        silent: 'iPhone verbonden, maar laatste contact: {time}. Open GeoPulse op de iPhone en controleer of de opname aanstaat.',
+        another: 'Nog een iPhone verbinden',
+        manage: 'Toegang beheren'
     },
     dialog: {
         title: 'iPhone verbinden'

@@ -1,7 +1,7 @@
 <template>
   <AppHandoffPage :title="t('connectApp.landing.title')">
     <p>{{ t('connectApp.landing.description', { server }) }}</p>
-    <a class="p-button" :href="appConnectUrl(server, code)" data-testid="open-app">{{ t('connectApp.openApp') }}</a>
+    <Button as="a" :label="t('connectApp.openApp')" :href="appConnectUrl(server, code)" data-testid="open-app" />
     <p v-if="!isIphone()">{{ t('connectApp.landing.notIphone') }}</p>
     <small>
       {{ t('connectApp.notInstalled') }}
@@ -15,6 +15,7 @@
 /** What the QR code opens: starts the app with the one-time code, or explains how to get the app. Needs no sign-in. */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button'
 import AppHandoffPage from '@/components/connect-app/AppHandoffPage.vue'
 import { IOS_APP_DOCS_URL, appConnectUrl, codeFromFragment, isIphone } from '@/utils/iosAppLink'
 

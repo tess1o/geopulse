@@ -35,6 +35,12 @@ address in your browser. Change it in the dialog when the iPhone needs another o
 - An address in your home network (`http://192.168.…`) only works at home or over a VPN. Points wait on the iPhone until the server can be reached.
 - HTTP addresses work, but nothing is encrypted: others on the same network could read the sign-in and your data. Use HTTPS when you can. Apple also plans to drop HTTP for the sign-in window of **Open in GeoPulse**; the QR code doesn't use that window.
 
+## Checking the connection
+
+**Location Sources** shows whether an iPhone is connected and when it last contacted GeoPulse. After 24 hours without contact it
+shows a warning: open GeoPulse on the iPhone and check that recording is on. GeoPulse recognizes the iPhone by its API token
+"GeoPulse iPhone app", so keep that name.
+
 ## Changing or removing the connection
 
 - Connecting to another server or account asks first and shows both. Points that were not uploaded yet stay on the iPhone until you send or delete them in **Library → Tracking**.

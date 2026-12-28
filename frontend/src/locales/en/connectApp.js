@@ -18,7 +18,13 @@ export default {
     card: {
         title: 'GeoPulse for iPhone',
         description: 'Connect the app to this account. No server address or password to type.',
-        button: 'Connect iPhone'
+        button: 'Connect iPhone',
+        connected: 'iPhone connected · last contact {time}',
+        connectedMany: '{count} iPhones connected · last contact {time}',
+        waiting: 'iPhone connected · no locations sent yet. Start recording in GeoPulse on the iPhone.',
+        silent: 'iPhone connected, but last contact was {time}. Open GeoPulse on the iPhone and check that recording is on.',
+        another: 'Connect another iPhone',
+        manage: 'Manage access'
     },
     dialog: {
         title: 'Connect iPhone'

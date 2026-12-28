@@ -10,9 +10,13 @@
     <!-- In the phone's own browser there is nothing to scan: the app signs in through this browser. -->
     <div v-if="onPhone" class="connect-body" data-testid="connect-on-phone">
       <p>{{ t('connectApp.phone.description') }}</p>
-      <a class="p-button open-app" :href="appConnectUrl(browserAddress)" data-testid="open-app">
-        {{ t('connectApp.openApp') }}
-      </a>
+      <Button
+        as="a"
+        class="open-app"
+        :label="t('connectApp.openApp')"
+        :href="appConnectUrl(browserAddress)"
+        data-testid="open-app"
+      />
       <small class="hint">
         {{ t('connectApp.notInstalled') }}
         <a :href="IOS_APP_DOCS_URL" target="_blank" rel="noopener noreferrer">{{ t('connectApp.installGuide') }}</a>

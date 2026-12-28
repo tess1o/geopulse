@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ConnectIosPage from './ConnectIosPage.vue'
@@ -39,6 +40,16 @@ describe('ConnectIosPage', () => {
     expect(link.searchParams.get('code')).toBe(CODE)
     expect(replaceState.mock.calls[0][2]).toBe('/connect-ios')
     expect(wrapper.text()).not.toContain(CODE)
+  })
+
+  it('draws the link with the real button, whose colors PrimeVue only loads with the component', () => {
+    locate({ origin: 'https://geo.example.com', pathname: '/connect-ios', hash: '' })
+
+    const link = mount(ConnectIosPage, { global: { plugins: [PrimeVue] } }).find('[data-testid="open-app"]')
+
+    expect(link.element.tagName).toBe('A')
+    expect(link.attributes('data-pc-name')).toBe('button')
+    expect(link.attributes('href')).toMatch(/^geopulse:/)
   })
 
   it('takes the code of a second scan into the page that is still open', async () => {

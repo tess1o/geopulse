@@ -57,6 +57,7 @@ struct AccountEnvironment {
 @MainActor
 final class AccountModel: ObservableObject {
     static let shared = AccountModel(environment: .live)
+    /// The web UI recognizes a connected iPhone by this name (`iphoneConnection.js`).
     static let ingestTokenName = "GeoPulse iPhone app"
 
     @Published private(set) var isSignedIn = false

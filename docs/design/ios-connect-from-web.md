@@ -14,7 +14,10 @@ and a sign-in. The existing one-time mobile code lives 5 s and belongs to the si
 
 ## Entry points
 
-- **Location Sources**: a "GeoPulse for iPhone" card above everything else, also when other sources exist.
+- **Location Sources**: a "GeoPulse for iPhone" card above everything else, also when other sources exist. Once a phone is
+  connected it shows that and the last contact instead of the invitation, and warns after 24 hours without contact, like any
+  other source. It knows from the last use of the upload token the app creates, by its name "GeoPulse iPhone app": a renamed
+  token isn't recognized, and phones can't be told apart.
 - **Profile → Security**: a "Connect iPhone" button beside API tokens, opening the same dialog.
 - Demo users see it disabled with the reason. The server enforces that too.
 
