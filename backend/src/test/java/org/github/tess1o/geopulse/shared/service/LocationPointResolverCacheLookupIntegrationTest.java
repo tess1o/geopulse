@@ -1,21 +1,28 @@
 package org.github.tess1o.geopulse.shared.service;
 
 import io.quarkus.arc.ClientProxy;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
+import org.github.tess1o.geopulse.favorites.model.FavoriteLocationType;
+import org.github.tess1o.geopulse.favorites.model.FavoritesEntity;
+import org.github.tess1o.geopulse.geocoding.model.ReverseGeocodingLocationEntity;
 import org.github.tess1o.geopulse.geocoding.model.common.SimpleFormattableResult;
 import org.github.tess1o.geopulse.geocoding.repository.ReverseGeocodingLocationRepository;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingBatchService;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingService;
 import org.github.tess1o.geopulse.geocoding.service.GeocodingProviderFactory;
+import org.github.tess1o.geopulse.shared.geo.GeoUtils;
 import org.github.tess1o.geopulse.testsupport.GeocodingTestMocks;
 import org.github.tess1o.geopulse.testsupport.SerializedDatabaseTest;
 import org.github.tess1o.geopulse.testsupport.TestCoordinates;
 import org.github.tess1o.geopulse.testsupport.TestUserFactory;
+import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Point;
@@ -39,9 +46,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * How a timeline rebuild finds cached place names: one batch lookup per chunk, and nothing per coordinate unless that
- * batch lookup failed. The individual lookup matches exactly like the batch, so after a batch that ran it can only
- * find nothing; it used to run twice for every coordinate the batch missed.
+ * Warm places use the bulk lookup alone. Batch misses get a live lookup before geocoding, so places cached earlier
+ * in the same chunk can resolve later points too.
  */
 @QuarkusTest
 @QuarkusTestResource(PostgisTestResource.class)
@@ -103,7 +109,114 @@ class LocationPointResolverCacheLookupIntegrationTest {
     }
 
     @Test
-    void aBatchMissGoesStraightToTheProvider() {
+    void nearbyCoordinatesInTheSameColdChunkShareOnePlace() {
+        Point first = scope.point(22.0310, 49.8420);
+        Point second = scope.point(22.0310, 49.84204); // About 4.45 m away
+        CacheGeocodingService counting = countingCacheService();
+
+        var resolved = resolver.resolveLocationsWithReferencesBatch(userId, List.of(first, second));
+
+        var firstResult = resolved.get(LocationPointResolver.coordinateKey(first));
+        var secondResult = resolved.get(LocationPointResolver.coordinateKey(second));
+        assertThat(firstResult.getGeocodingId()).isNotNull().isEqualTo(secondResult.getGeocodingId());
+        assertThat(secondResult.getLocationName()).isEqualTo(firstResult.getLocationName());
+        verify(provider).reverseGeocode(any(Point.class));
+        verify(counting, times(2)).getCachedPlace(userId, first);
+        verify(counting).getCachedPlace(userId, second);
+    }
+
+    @Test
+    void aDistinctNearbyPlaceStillGetsItsOwnIdThroughItsRequestPoint() {
+        Point first = scope.point(21.0310, 49.8420);
+        Point second = scope.point(21.0310, 49.8424); // About 44.5 m away
+        Point secondResult = scope.point(21.0310, 49.8430);
+        doAnswer(call -> Uni.createFrom().item(SimpleFormattableResult.builder()
+                .requestCoordinates(second).resultCoordinates(secondResult)
+                .formattedDisplayName("Second place").providerName("test-provider").build()))
+                .when(provider).reverseGeocode(second);
+
+        var resolved = resolver.resolveLocationsWithReferencesBatch(userId, List.of(first, second));
+
+        var firstPlace = resolved.get(LocationPointResolver.coordinateKey(first));
+        var secondPlace = resolved.get(LocationPointResolver.coordinateKey(second));
+        assertThat(firstPlace.getGeocodingId()).isNotNull().isNotEqualTo(secondPlace.getGeocodingId());
+        assertThat(secondPlace.getGeocodingId()).isNotNull();
+        assertThat(secondPlace.getLocationName()).isEqualTo("Second place");
+        assertThat(resolver.resolveLocationWithReferences(userId, second).getGeocodingId())
+                .isEqualTo(secondPlace.getGeocodingId());
+        verify(provider, times(2)).reverseGeocode(any(Point.class));
+    }
+
+    @Test
+    void userCopyWinsOverNewerSharedOriginalAndIsPrivateToTheUser() {
+        Point request = scope.point(20.0310, 49.8420);
+        long copyId = QuarkusTransaction.requiringNew().call(() -> {
+            var copy = new ReverseGeocodingLocationEntity();
+            copy.setUser(entityManager.getReference(UserEntity.class, userId));
+            copy.setRequestCoordinates(request);
+            copy.setResultCoordinates(request);
+            copy.setDisplayName("My place name");
+            copy.setProviderName("test-provider");
+            repository.persist(copy);
+            return copy.getId();
+        });
+        cacheGeocodingResult(request, "Shared name");
+
+        var batchResult = resolver.resolveLocationsWithReferencesBatch(userId, List.of(request))
+                .get(LocationPointResolver.coordinateKey(request));
+        assertThat(batchResult.getGeocodingId()).isEqualTo(copyId);
+        assertThat(batchResult.getLocationName()).isEqualTo("My place name");
+        assertThat(resolver.resolveLocationWithReferences(userId, request)).isEqualTo(batchResult);
+        UUID otherUserId = users.createUser("cache-lookup-other").userId();
+        var otherResult = resolver.resolveLocationWithReferences(otherUserId, request);
+        assertThat(otherResult.getGeocodingId()).isNotNull().isNotEqualTo(copyId);
+        assertThat(otherResult.getLocationName()).isEqualTo("Shared name");
+        verify(provider, never()).reverseGeocode(any(Point.class));
+    }
+
+    @Test
+    void favoriteStillWinsOverAnExistingGeocode() {
+        Point point = scope.point(19.0310, 49.8420);
+        cacheGeocodingResult(point, "Cached name");
+        long favoriteId = QuarkusTransaction.requiringNew().call(() -> {
+            var favorite = FavoritesEntity.builder().user(entityManager.getReference(UserEntity.class, userId))
+                    .name("Favorite name").type(FavoriteLocationType.POINT).geometry(point).build();
+            entityManager.persist(favorite);
+            return favorite.getId();
+        });
+
+        var batchResult = resolver.resolveLocationsWithReferencesBatch(userId, List.of(point))
+                .get(LocationPointResolver.coordinateKey(point));
+        assertThat(batchResult.getFavoriteId()).isEqualTo(favoriteId);
+        assertThat(batchResult.getLocationName()).isEqualTo("Favorite name");
+        assertThat(batchResult.getGeocodingId()).isNull();
+        assertThat(resolver.resolveLocationWithReferences(userId, point)).isEqualTo(batchResult);
+        verify(provider, never()).reverseGeocode(any(Point.class));
+    }
+
+    @Test
+    void aBoundingBoxFromAnEarlierMissCanResolveALaterPointInTheSameChunk() {
+        Point first = scope.point(18.0310, 49.8420);
+        Point bboxOnly = scope.point(18.0310, 49.8425); // About 55.6 m away
+        var bbox = GeoUtils.buildBoundingBoxPolygon(first.getY() - 0.0002, first.getY() + 0.0007,
+                first.getX() - 0.0002, first.getX() + 0.0002);
+        doAnswer(call -> Uni.createFrom().item(SimpleFormattableResult.builder()
+                .requestCoordinates(first).resultCoordinates(first).boundingBox(bbox)
+                .formattedDisplayName("Park").providerName("test-provider").build()))
+                .when(provider).reverseGeocode(first);
+
+        var resolved = resolver.resolveLocationsWithReferencesBatch(userId, List.of(first, bboxOnly));
+
+        var firstResult = resolved.get(LocationPointResolver.coordinateKey(first));
+        var bboxResult = resolved.get(LocationPointResolver.coordinateKey(bboxOnly));
+        assertThat(firstResult.getGeocodingId()).isNotNull().isEqualTo(bboxResult.getGeocodingId());
+        assertThat(bboxResult.getLocationName()).isEqualTo("Park");
+        assertThat(resolver.resolveLocationWithReferences(userId, bboxOnly)).isEqualTo(bboxResult);
+        verify(provider).reverseGeocode(any(Point.class));
+    }
+
+    @Test
+    void onlyBatchMissesGetASeparateLookupBeforeAndAfterFetching() {
         Point cached = scope.point(24.0310, 49.8420);
         Point uncached = scope.point(24.0750, 49.8350);
         resolver.resolveLocationsWithReferencesBatch(userId, List.of(cached));
@@ -115,7 +228,9 @@ class LocationPointResolverCacheLookupIntegrationTest {
         assertThat(results.get(LocationPointResolver.coordinateKey(cached)).getGeocodingId()).isNotNull();
         assertThat(results.get(LocationPointResolver.coordinateKey(uncached)).getGeocodingId()).isNotNull();
         verify(counting, never()).getCachedGeocodingResult(any(), any());
-        verify(counting, never()).getCachedPlace(any(), any());
+        verify(counting, never()).getCachedGeocodingResultId(any(), any());
+        verify(counting, never()).getCachedPlace(userId, cached);
+        verify(counting, times(2)).getCachedPlace(userId, uncached);
         verify(provider, times(1)).reverseGeocode(any(Point.class));
     }
 
@@ -163,12 +278,16 @@ class LocationPointResolverCacheLookupIntegrationTest {
         List<Point> points = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             Point point = scope.point(24.0 + i * 0.01, 49.8);
-            cacheService.cacheGeocodingResult(SimpleFormattableResult.builder()
-                    .requestCoordinates(point).resultCoordinates(point)
-                    .formattedDisplayName("Cached " + i).providerName("test-provider").build());
+            cacheGeocodingResult(point, "Cached " + i);
             points.add(point);
         }
         return points;
+    }
+
+    private void cacheGeocodingResult(Point point, String name) {
+        cacheService.cacheGeocodingResult(SimpleFormattableResult.builder()
+                .requestCoordinates(point).resultCoordinates(point)
+                .formattedDisplayName(name).providerName("test-provider").build());
     }
 
     /**

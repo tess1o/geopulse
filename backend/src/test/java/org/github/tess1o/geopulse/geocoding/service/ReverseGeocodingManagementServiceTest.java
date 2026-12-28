@@ -13,6 +13,7 @@ import org.github.tess1o.geopulse.geocoding.model.ReverseGeocodingLocationEntity
 import org.github.tess1o.geopulse.geocoding.repository.ReverseGeocodingLocationRepository;
 import org.github.tess1o.geopulse.shared.api.ApiErrorCode;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
+import org.github.tess1o.geopulse.testsupport.GeocodingTestMocks;
 import org.github.tess1o.geopulse.testsupport.SerializedDatabaseTest;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.junit.jupiter.api.AfterEach;
@@ -25,12 +26,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.GEOCODING_RESULT_NOT_FOUND;
 /**
  * Comprehensive integration tests for ReverseGeocodingManagementService.
  * Tests the sophisticated copy-on-write logic, authorization, and timeline synchronization.
  * <p>
- * NO MOCKS - Uses real database with all services integrated.
+ * Uses the real database with all services integrated; only the external geocoding provider is stubbed so
+ * reconciliation never reaches a public geocoding service.
  */
 @QuarkusTest
 @QuarkusTestResource(value = PostgisTestResource.class)
@@ -49,6 +54,12 @@ class ReverseGeocodingManagementServiceTest {
     private static final double TEST_LON = -72.9851;
 
     private TestCoordinates.Scope coordinateScope;
+    private GeocodingProviderFactory provider;
+
+    @BeforeEach
+    void stubGeocodingProvider() {
+        provider = GeocodingTestMocks.install();
+    }
 
     @BeforeEach
     @Transactional
@@ -412,7 +423,7 @@ class ReverseGeocodingManagementServiceTest {
         entityManager.flush();
         createTimelineStay(USER_A_ID, original.getId(), coords, original.getDisplayName());
         Long originalId = original.getId();
-        // When: User A reconciles it (this will call the actual provider)
+        // When: User A reconciles it
         // Then: No exception thrown (original entities can be reconciled by any user)
         assertDoesNotThrow(() -> {
             ReverseGeocodingDTO result = managementService.reconcileWithProvider(USER_A_ID, originalId, "nominatim");
@@ -488,6 +499,7 @@ class ReverseGeocodingManagementServiceTest {
             ReverseGeocodingDTO result = managementService.reconcileWithProvider(USER_A_ID, original.getId(), "nominatim");
             assertNotNull(result);
         });
+        verify(provider).reconcileWithProvider(eq("nominatim"), any(Point.class));
     }
     @Test
     @Transactional

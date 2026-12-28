@@ -6,6 +6,7 @@ import org.github.tess1o.geopulse.favorites.model.FavoriteLocationsDto;
 import org.github.tess1o.geopulse.favorites.service.FavoriteLocationService;
 import org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationService;
 import org.github.tess1o.geopulse.geocoding.model.common.FormattableGeocodingResult;
+import org.github.tess1o.geopulse.geocoding.model.common.SimpleFormattableResult;
 import org.github.tess1o.geopulse.geocoding.repository.ReverseGeocodingLocationRepository;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingService;
 import org.github.tess1o.geopulse.geocoding.service.CacheGeocodingBatchService;
@@ -19,7 +20,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,26 +73,7 @@ public class LocationPointResolver {
             return favorite;
         }
 
-        // No favorite found, reuse cached geocoding before making an external provider call.
-        var cachedPlace = cacheGeocodingService.getCachedPlace(userId, point);
-        if (cachedPlace.isPresent()) {
-            return LocationResolutionResult.fromGeocoding(
-                    cachedPlace.get().displayName(),
-                    normalizeGeocodingReference(userId, cachedPlace.get().id())
-            );
-        }
-
-        // No favorite or cache hit found, use geocoding provider fallback.
-        FormattableGeocodingResult geocodingResult = geocodingService.getLocationName(point);
-
-        // Get the entity ID of the cached result (getLocationName already cached it)
-        Long geocodingId = cacheGeocodingService.getCachedGeocodingResultId(userId, point).orElse(null);
-        geocodingId = normalizeGeocodingReference(userId, geocodingId);
-
-        return LocationResolutionResult.fromGeocoding(
-                geocodingResult.getFormattedDisplayName(),
-                geocodingId
-        );
+        return resolveGeocoding(new LocationBatch(userId, null, 1), point, 1, 0);
     }
 
     /**
@@ -197,54 +178,35 @@ public class LocationPointResolver {
                 needGeocoding.size());
 
         // Step 2: Batch lookup cached places (id and display name) with user filtering
-        CacheGeocodingBatchService.CachedPlaces cached = batchService.getCachedPlacesBatch(userId, needGeocoding);
-        Set<String> lookupFailed = new HashSet<>();
-        for (Point point : cached.failed()) {
-            lookupFailed.add(coordinateKey(point));
-        }
+        var cached = batchService.getCachedPlacesBatch(userId, needGeocoding).places();
 
         // Normalization without rules returns the same id; skip its per-location transaction then.
         if (batch.normalize == null) {
             batch.normalize = geocodingManagementService.hasNormalizationRules(userId);
         }
-        boolean normalize = batch.normalize;
-
-        List<Point> stillNeedExternal = new ArrayList<>();
-        int individualResolved = 0;
+        List<Point> unresolved = new ArrayList<>();
         for (Point point : needGeocoding) {
             String coordKey = coordinateKey(point);
-            ReverseGeocodingLocationRepository.CachedPlace place = cached.places().get(coordKey);
-            // Step 3: Individual lookup only where the batch lookup failed: one that ran and found nothing would
-            // find nothing alone either, as both match the same way.
-            if (place == null && lookupFailed.contains(coordKey)) {
-                place = cacheGeocodingService.getCachedPlace(userId, point).orElse(null);
-                if (place != null) {
-                    individualResolved++;
-                }
-            }
-            if (place != null) {
-                Long placeId = normalize ? normalizeGeocodingReference(userId, place.id()) : place.id();
-                results.put(coordKey, LocationResolutionResult.fromGeocoding(place.displayName(), placeId));
+            var place = cached.get(coordKey);
+            if (place == null) {
+                unresolved.add(point);
             } else {
-                stillNeedExternal.add(point);
+                results.put(coordKey, fromCachedPlace(batch, place));
             }
         }
-        int batchResolved = cached.places().size();
-        batch.batchCacheResolved += batchResolved;
-        batch.individualCacheResolved += individualResolved;
-        batch.cachedResolved += batchResolved + individualResolved;
+        batch.batchCacheResolved += cached.size();
+        batch.cachedResolved += cached.size();
 
         updateGeocodingProgress(batch, "resolvedFromCache",
                 "Resolved " + batch.cachedResolved + " from cache (" + batch.batchCacheResolved + " from batch, "
                         + batch.individualCacheResolved + " from individual lookup)",
-                stillNeedExternal.size());
+                unresolved.size());
 
-        // Step 4: Process truly external geocoding with rate limiting
-        if (!stillNeedExternal.isEmpty()) {
-            processExternalGeocodingWithRateLimit(stillNeedExternal, results, batch);
+        if (!unresolved.isEmpty()) {
+            resolveBatchCacheMisses(unresolved, results, batch);
         }
 
-        // Step 5: Ensure all coordinates have results (fallback for any missing)
+        // Supply a fallback for any points left unresolved after an interruption.
         for (Point point : needGeocoding) {
             if (results.putIfAbsent(coordinateKey(point), LocationResolutionResult.fromGeocoding("Unknown Location", null)) == null) {
                 log.warn("No geocoding result found; using fallback");
@@ -303,69 +265,73 @@ public class LocationPointResolver {
      * Process external geocoding requests with rate limiting: the provider delay is kept between all requests of a
      * batch, including the last one of a chunk and the first one of the next.
      */
-    private void processExternalGeocodingWithRateLimit(List<Point> coordinates,
-                                                       Map<String, LocationResolutionResult> results,
-                                                       LocationBatch batch) {
-        UUID userId = batch.userId;
+    private void resolveBatchCacheMisses(List<Point> coordinates, Map<String, LocationResolutionResult> results,
+                                         LocationBatch batch) {
         long delayMs = Math.max(0, geocodingConfigurationService.getPrimaryProviderDelayMs());
-        int externalBefore = batch.externalCompleted;
-        int externalTotal = externalBefore + coordinates.size();
-
         for (int i = 0; i < coordinates.size(); i++) {
             Point point = coordinates.get(i);
             String coordKey = coordinateKey(point);
-
             try {
-                if (batch.externalRequests > 0) {
-                    Thread.sleep(delayMs);
+                LocationResolutionResult resolved = resolveGeocoding(batch, point, coordinates.size() - i, delayMs);
+                if (resolved == null) { // Provider delay was interrupted
+                    break;
                 }
-
-                // Report progress for each external geocoding request; the total grows as chunks find more
-                int current = externalBefore + i + 1;
-                updateGeocodingProgress(batch, "geocodingLocationProgress",
-                        "Geocoding location " + current + "/" + externalTotal,
-                        coordinates.size() - i,
-                        Map.of("current", current, "total", externalTotal));
-
-                batch.externalRequests++;
-                FormattableGeocodingResult geocodingResult;
-                try {
-                    geocodingResult = geocodingService.getLocationName(point);
-                } catch (Exception geocodingError) {
-                    // Geocoding failed - use fallback to prevent transaction rollback
-                    log.warn("Geocoding failed; using fallback", geocodingError);
-                    geocodingResult = org.github.tess1o.geopulse.geocoding.model.common.SimpleFormattableResult.builder()
-                            .requestCoordinates(point)
-                            .resultCoordinates(point)
-                            .formattedDisplayName(String.format("Location unavailable (%.6f, %.6f)", point.getY(), point.getX()))
-                            .providerName("fallback-error")
-                            .build();
-
-                    // Cache the fallback result to prevent retry loops on subsequent runs
-                    try {
-                        cacheGeocodingService.cacheGeocodingResult(geocodingResult);
-                        log.debug("Cached fallback geocoding result");
-                    } catch (Exception cacheError) {
-                        log.warn("Failed to cache fallback geocoding result", cacheError);
-                    }
-                }
-
-                Long geocodingId = cacheGeocodingService.getCachedGeocodingResultId(userId, point).orElse(null);
-                geocodingId = normalizeGeocodingReference(userId, geocodingId);
-
-                results.put(coordKey, LocationResolutionResult.fromGeocoding(
-                        geocodingResult.getFormattedDisplayName(), geocodingId));
-                batch.externalCompleted++;
-
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
+                results.put(coordKey, resolved);
             } catch (Exception e) {
                 // Log error but continue processing other coordinates
                 log.warn("Failed to process geocoding location", e);
                 results.put(coordKey, LocationResolutionResult.fromGeocoding("Unknown Location", null));
                 batch.fallbacks++;
             }
+        }
+    }
+
+    private LocationResolutionResult resolveGeocoding(LocationBatch batch, Point point, int pending, long delayMs) {
+        // An earlier point in this chunk may have populated the cache since the bulk lookup.
+        var cached = cacheGeocodingService.getCachedPlace(batch.userId, point);
+        if (cached.isPresent()) {
+            batch.cachedResolved++;
+            batch.individualCacheResolved++;
+            return fromCachedPlace(batch, cached.get());
+        }
+
+        if (batch.externalRequests > 0) {
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        int current = batch.externalRequests + 1;
+        int total = batch.externalRequests + pending;
+        updateGeocodingProgress(batch, "geocodingLocationProgress", "Geocoding location " + current + "/" + total,
+                pending, Map.of("current", current, "total", total));
+        batch.externalRequests++;
+
+        FormattableGeocodingResult result = fetchGeocodingResult(point);
+        LocationResolutionResult resolved = cacheGeocodingService.getCachedPlace(batch.userId, point)
+                .map(place -> fromCachedPlace(batch, place))
+                .orElseGet(() -> LocationResolutionResult.fromGeocoding(result.getFormattedDisplayName(), null));
+        batch.externalCompleted++;
+        return resolved;
+    }
+
+    private FormattableGeocodingResult fetchGeocodingResult(Point point) {
+        try {
+            return geocodingService.getLocationName(point);
+        } catch (Exception geocodingError) {
+            log.warn("Geocoding failed; using fallback", geocodingError);
+            var fallback = SimpleFormattableResult.builder().requestCoordinates(point).resultCoordinates(point)
+                    .formattedDisplayName(String.format("Location unavailable (%.6f, %.6f)", point.getY(), point.getX()))
+                    .providerName("fallback-error").build();
+            // Cache the fallback result to prevent retry loops on subsequent runs.
+            try {
+                cacheGeocodingService.cacheGeocodingResult(fallback);
+            } catch (Exception cacheError) {
+                log.warn("Failed to cache fallback geocoding result", cacheError);
+            }
+            return fallback;
         }
     }
 
@@ -443,15 +409,16 @@ public class LocationPointResolver {
         }
     }
 
-    private Long normalizeGeocodingReference(UUID userId, Long geocodingId) {
-        if (geocodingId == null) {
-            return null;
+    private LocationResolutionResult fromCachedPlace(LocationBatch batch,
+                                                      ReverseGeocodingLocationRepository.CachedPlace place) {
+        if (!Boolean.FALSE.equals(batch.normalize)) {
+            try {
+                var normalized = geocodingManagementService.normalizeGeocodingForResolution(batch.userId, place.id());
+                return LocationResolutionResult.fromGeocoding(normalized.getDisplayName(), normalized.getId());
+            } catch (Exception e) {
+                log.debug("Failed to normalize geocoding {} for user {}: {}", place.id(), batch.userId, e.getMessage());
+            }
         }
-        try {
-            return geocodingManagementService.normalizeGeocodingForResolution(userId, geocodingId).getId();
-        } catch (Exception e) {
-            log.debug("Failed to normalize geocoding {} for user {}: {}", geocodingId, userId, e.getMessage());
-            return geocodingId;
-        }
+        return LocationResolutionResult.fromGeocoding(place.displayName(), place.id());
     }
 }
