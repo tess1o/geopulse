@@ -76,6 +76,7 @@ const globalOptions = {
     Message: Inert,
     OidcManagement: Inert,
     ApiTokensManagement: Inert,
+    DeleteAccountSection: true,
     ColorPicker: Inert,
     Tag: { props: ['value'], template: '<span>{{ value }}</span>' },
     MapAppearancePreview: Inert

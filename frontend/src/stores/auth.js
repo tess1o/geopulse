@@ -426,6 +426,14 @@ export const useAuthStore = defineStore('auth', {
             return response || null
         },
 
+        /** Deletes the signed-in user's account; `confirmation` is {password} or, without a password, {email}. */
+        async deleteAccount(confirmation) {
+            await apiService.post('/users/me/deletion', confirmation)
+            // The server ended every session. Single sign-on must not open a new account right away.
+            markSignedOut()
+            this.clearUser()
+        },
+
         async _reconcileAuthState() {
             if (authReconcilePromise) {
                 return authReconcilePromise

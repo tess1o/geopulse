@@ -50,6 +50,7 @@ public class ApiTokenScopeFilter implements ContainerRequestFilter {
     private static final List<String> FULL_ACCESS_PREFIXES = List.of(
             "api/v1/api-tokens",
             "api/v1/users/me/password",
+            "api/v1/users/me/deletion",
             "api/v1/auth",
             "api/v1/admin",
             "api/v1/debug-imports");

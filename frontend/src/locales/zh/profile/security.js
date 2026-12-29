@@ -23,6 +23,22 @@ export default {
     cancel: "取消",
     changePasswordSubmit: "更改密码",
     setPasswordSubmit: "设置密码",
+    deleteAccount: {
+        heading: "删除账户",
+        description: "永久删除您的账户及其中的所有数据。",
+        button: "删除账户…",
+        dialogTitle: "要删除您的账户吗？",
+        warning: "此操作会删除您的位置历史、时间线、旅行、收藏、共享和设置，并在所有设备上退出登录。此操作无法撤销。如需保留数据，请先导出。",
+        passwordLabel: "输入密码以确认",
+        emailLabel: "输入 {email} 以确认",
+        confirm: "删除我的账户",
+        wrongPassword: "密码不正确。",
+        failed: "无法删除账户。",
+        done: {
+            title: "账户已删除",
+            detail: "您已退出登录。服务器正在删除您的数据。"
+        }
+    },
     validation: {
         currentRequired: "请输入当前密码",
         newRequired: "请输入新密码",

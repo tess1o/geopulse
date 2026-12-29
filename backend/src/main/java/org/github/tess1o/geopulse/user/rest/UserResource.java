@@ -1,14 +1,18 @@
 package org.github.tess1o.geopulse.user.rest;
 
+import io.vertx.core.http.HttpServerRequest;
+import org.github.tess1o.geopulse.admin.deletion.UserDeletionResponse;
 import org.github.tess1o.geopulse.auth.session.model.SessionRevocationReason;
 import org.github.tess1o.geopulse.auth.session.service.UserSessionService;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
+import org.github.tess1o.geopulse.shared.api.UserIpAddress;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +26,7 @@ import org.github.tess1o.geopulse.auth.exceptions.InvalidPasswordException;
 import org.github.tess1o.geopulse.streaming.service.boat.BoatSetupService;
 import org.github.tess1o.geopulse.user.mapper.UserMapper;
 import org.github.tess1o.geopulse.user.model.*;
+import org.github.tess1o.geopulse.user.service.AccountDeletionService;
 import org.github.tess1o.geopulse.user.service.UserService;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -59,6 +64,12 @@ public class UserResource {
 
     @Inject
     UserSessionService userSessionService;
+
+    @Inject
+    AccountDeletionService accountDeletionService;
+
+    @Context
+    HttpServerRequest httpRequest;
 
     @Inject
     public UserResource(UserService userService,
@@ -192,6 +203,26 @@ public class UserResource {
             userSessionService.revokeAllForUser(userId, currentUserService.getCurrentSessionId().orElse(null),
                     SessionRevocationReason.PASSWORD_CHANGED);
             return new PasswordStatusResponse(true);
+        } catch (InvalidPasswordException e) {
+            throw new GeoPulseException(INVALID_PASSWORD, "Invalid password", e);
+        }
+    }
+
+    @POST
+    @Path("/users/me/deletion")
+    @RolesAllowed({"USER", "ADMIN"})
+    @APIResponse(responseCode = "202", description = "Deletion started")
+    @Operation(summary = "Delete your account",
+            description = "Starts permanently deleting the signed-in user's account and all of its data, and returns at "
+                    + "once. Confirm with the current password, or with the account's email address when it has no "
+                    + "password. All sessions, API tokens, GPS sources, shares and friendships end immediately; the "
+                    + "data is then deleted in the background. The last active administrator cannot be deleted. This "
+                    + "cannot be undone.")
+    public RestResponse<UserDeletionResponse> deleteAccount(DeleteAccountRequest request) {
+        try {
+            UserDeletionResponse deletion = accountDeletionService.deleteOwnAccount(
+                    currentUserService.getCurrentUserId(), request, UserIpAddress.resolve(httpRequest));
+            return RestResponse.status(Response.Status.ACCEPTED, deletion);
         } catch (InvalidPasswordException e) {
             throw new GeoPulseException(INVALID_PASSWORD, "Invalid password", e);
         }
