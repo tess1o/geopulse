@@ -33,6 +33,19 @@ describe.each([['regular', DataGapCard], ['overnight', OvernightDataGapCard]])('
     expect(wrapper.emitted('show-edit-history')).toEqual([[item]])
     wrapper.unmount()
   })
+  it('says where the user likely still is instead of "unknown activity"', () => {
+    const mountCard = item => shallowMount(component, {
+      props: { dataGapItem: { ...gap, ongoing: true, ...item }, currentDate: '2026-10-01' },
+      global: { plugins: [createPinia()], stubs: { ContextMenu: menuStub, Card: { template: '<div><slot name="title"/><slot name="subtitle"/><slot name="content"/></div>' } } }
+    })
+    const likely = mountCard({ likelyPlaceName: 'Home' })
+    expect(likely.find('.timeline-subtitle').text()).toContain('Likely still at Home')
+    expect(likely.text()).toContain('No new data for:')
+    expect(likely.findComponent({ name: 'DataGapHelpSection' }).exists()).toBe(false)
+    const unknown = mountCard({})
+    expect(unknown.find('.timeline-subtitle').text()).toContain('Unknown Activity')
+    expect(unknown.findComponent({ name: 'DataGapHelpSection' }).exists()).toBe(true)
+  })
   it.each([false, true])('hides editing and history in read-only views (ongoing=%s)', ongoing => {
     const wrapper = shallowMount(component, {
       props: { dataGapItem: { ...gap, ongoing }, currentDate: '2026-10-01', readOnly: true },

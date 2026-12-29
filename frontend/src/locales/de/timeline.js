@@ -227,6 +227,8 @@ export default {
         "fallbackAlt": "Foto"
     },
     "dataGap": {
+        "likelyStillAt": "Wahrscheinlich noch hier: {place}",
+        "noNewDataFor": "Ohne neue Daten:",
         "subtitle": "Datenlücke – unbekannte Aktivität",
         "endTimeLabel": "Ende:",
         "durationLabel": "Dauer:",

@@ -45,6 +45,13 @@ public class TimelineDataGapDTO {
     private boolean ongoing;
     private int activeEditCount;
 
+    /**
+     * Where the user most likely still is: the place of the stay the ongoing gap follows. A guess for display only,
+     * never stored; absent after a trip, when the last point is too old, and for anyone but the owner.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String likelyPlaceName;
+
     /** Why the timeline engine created this event as it is; absent until the timeline is regenerated. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private TimelineExplanationDTO explanation;
