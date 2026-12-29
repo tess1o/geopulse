@@ -229,7 +229,7 @@ const dialogTitle = computed(() => {
 
 const mapCenter = computed(() => {
   if (!Number.isFinite(props.trip?.latitude) || !Number.isFinite(props.trip?.longitude)) {
-    return [49.5472, 25.5951] // Default center
+    return [51.5072, -0.1249] // Default center
   }
   return [props.trip.latitude, props.trip.longitude]
 })

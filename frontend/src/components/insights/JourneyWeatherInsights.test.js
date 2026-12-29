@@ -6,8 +6,8 @@ const weather = {
   samplesCount: 4,
   hottestTemperature: {
     observedAt: '2026-07-20T14:00:00Z',
-    latitude: 49.5512,
-    longitude: 25.6023,
+    latitude: 51.5112,
+    longitude: -0.1177,
     weatherCode: 0,
     temperature: 30,
     windSpeed: 12

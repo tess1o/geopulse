@@ -19,17 +19,17 @@ class WeatherSampleRepositoryTest {
         WeatherSampleEntity sample = WeatherSampleEntity.builder()
                 .provider("OPEN_METEO")
                 .source(WeatherTargetSource.HISTORICAL_BACKFILL)
-                .requestedLatitude(49.54821)
-                .requestedLongitude(25.59631)
-                .latitudeBucket(49.55)
-                .longitudeBucket(25.60)
+                .requestedLatitude(51.50821)
+                .requestedLongitude(-0.12369)
+                .latitudeBucket(51.51)
+                .longitudeBucket(-0.12)
                 .observedAt(Instant.parse("2026-07-23T18:00:00Z"))
                 .fetchedAt(Instant.parse("2026-07-23T21:10:45Z"))
                 .build();
 
         WeatherSampleDTO dto = new WeatherMapper().toDto(sample);
 
-        assertThat(dto.getLatitude()).isEqualTo(49.54821);
-        assertThat(dto.getLongitude()).isEqualTo(25.59631);
+        assertThat(dto.getLatitude()).isEqualTo(51.50821);
+        assertThat(dto.getLongitude()).isEqualTo(-0.12369);
     }
 }

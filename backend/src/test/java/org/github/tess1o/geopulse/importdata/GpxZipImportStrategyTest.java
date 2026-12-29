@@ -268,17 +268,17 @@ class GpxZipImportStrategyTest {
                 <trk>
                     <name>%s</name>
                     <trkseg>
-                        <trkpt lat="49.5473" lon="25.5965">
+                        <trkpt lat="51.5073" lon="-0.1235">
                             <ele>300</ele>
                             <time>%s</time>
                             <speed>5.0</speed>
                         </trkpt>
-                        <trkpt lat="49.5476" lon="25.5968">
+                        <trkpt lat="51.5076" lon="-0.1232">
                             <ele>302</ele>
                             <time>%s</time>
                             <speed>4.5</speed>
                         </trkpt>
-                        <trkpt lat="49.5480" lon="25.5970">
+                        <trkpt lat="51.5080" lon="-0.1230">
                             <ele>305</ele>
                             <time>%s</time>
                             <speed>3.8</speed>
@@ -297,10 +297,10 @@ class GpxZipImportStrategyTest {
             // Verify basic data integrity
             assertNotNull(point.getTimestamp(), "Timestamp should not be null");
             assertNotNull(point.getCoordinates(), "Coordinates should not be null");
-            assertTrue(point.getLatitude() > 49.0 && point.getLatitude() < 50.0,
-                    "Latitude should be in expected range (Ukraine)");
-            assertTrue(point.getLongitude() > 25.0 && point.getLongitude() < 26.0,
-                    "Longitude should be in expected range (Ukraine)");
+            assertTrue(point.getLatitude() > 51.0 && point.getLatitude() < 52.0,
+                    "Latitude should be in expected range (London)");
+            assertTrue(point.getLongitude() > -1.0 && point.getLongitude() < 0.0,
+                    "Longitude should be in expected range (London)");
             // Verify source type
             assertEquals(GpsSourceType.GPX, point.getSourceType(),
                     "Source type should be GPX");

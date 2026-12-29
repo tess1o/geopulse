@@ -209,13 +209,13 @@ export function useGeofenceTemplateEditor({
       key: '{{lat}}',
       placeholder: 'lat',
       description: t('geofences.page.macros.lat'),
-      example: '49.547085'
+      example: '51.507085'
     },
     {
       key: '{{lon}}',
       placeholder: 'lon',
       description: t('geofences.page.macros.lon'),
-      example: '25.595918'
+      example: '-0.124082'
     }
   ])
   const allowedTemplateMacroNames = new Set(templateMacros.value.map(macro => macro.placeholder))
@@ -229,8 +229,8 @@ export function useGeofenceTemplateEditor({
       geofenceName: t('geofences.page.previewDefaults.geofenceName'),
       timestamp: formatDate(PREVIEW_TIMESTAMP_UTC),
       timestampUtc: PREVIEW_TIMESTAMP_UTC,
-      lat: '49.547085',
-      lon: '25.595918'
+      lat: '51.507085',
+      lon: '-0.124082'
     }
 
     return [

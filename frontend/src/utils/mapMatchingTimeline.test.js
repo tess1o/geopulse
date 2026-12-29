@@ -125,11 +125,11 @@ describe('timeline map matching helpers', () => {
   it('keeps raw stay points as a connector between two matched trips', () => {
     const raw = {
       segments: [[
-        { id: 'trip-1-raw-a', timestamp: '2026-07-04T10:09:57Z', latitude: 49.547779, longitude: 25.595296 },
-        { id: 'trip-1-raw-b', timestamp: '2026-07-04T10:27:57Z', latitude: 49.552710, longitude: 25.591405 },
-        { id: 'favorite-stay-raw', timestamp: '2026-07-04T10:38:27Z', latitude: 49.552573, longitude: 25.589626 },
-        { id: 'trip-2-raw-a', timestamp: '2026-07-04T10:54:57Z', latitude: 49.551963, longitude: 25.589147 },
-        { id: 'trip-2-raw-b', timestamp: '2026-07-04T11:20:27Z', latitude: 49.547009, longitude: 25.583864 }
+        { id: 'trip-1-raw-a', timestamp: '2026-07-04T10:09:57Z', latitude: 51.507779, longitude: -0.124704 },
+        { id: 'trip-1-raw-b', timestamp: '2026-07-04T10:27:57Z', latitude: 51.512710, longitude: -0.128595 },
+        { id: 'favorite-stay-raw', timestamp: '2026-07-04T10:38:27Z', latitude: 51.512573, longitude: -0.130374 },
+        { id: 'trip-2-raw-a', timestamp: '2026-07-04T10:54:57Z', latitude: 51.511963, longitude: -0.130853 },
+        { id: 'trip-2-raw-b', timestamp: '2026-07-04T11:20:27Z', latitude: 51.507009, longitude: -0.136136 }
       ]]
     }
     const result = buildActiveMapMatchingPathData({
@@ -139,8 +139,8 @@ describe('timeline map matching helpers', () => {
         { id: 7856902, timestamp: '2026-07-04T10:54:57Z', tripDuration: 1530 }
       ],
       matchedSegmentsByTripId: new Map([
-        [7856901, [[{ id: 'matched-trip-1-a', latitude: 49.547790, longitude: 25.595317 }, { id: 'matched-trip-1-b', latitude: 49.552702, longitude: 25.591405 }]]],
-        [7856902, [[{ id: 'matched-trip-2-a', latitude: 49.551968, longitude: 25.589143 }, { id: 'matched-trip-2-b', latitude: 49.547001, longitude: 25.583854 }]]]
+        [7856901, [[{ id: 'matched-trip-1-a', latitude: 51.507790, longitude: -0.124683 }, { id: 'matched-trip-1-b', latitude: 51.512702, longitude: -0.128595 }]]],
+        [7856902, [[{ id: 'matched-trip-2-a', latitude: 51.511968, longitude: -0.130857 }, { id: 'matched-trip-2-b', latitude: 51.507001, longitude: -0.136146 }]]]
       ]),
       settled: true
     })

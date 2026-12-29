@@ -50,11 +50,11 @@ class DigestReplayContractTest {
     private static final double[] LVIV = {49.8397, 24.0297};
     private static final double[] LVIV_CENTRE = {49.8419, 24.0315};
     private static final double[] LISBON = {38.7223, -9.1393};
-    private static final double[] TERNOPIL = {49.5535, 25.5948};
-    private static final double[] TERNOPIL_PARK = {49.5565, 25.5877};
+    private static final double[] LONDON = {51.5074, -0.1278};
+    private static final double[] LONDON_PARK = {51.5100, -0.1300};
     private static final double[] SOFIA = {42.6977, 23.3219};
-    private static final double[] KHMELNYTSKYI = {49.4229, 26.9871};
-    private static final double[] KHMELNYTSKYI_SQUARE = {49.4216, 26.9965};
+    private static final double[] MARGATE = {51.3890, 1.3862};
+    private static final double[] MARGATE_SQUARE = {51.3877, 1.3956};
     private static final String PASSWORD = "password123";
 
     @Inject UserService userService;
@@ -323,20 +323,20 @@ class DigestReplayContractTest {
 
     @Test
     void replaysADayOutAndBackAsOneJourneyEvenWhenTheWayBackIsLonger() {
-        ReverseGeocodingLocationEntity home = seed.geocoding(owner, "Home", "Тернопіль", "Україна", TERNOPIL[0], TERNOPIL[1]);
-        ReverseGeocodingLocationEntity square = seed.geocoding(owner, "сквер Шевченка", "Khmelnytskyi", "Україна",
-                KHMELNYTSKYI_SQUARE[0], KHMELNYTSKYI_SQUARE[1]);
-        ReverseGeocodingLocationEntity cafe = seed.geocoding(owner, "Цукерня Потоцких", "Khmelnytskyi", "Україна",
-                KHMELNYTSKYI[0], KHMELNYTSKYI[1]);
+        ReverseGeocodingLocationEntity home = seed.geocoding(owner, "Home", "London", "United Kingdom", LONDON[0], LONDON[1]);
+        ReverseGeocodingLocationEntity square = seed.geocoding(owner, "Dalby Square", "Margate", "United Kingdom",
+                MARGATE_SQUARE[0], MARGATE_SQUARE[1]);
+        ReverseGeocodingLocationEntity cafe = seed.geocoding(owner, "Harbour Cafe", "Margate", "United Kingdom",
+                MARGATE[0], MARGATE[1]);
         Instant leftHome = Instant.parse("2026-06-20T07:44:10Z");
         seed.stay(owner, home, Instant.parse("2026-06-01T00:00:00Z"),
                 Duration.between(Instant.parse("2026-06-01T00:00:00Z"), leftHome).toSeconds());
-        TimelineTripEntity there = trip(owner, leftHome, 112_040, 5_338, "CAR", TERNOPIL, KHMELNYTSKYI_SQUARE);
+        TimelineTripEntity there = trip(owner, leftHome, 112_040, 5_338, "CAR", LONDON, MARGATE_SQUARE);
         seed.stay(owner, square, Instant.parse("2026-06-20T09:13:08Z"), 3_690);
-        trip(owner, Instant.parse("2026-06-20T10:55:08Z"), 117, 360, "WALK", KHMELNYTSKYI_SQUARE, KHMELNYTSKYI);
+        trip(owner, Instant.parse("2026-06-20T10:55:08Z"), 117, 360, "WALK", MARGATE_SQUARE, MARGATE);
         seed.stay(owner, cafe, Instant.parse("2026-06-20T11:01:08Z"), 6_120);
         TimelineTripEntity back = trip(owner, Instant.parse("2026-06-20T14:14:38Z"), 113_670, 6_120, "CAR",
-                KHMELNYTSKYI, TERNOPIL);
+                MARGATE, LONDON);
         seed.stay(owner, home, Instant.parse("2026-06-20T16:07:08Z"), 80_100);
 
         Response response = authenticated(ownerToken).queryParam("year", 2026).when().get(REPLAY);
@@ -351,7 +351,7 @@ class DigestReplayContractTest {
         assertThat(Instant.parse((String) dayOut.get("startTime"))).isEqualTo(there.getTimestamp());
         @SuppressWarnings("unchecked")
         Map<String, Object> destination = (Map<String, Object>) dayOut.get("destination");
-        assertThat(destination).containsEntry("name", "Цукерня Потоцких").containsEntry("city", "Khmelnytskyi")
+        assertThat(destination).containsEntry("name", "Harbour Cafe").containsEntry("city", "Margate")
                 .containsEntry("nights", 0);
         assertThat(List.of(there.getId(), back.getId())).contains(((Number) dayOut.get("id")).longValue());
     }
@@ -359,13 +359,13 @@ class DigestReplayContractTest {
     @Test
     void aShortTripRightAfterATrackingGapDoesNotBecomeHome() {
         // Home until mid-March, no data until late May, two nights in Sofia, then home all summer.
-        ReverseGeocodingLocationEntity home = seed.geocoding(owner, "Home", "Тернопіль", "Україна", TERNOPIL[0], TERNOPIL[1]);
+        ReverseGeocodingLocationEntity home = seed.geocoding(owner, "Home", "London", "United Kingdom", LONDON[0], LONDON[1]);
         ReverseGeocodingLocationEntity sofia = seed.geocoding(owner, "Apartments in Sofia", "Sofia", "Bulgaria", SOFIA[0], SOFIA[1]);
         seed.stay(owner, home, Instant.parse("2026-01-01T00:00:00Z"), Duration.ofDays(74).toSeconds());
         seed.stay(owner, sofia, Instant.parse("2026-05-27T15:00:00Z"), Duration.ofHours(40).toSeconds());
-        trip(owner, Instant.parse("2026-05-29T07:00:00Z"), 1_100_000, 3_600 * 3, "FLIGHT", SOFIA, TERNOPIL);
+        trip(owner, Instant.parse("2026-05-29T07:00:00Z"), 1_100_000, 3_600 * 3, "FLIGHT", SOFIA, LONDON);
         seed.stay(owner, home, Instant.parse("2026-05-29T12:00:00Z"), Duration.ofDays(40).toSeconds());
-        TimelineTripEntity park = trip(owner, Instant.parse("2026-07-08T12:00:00Z"), 3_000, 1_800, "WALK", TERNOPIL, TERNOPIL_PARK);
+        TimelineTripEntity park = trip(owner, Instant.parse("2026-07-08T12:00:00Z"), 3_000, 1_800, "WALK", LONDON, LONDON_PARK);
         seed.stay(owner, home, Instant.parse("2026-07-08T13:00:00Z"), Duration.ofDays(40).toSeconds());
 
         Response july = authenticated(ownerToken).queryParam("year", 2026).queryParam("month", 7).when().get(MONTHLY_REPLAY);
