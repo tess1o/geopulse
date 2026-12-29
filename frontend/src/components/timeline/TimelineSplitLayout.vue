@@ -1,7 +1,8 @@
 <template>
   <div ref="layoutRef" class="timeline-split-layout" :style="layoutStyle">
     <div class="timeline-split-main" :class="mainClasses">
-      <div class="timeline-split-map-pane">
+      <!-- Rendered before or after the side pane so that focus moves the way the panes read. -->
+      <div v-if="!sideStart" class="timeline-split-map-pane">
         <slot name="map" />
       </div>
 
@@ -90,6 +91,10 @@
 
         <slot name="side" />
       </div>
+
+      <div v-if="sideStart" class="timeline-split-map-pane">
+        <slot name="map" />
+      </div>
     </div>
   </div>
 </template>
@@ -139,8 +144,18 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
-  /** Desktop: drag the side pane's left edge to resize it; the width is remembered. */
+  /** Desktop: drag the side pane's inner edge to resize it; the width is remembered. */
   resizable: {
+    type: Boolean,
+    default: false
+  },
+  /** Where the width is remembered; pages with a pane of their own proportions use their own key. */
+  widthStorageKey: {
+    type: String,
+    default: 'gp.timeline.sideWidth'
+  },
+  /** Desktop: put the side pane before (left of) the map instead of after it. */
+  sideStart: {
     type: Boolean,
     default: false
   },
@@ -235,12 +250,21 @@ const getNextSheetState = () => {
   return 'collapsed'
 }
 
+/** Collapses the sheet on a phone so a selection shows on the map; true when it did. */
 const collapseForMobileSelection = () => {
   if (!isMobileViewport() || sheetState.value === 'collapsed') {
-    return
+    return false
   }
 
   setSheetState('collapsed')
+  return true
+}
+
+/** Reopens a collapsed sheet on a phone, e.g. when new results replace the ones it hid. */
+const expandForMobileResults = () => {
+  if (isMobileViewport() && sheetState.value === 'collapsed') {
+    setSheetState('half')
+  }
 }
 
 const cycleSheetState = () => {
@@ -342,7 +366,8 @@ const sheetClasses = computed(() => ({
 }))
 
 const mainClasses = computed(() => ({
-  'timeline-main--sheet-collapsed': props.collapsible && sheetState.value === 'collapsed'
+  'timeline-main--sheet-collapsed': props.collapsible && sheetState.value === 'collapsed',
+  'timeline-main--side-start': props.sideStart
 }))
 
 const effectiveCollapsedLabel = computed(() => props.collapsedLabel || t('timeline.splitLayout.defaultCollapsedLabel'))
@@ -368,10 +393,9 @@ const toggleLabel = computed(() => {
 
 // Desktop side pane width
 const SIDE_WIDTH_MIN = 320
-const SIDE_WIDTH_STORAGE_KEY = 'gp.timeline.sideWidth'
 const readStoredSideWidth = () => {
   try {
-    const value = Number(window.localStorage?.getItem(SIDE_WIDTH_STORAGE_KEY))
+    const value = Number(window.localStorage?.getItem(props.widthStorageKey))
     return Number.isFinite(value) && value >= SIDE_WIDTH_MIN ? value : null
   } catch {
     return null
@@ -391,7 +415,7 @@ const setSideWidth = (width, { persist = false } = {}) => {
   sideWidth.value = clampSideWidth(width)
   if (persist) {
     try {
-      window.localStorage?.setItem(SIDE_WIDTH_STORAGE_KEY, String(Math.round(sideWidth.value)))
+      window.localStorage?.setItem(props.widthStorageKey, String(Math.round(sideWidth.value)))
     } catch {
       // Remembering the width is a convenience; private windows may refuse storage.
     }
@@ -400,8 +424,10 @@ const setSideWidth = (width, { persist = false } = {}) => {
 }
 
 const handleResizeMove = (event) => {
-  const layoutRight = layoutRef.value?.getBoundingClientRect().right ?? window.innerWidth
-  setSideWidth(layoutRight - event.clientX)
+  const bounds = layoutRef.value?.getBoundingClientRect()
+  setSideWidth(props.sideStart
+    ? event.clientX - (bounds?.left ?? 0)
+    : (bounds?.right ?? window.innerWidth) - event.clientX)
 }
 
 const stopResizing = () => {
@@ -424,9 +450,11 @@ const handleResizeStart = (event) => {
 const RESIZE_KEY_STEP = 24
 const handleResizeKeydown = (event) => {
   const width = currentSideWidth.value
+  // The arrow keys move the separator itself, so which one widens the pane depends on its side.
+  const step = props.sideStart ? -RESIZE_KEY_STEP : RESIZE_KEY_STEP
   const next = {
-    ArrowLeft: width + RESIZE_KEY_STEP,
-    ArrowRight: width - RESIZE_KEY_STEP,
+    ArrowLeft: width + step,
+    ArrowRight: width - step,
     Home: maxSideWidth(),
     End: SIDE_WIDTH_MIN
   }[event.key]
@@ -503,6 +531,7 @@ onUnmounted(() => {
 
 defineExpose({
   collapseForMobileSelection,
+  expandForMobileResults,
   setSheetState,
   syncSheetHeight
 })
@@ -573,6 +602,22 @@ defineExpose({
   border-radius: 2px;
   background: transparent;
   transition: background-color 0.15s ease;
+}
+
+.timeline-main--side-start {
+  grid-template-columns:
+    minmax(var(--timeline-split-side-min, 320px), var(--timeline-split-side-width, clamp(360px, 32vw, 520px)))
+    minmax(0, var(--timeline-split-map-column, 1fr));
+}
+
+.timeline-main--side-start .timeline-split-resizer {
+  right: 0;
+  left: auto;
+}
+
+.timeline-main--side-start .timeline-split-resizer::after {
+  right: 2px;
+  left: auto;
 }
 
 .timeline-split-resizer:hover::after,

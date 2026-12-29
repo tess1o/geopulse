@@ -54,6 +54,7 @@ const isolatedSpecs = [
   '**/session-contracts.spec.js',
   '**/statistics-contracts.spec.js',
   '**/coverage.spec.js',
+  '**/search.spec.js',
 ];
 
 // OIDC sign-in specs switch global auth settings (password login off, a single provider), which would

@@ -68,6 +68,7 @@ class McpToolDataTest {
     private String tripName;
     private long homeId;
     private long tripId;
+    private long walkId;
 
     /*
      * Local times are Europe/Kyiv (UTC+2).
@@ -98,7 +99,7 @@ class McpToolDataTest {
         seed.stay(user, office, Instant.parse("2026-03-02T08:00:00Z"), 1800);
         seed.stay(user, hotel, Instant.parse("2026-02-28T22:30:00Z"), 300);
         seed.stay(user, hotel, Instant.parse("2026-03-10T10:00:00Z"), 600);
-        seed.trip(user, Instant.parse("2026-03-01T22:30:00Z"), 1000, 600, "WALK");
+        walkId = seed.trip(user, Instant.parse("2026-03-01T22:30:00Z"), 1000, 600, "WALK").getId();
         seed.trip(user, Instant.parse("2026-03-02T22:30:00Z"), 5000, 900, "CAR");
 
         seed.note(user, "Early", Instant.parse("2026-03-01T21:30:00Z"), KYIV_LAT, KYIV_LON);
@@ -143,6 +144,49 @@ class McpToolDataTest {
         JsonNode result = mcp.callToolJson(token, "searchNotes", Map.of("startDate", "2026-03-02", "endDate", "2026-03-02"));
 
         assertThat(texts(result.path("notes"), "title")).containsExactly("Midnight", "Late");
+    }
+
+    @Test
+    void searchTimeline_filtersOnTheLocalDayAndReturnsCompactEvidence() throws Exception {
+        JsonNode result = mcp.callToolJson(token, "searchTimeline", Map.of("query", Map.of(
+                "fromDate", "2026-03-02", "toDate", "2026-03-02", "hasNote", true,
+                "trip", Map.of("types", List.of("WALK"), "minDistanceMeters", 900))));
+
+        assertThat(result.path("days")).hasSize(1);
+        JsonNode day = result.path("days").get(0);
+        assertThat(day.path("date").asText()).isEqualTo("2026-03-02");
+        assertThat(day.at("/counts/trips").asInt()).isEqualTo(1);
+        assertThat(day.at("/counts/notes").asInt()).isEqualTo(2);
+        assertThat(day.has("startUtc")).isFalse();
+        List<JsonNode> evidence = day.path("evidence").valueStream().toList();
+        assertThat(evidence).noneMatch(item -> item.has("latitude") || item.has("longitude"));
+        JsonNode trip = evidence.stream().filter(item -> "TRIP".equals(item.path("kind").asText()))
+                .findFirst().orElseThrow();
+        assertThat(trip.path("id").isIntegralNumber()).isTrue();
+        assertThat(trip.path("id").asLong()).isEqualTo(walkId);
+        assertThat(trip.path("startUtc").asText()).isEqualTo("2026-03-01T22:30:00Z");
+        assertThat(trip.path("endUtc").asText()).isEqualTo("2026-03-01T22:40:00Z");
+        assertThat(trip.path("matched").valueStream().map(JsonNode::asText).toList()).containsExactly("trip");
+        assertThat(trip.at("/metrics/distanceMeters").asInt()).isEqualTo(1000);
+        assertThat(evidence).filteredOn(item -> "NOTE".equals(item.path("kind").asText())).hasSize(2)
+                .allMatch(item -> item.at("/matched/0").asText().equals("hasNote") && !item.has("endUtc"));
+        assertThat(evidence).filteredOn(item -> "STAY".equals(item.path("kind").asText())).hasSize(2)
+                .noneMatch(item -> item.has("matched"));
+        assertThat(result.has("query")).isFalse();
+        assertThat(result.path("complete").asBoolean()).isTrue();
+    }
+
+    @Test
+    void searchTimeline_acceptsItsNextCursor() throws Exception {
+        JsonNode first = mcp.callToolJson(token, "searchTimeline", Map.of("query", Map.of(), "limit", 1));
+        assertThat(first.path("nextCursor").asText()).isNotBlank();
+        assertThat(first.at("/days/0/date").asText()).isEqualTo("2026-03-10");
+
+        JsonNode second = mcp.callToolJson(token, "searchTimeline",
+                Map.of("query", Map.of(), "limit", 1, "cursor", first.path("nextCursor").asText()));
+
+        assertThat(second.path("days")).hasSize(1);
+        assertThat(second.at("/days/0/date").asText()).isEqualTo("2026-03-05");
     }
 
     @Test

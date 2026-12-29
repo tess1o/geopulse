@@ -39,6 +39,10 @@
               {{ t('locationAnalytics.countryPage.visitsCount', { count: countryDetails.statistics.totalVisits || 0 }) }}
             </span>
           </template>
+          <template #actions>
+            <Button as="router-link" :to="findDaysLocation" :label="t('search.contextual.findDaysHere')"
+              icon="pi pi-search" outlined />
+          </template>
         </LocationDetailsHeader>
 
         <!-- Statistics Card -->
@@ -187,6 +191,7 @@ import { useImmichPhotoMapBridge } from '@/composables/useImmichPhotoMapBridge'
 import { useLocationAnalyticsStore } from '@/stores/locationAnalytics'
 import { useImmichStore } from '@/stores/immich'
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
+import { timelineSearchLocation } from '@/utils/timelineSearchQuery'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -199,6 +204,7 @@ const { countryDetails, countryVisits, countryPagination, loading } = storeToRef
 
 const error = ref(null)
 const visitsLoading = ref(false)
+const findDaysLocation = computed(() => timelineSearchLocation({ places: [{ type: 'COUNTRY', name: countryDetails.value.countryName }] }))
 const showAllCities = ref(false)
 const immichAvailabilityResolved = ref(false)
 const currentSortBy = ref('timestamp')

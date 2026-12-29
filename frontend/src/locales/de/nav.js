@@ -13,6 +13,7 @@ export default {
         administration: 'Administration'
     },
     items: {
+        search: 'Suche',
         timeline: 'Zeitleiste',
         'timeline-reports': 'Zeitleisten-Berichte',
         dashboard: 'Übersicht',

@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.shared.service;
 
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -45,6 +46,13 @@ public final class TimestampUtils {
             }
         }
         return null;
+    }
+
+    // A rollback across midnight can revisit the previous date after the next search day has started.
+    public static LocalDate localDayByMidnight(Instant instant, ZoneId zone) {
+        LocalDate date = instant.atZone(zone).toLocalDate();
+        LocalDate next = date.plusDays(1);
+        return instant.isBefore(next.atStartOfDay(zone).toInstant()) ? date : next;
     }
 
     /**

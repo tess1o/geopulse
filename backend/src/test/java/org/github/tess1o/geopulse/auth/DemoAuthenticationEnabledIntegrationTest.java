@@ -171,6 +171,32 @@ class DemoAuthenticationEnabledIntegrationTest {
     }
 
     @Test
+    void demoUserCanSearchTimeline() {
+        given()
+                .contentType(ContentType.JSON)
+                .header("Authorization", "Bearer " + demoAccessToken)
+                .body("""
+                        {"query":{"version":1}}
+                        """)
+                .when()
+                .post("/api/v1/timeline/search")
+                .then()
+                .statusCode(200)
+                .body("timezone", equalTo("America/New_York"))
+                .body("complete", equalTo(true));
+    }
+
+    @Test
+    void demoUserCanReadTimelineSearchCapabilities() {
+        given().auth().oauth2(demoAccessToken)
+                .get("/api/v1/timeline/search/capabilities")
+                .then().statusCode(200)
+                .body("weather", notNullValue())
+                .body("photos", equalTo(false))
+                .body("photoTextSearch", equalTo(false));
+    }
+
+    @Test
     void demoUser_WhenUpdatingAdminSettings_IsBlockedByDemoGuard() {
         given()
                 .contentType(ContentType.JSON)

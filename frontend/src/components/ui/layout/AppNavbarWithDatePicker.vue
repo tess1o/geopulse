@@ -18,11 +18,13 @@
 
     <template #end>
       <div class="gp-navbar-end">
+        <GlobalSearchLauncher />
+
         <!-- Custom end content -->
         <slot name="end-before"/>
 
         <!-- Date Picker -->
-        <div class="gp-navbar-datepicker" :style="datePickerStyle">
+        <div v-if="showDatePicker" class="gp-navbar-datepicker" :style="datePickerStyle">
           <DateRangePicker
               :variant="datePickerVariant"
               :size="datePickerSize"
@@ -54,6 +56,7 @@ import { storeToRefs } from 'pinia'
 import Toolbar from 'primevue/toolbar'
 import AppNavigation from './AppNavigation.vue'
 import NotificationBell from './NotificationBell.vue'
+import GlobalSearchLauncher from '@/components/search/GlobalSearchLauncher.vue'
 import UserMenu from './UserMenu.vue'
 import DateRangePicker from '@/components/ui/DateRangePicker.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -71,6 +74,10 @@ const props = defineProps({
   transparent: {
     type: Boolean,
     default: false
+  },
+  showDatePicker: {
+    type: Boolean,
+    default: true
   },
   datePickerLabel: {
     type: String,

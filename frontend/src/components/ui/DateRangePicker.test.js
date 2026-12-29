@@ -58,6 +58,20 @@ describe('DateRangePicker typed input', () => {
 })
 
 describe('DateRangePicker accessible name', () => {
+  it('uses a controlled range without modifying the shared range', async () => {
+    useTimezone().setTimezone('UTC')
+    useTimezone().setDateFormat('MDY')
+    const initial = ['2026-12-10T00:00:00Z', '2026-12-16T23:59:59Z']
+    const wrapper = await mountPicker({ modelValue: initial })
+    const store = useDateRangeStore()
+    const shared = store.dateRange
+    expect(wrapper.get('input').attributes('aria-label')).toContain('12/10/2026')
+    wrapper.findComponent(DatePickerStub).vm.$emit('update:modelValue', [new Date(2026, 11, 21), new Date(2026, 11, 22)])
+    expect(wrapper.emitted('update:modelValue')[0][0][0]).toContain('2026-12-21')
+    expect(store.dateRange).toEqual(shared)
+    wrapper.unmount()
+  })
+
   it('names the input with the selected range', async () => {
     useTimezone().setTimezone('UTC')
     useTimezone().setDateFormat('MDY')

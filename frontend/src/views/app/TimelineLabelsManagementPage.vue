@@ -366,6 +366,7 @@ import Message from 'primevue/message'
 import Menu from 'primevue/menu'
 import ConfirmDialog from 'primevue/confirmdialog'
 import Dialog from 'primevue/dialog'
+import { timelineSearchLocation } from '@/utils/timelineSearchQuery'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -448,6 +449,7 @@ const labelActionItems = computed(() => {
 
   const linked = isLinkedToTrip(tag)
   return [
+    { label: t('search.contextual.labelDays'), icon: 'pi pi-search', command: () => router.push(timelineSearchLocation({ labelIds: [tag.id] })) },
     {
       label: linked ? 'Open Trip Plan' : 'Create Trip Plan',
       icon: 'pi pi-briefcase',

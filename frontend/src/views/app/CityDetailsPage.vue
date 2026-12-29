@@ -45,6 +45,10 @@
               {{ t('locationAnalytics.cityPage.visitsCount', { count: cityDetails.statistics.totalVisits || 0 }) }}
             </span>
           </template>
+          <template #actions>
+            <Button as="router-link" :to="findDaysLocation" :label="t('search.contextual.findDaysHere')"
+              icon="pi pi-search" outlined />
+          </template>
         </LocationDetailsHeader>
 
         <!-- Statistics Card -->
@@ -142,6 +146,7 @@ import { useImmichPhotoMapBridge } from '@/composables/useImmichPhotoMapBridge'
 
 import { useLocationAnalyticsStore } from '@/stores/locationAnalytics'
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
+import { timelineSearchLocation } from '@/utils/timelineSearchQuery'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -153,6 +158,8 @@ const { cityDetails, cityVisits, cityPagination, loading } = storeToRefs(store)
 
 const error = ref(null)
 const visitsLoading = ref(false)
+// This page counts visits by city name in every country, so the search must not narrow by country either.
+const findDaysLocation = computed(() => timelineSearchLocation({ places: [{ type: 'CITY', name: cityDetails.value.cityName }] }))
 const currentSortBy = ref('timestamp')
 const currentSortDirection = ref('desc')
 

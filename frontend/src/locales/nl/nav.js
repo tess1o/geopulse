@@ -17,6 +17,7 @@ export default {
         administration: 'Beheer'
     },
     items: {
+        search: 'Zoeken',
         timeline: 'Tijdlijn',
         'timeline-reports': 'Tijdlijnrapporten',
         dashboard: 'Dashboard',

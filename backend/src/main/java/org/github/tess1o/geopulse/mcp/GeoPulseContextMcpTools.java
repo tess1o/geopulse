@@ -1,31 +1,60 @@
 package org.github.tess1o.geopulse.mcp;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
+import io.quarkiverse.mcp.server.InputSchemaGenerator;
+import io.quarkiverse.mcp.server.RawMessage;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
+import io.quarkiverse.mcp.server.ToolManager.ToolInfo;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.github.tess1o.geopulse.ai.model.AITimelineSearchResult;
 import org.github.tess1o.geopulse.ai.model.AITripDetailsDTO;
 import org.github.tess1o.geopulse.ai.model.AIWeatherDTO;
 import org.github.tess1o.geopulse.ai.service.AIContextTools;
+import org.github.tess1o.geopulse.ai.tools.TimelineSearchToolSpec;
 import org.github.tess1o.geopulse.geofencing.model.dto.GeofenceEventDto;
 import org.github.tess1o.geopulse.gps.model.GpsStatusDTO;
 import org.github.tess1o.geopulse.immich.model.ImmichPhotoSearchResponse;
 import org.github.tess1o.geopulse.notes.model.NoteSearchResponse;
+import org.github.tess1o.geopulse.search.TimelineSearchRequestReader;
 import org.github.tess1o.geopulse.shared.api.PageResponse;
 import org.github.tess1o.geopulse.streaming.model.dto.TimelineEventExplanationDetailsDTO;
 import org.github.tess1o.geopulse.timelinelabels.model.dto.TimelineLabelDto;
 import org.github.tess1o.geopulse.trips.model.dto.TripDto;
 
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 @RolesAllowed({"USER", "ADMIN"})
 public class GeoPulseContextMcpTools {
 
     private final AIContextTools contextTools;
+    private final ObjectReader timelineSearchReader;
 
-    public GeoPulseContextMcpTools(AIContextTools contextTools) {
+    public GeoPulseContextMcpTools(AIContextTools contextTools, ObjectMapper objectMapper) {
         this.contextTools = contextTools;
+        this.timelineSearchReader = TimelineSearchRequestReader.create(objectMapper);
+    }
+
+    @Tool(name = TimelineSearchToolSpec.NAME, description = TimelineSearchToolSpec.DESCRIPTION,
+            annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
+            inputSchema = @Tool.InputSchema(generator = TimelineSearchInputSchema.class))
+    AITimelineSearchResult searchTimeline(RawMessage message) {
+        // Read the original arguments before MCP can coerce values or drop unknown fields.
+        var arguments = message.asJsonObject().getJsonObject("params").getJsonObject("arguments");
+        return McpToolCalls.execute(() -> contextTools.searchTimeline(TimelineSearchRequestReader.readArguments(
+                timelineSearchReader, arguments == null ? null : arguments.encode())));
+    }
+
+    @ApplicationScoped
+    public static class TimelineSearchInputSchema implements InputSchemaGenerator<Map<String, Object>> {
+        @Override
+        public Map<String, Object> generate(ToolInfo tool) {
+            return TimelineSearchToolSpec.parameters();
+        }
     }
 
     @Tool(annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false),

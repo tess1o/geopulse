@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.ai.tools;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -17,11 +18,13 @@ import org.github.tess1o.geopulse.ai.service.AIPlacesTools;
 import org.github.tess1o.geopulse.ai.service.AITimelineTools;
 import org.github.tess1o.geopulse.ai.service.AIToolException;
 import org.github.tess1o.geopulse.ai.service.SimpleAITools;
+import org.github.tess1o.geopulse.search.TimelineSearchRequestReader;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 
 @ApplicationScoped
@@ -35,6 +38,7 @@ public class ToolRegistry {
     private final AIInsightsTools aiInsightsTools;
     private final AIContextTools aiContextTools;
     private final ObjectMapper objectMapper;
+    private final ObjectReader timelineSearchReader;
     private final Map<String, RegisteredTool> tools = new LinkedHashMap<>();
 
     @Inject
@@ -52,6 +56,7 @@ public class ToolRegistry {
         this.aiInsightsTools = aiInsightsTools;
         this.aiContextTools = aiContextTools;
         this.objectMapper = objectMapper;
+        this.timelineSearchReader = TimelineSearchRequestReader.create(objectMapper);
     }
 
     @PostConstruct
@@ -342,6 +347,10 @@ public class ToolRegistry {
     }
 
     private void registerContextTools() {
+        register(TimelineSearchToolSpec.NAME, argumentsJson -> invokeAndSerialize(TimelineSearchToolSpec.NAME,
+                        () -> aiContextTools.searchTimeline(TimelineSearchRequestReader.readArguments(timelineSearchReader, argumentsJson))),
+                new FunctionDefinition("function", new FunctionSpec(TimelineSearchToolSpec.NAME,
+                        TimelineSearchToolSpec.DESCRIPTION, TimelineSearchToolSpec.parameters())));
         registerTool("listTrips",
                 "Lists the user's planned trips (owned or shared with them) with dates, status and notes.",
                 properties("status", enumPropertySpec("string", "Only trips with this status. Defaults to all.",
@@ -436,8 +445,12 @@ public class ToolRegistry {
     }
 
     private String invokeAndSerialize(String name, String argumentsJson, ToolInvocation invocation) {
+        return invokeAndSerialize(name, () -> invocation.invoke(parseArgs(argumentsJson)));
+    }
+
+    private String invokeAndSerialize(String name, Callable<?> invocation) {
         try {
-            return objectMapper.writeValueAsString(invocation.invoke(parseArgs(argumentsJson)));
+            return objectMapper.writeValueAsString(invocation.call());
         } catch (AIToolException e) {
             return serializeToolError(e);
         } catch (GeoPulseException e) {

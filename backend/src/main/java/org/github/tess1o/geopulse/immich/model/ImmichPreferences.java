@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -17,4 +18,5 @@ public class ImmichPreferences implements Serializable {
     private String serverUrl;
     private String apiKey;
     private Boolean enabled;
+    private UUID revision;
 }

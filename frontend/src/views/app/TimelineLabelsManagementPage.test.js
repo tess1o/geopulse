@@ -21,7 +21,8 @@ vi.hoisted(() => {
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' })
 })
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 vi.mock('@/components/ui/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
 vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('primevue/useconfirm', () => ({ useConfirm: () => ({ require: vi.fn() }) }))
@@ -85,8 +86,10 @@ describe('Timeline Labels action menu', () => {
 
     const linked = await menuItemsFor(wrapper, 'Linked')
     expect(linked.filter((item) => item.label).map((item) => item.label)).toEqual([
-      'Open Trip Plan', 'Unlink Trip Plan', 'Edit Label', 'Delete Label'
+      'Find days with this label', 'Open Trip Plan', 'Unlink Trip Plan', 'Edit Label', 'Delete Label'
     ])
+    linked.find((item) => item.label === 'Find days with this label').command()
+    expect(push).toHaveBeenLastCalledWith({ path: '/app/search', query: { q: '{"version":1,"labelIds":[2]}' } })
 
     const completed = await menuItemsFor(wrapper, 'Completed')
     expect(completed.find((item) => item.label === 'Create Trip Plan').disabled).toBe(false)

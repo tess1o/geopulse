@@ -106,6 +106,7 @@ const navigationSections = computed(() => [
     title: t('nav.sections.timeline'),
     items: [
       { label: t('nav.items.timeline'), icon: 'pi pi-calendar', to: getDateRangeDestination('/app/timeline'), key: 'timeline' },
+      { label: t('nav.items.search'), icon: 'pi pi-search', to: '/app/search', key: 'search' },
       { label: t('nav.items.timeline-reports'), icon: 'pi pi-table', to: getDateRangeDestination('/app/timeline-reports'), key: 'timeline-reports' },
       { label: t('nav.items.dashboard'), icon: 'pi pi-chart-bar', to: getDateRangeDestination('/app/dashboard'), key: 'dashboard' },
       { label: t('nav.items.timeline-labels'), icon: 'pi pi-calendar-times', to: '/app/timeline-labels', key: 'timeline-labels' },

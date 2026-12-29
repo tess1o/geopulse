@@ -438,12 +438,11 @@ test.describe('Location Analytics Page', () => {
   });
 
   test.describe('Search Functionality', () => {
-    test('should display search bar', async ({page, isolatedUsers, dbManager}) => {
+    test('should open search from the navbar', async ({page, isolatedUsers, dbManager}) => {
       const {locationAnalyticsPage} = await TestSetupHelper.loginAndNavigateToLocationAnalyticsPage(page, dbManager, createManagedUser(isolatedUsers));
 
-      // Verify search input is visible
-      const searchInput = page.locator('.p-autocomplete-input');
-      await expect.poll(() => searchInput.isVisible()).toBe(true);
+      await locationAnalyticsPage.openSearch();
+      await expect(page.locator(locationAnalyticsPage.selectors.searchInput)).toBeVisible();
     });
 
     test('should search and navigate to city', async ({page, isolatedUsers, dbManager}) => {

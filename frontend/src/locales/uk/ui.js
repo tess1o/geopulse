@@ -11,8 +11,7 @@ export default {
         reconstructTooltip: 'Додайте перебування або подорож до порожнього проміжку хронології.',
         reconstructLabel: 'Додати відсутню активність…',
         reconstructAria: 'Додати відсутні дані хронології',
-        timelineReportsTab: 'Звіти хронології',
-        searchAria: 'Пошук місць і сторінок'
+        timelineReportsTab: 'Звіти хронології'
     },
     dashboard: {
         page: {
@@ -386,10 +385,9 @@ export default {
     },
     globalSearch: {
         bar: {
-            placeholder: 'Пошук місць, сторінок, налаштувань...',
+            placeholder: 'Пошук у хронології, місцях і сторінках…',
             groupPages: 'Сторінки',
             groupSettings: 'Налаштування',
-            groupLocations: 'Місця',
             visitsCount: '{count} відвідування | {count} відвідування | {count} відвідувань',
             sinceDate: 'З {date}'
         },

@@ -12,10 +12,12 @@ export class LocationAnalyticsPage {
 
       // Header controls
       headerControls: '.header-actions',
-      searchContainer: '.search-container',
-      searchInput: '.p-autocomplete-input',
-      searchDropdown: '.p-autocomplete-overlay',
-      searchResultItem: '.search-result-item',
+      // Global search: navbar button opening a dialog with inline results. Only "Go to" rows navigate here;
+      // "Find days" rows (data-result-type="findDays") open the day search instead.
+      searchButton: 'button.gp-global-search',
+      searchInput: '.location-search--inline .p-autocomplete-input',
+      searchDropdown: '.location-search--inline .p-autocomplete-overlay',
+      searchResultItem: '.location-search--inline .search-result-item:not([data-result-type="findDays"])',
 
       // Tabs
       tabsContainer: '.analytics-tabs',
@@ -121,9 +123,14 @@ export class LocationAnalyticsPage {
   // SEARCH OPERATIONS
   // ===========================================
 
+  async openSearch() {
+    await this.page.locator(this.selectors.searchButton).click();
+    await expect(this.page.locator(this.selectors.searchInput)).toBeFocused();
+  }
+
   async fillSearchInput(query) {
+    await this.openSearch();
     const searchInput = this.page.locator(this.selectors.searchInput);
-    await searchInput.click();
     const searched = this.page.waitForResponse(r => {
       const url = new URL(r.url());
       return url.pathname === '/api/v1/location-analytics/search' && url.searchParams.get('q') === query;

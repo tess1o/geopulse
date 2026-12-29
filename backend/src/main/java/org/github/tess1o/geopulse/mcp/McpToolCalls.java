@@ -7,6 +7,8 @@ import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 
 import java.util.function.Supplier;
 
+import static org.github.tess1o.geopulse.shared.api.ApiErrorCode.INVALID_TIMELINE_REQUEST;
+
 /**
  * Runs an MCP tool and turns expected failures into tool errors the client shows to the model as
  * {@code CODE: message}.
@@ -25,7 +27,12 @@ final class McpToolCalls {
             throw new ToolCallException(e.getCode() + ": " + e.getMessage(), e);
         } catch (GeoPulseException e) {
             log.error("Error while executing tool", e);
-            throw new ToolCallException(e.code().name() + ": " + e.detail(), e);
+            String detail = e.detail();
+            if (e.code() == INVALID_TIMELINE_REQUEST && e.parameters().get("field") instanceof String field
+                    && !detail.contains(field)) {
+                detail = detail + " (field: " + field + ")";
+            }
+            throw new ToolCallException(e.code().name() + ": " + detail, e);
         }
     }
 }

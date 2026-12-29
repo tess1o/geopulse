@@ -1,6 +1,7 @@
 package org.github.tess1o.geopulse.immich.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +38,7 @@ public class ImmichService {
     private static final int PHOTO_SEARCH_RESPONSE_MAX_LIMIT = 5000;
 
     private final ConcurrentHashMap<PhotoSearchCacheKey, CachedPhotoSearchResult> photoSearchCache = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<PhotoSearchCacheKey, CompletableFuture<List<ImmichPhotoDto>>> inFlightPhotoSearches = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<PhotoSearchCacheKey, CompletableFuture<PhotoSearchResult>> inFlightPhotoSearches = new ConcurrentHashMap<>();
 
     @Inject
     ImmichClient immichClient;
@@ -46,6 +48,9 @@ public class ImmichService {
 
     @Inject
     GeonamesLocationNormalizationService geonamesLocationNormalizationService;
+
+    @Inject
+    Event<SettingsChanged> settingsChanged;
 
     @ConfigProperty(name = "immich.photos.search-cache-ttl-seconds", defaultValue = "300")
     long photoSearchCacheTtlSeconds;
@@ -59,12 +64,12 @@ public class ImmichService {
     public CompletableFuture<ImmichPhotoSearchResponse> searchPhotos(UUID userId, ImmichPhotoSearchRequest searchRequest) {
         log.debug("Searching Immich photos for user {}", userId);
         return loadAllFilteredPhotos(userId, searchRequest)
-                .thenApply(allFilteredPhotos -> buildSearchResponse(allFilteredPhotos, searchRequest.getLimit()));
+                .thenApply(result -> buildSearchResponse(result.photos(), searchRequest.getLimit(), result.truncated()));
     }
 
     public CompletableFuture<Boolean> isPhotoInSearch(UUID userId, ImmichPhotoSearchRequest searchRequest, String photoId) {
         return loadAllFilteredPhotos(userId, searchRequest)
-                .thenApply(photos -> photos.stream().anyMatch(photo -> photo.getId() != null && photo.getId().equals(photoId)));
+                .thenApply(result -> result.photos().stream().anyMatch(photo -> photo.getId() != null && photo.getId().equals(photoId)));
     }
 
     public CompletableFuture<ImmichPhotoMapMarkersResponse> getPhotoMapMarkers(
@@ -74,11 +79,11 @@ public class ImmichService {
     ) {
         int safePrecision = sanitizeCoordinatePrecision(coordinatePrecision);
 
-        return loadAllFilteredPhotos(userId, searchRequest).thenApply((allFilteredPhotos) -> {
+        return loadAllFilteredPhotos(userId, searchRequest).thenApply(result -> {
             Map<String, MapMarkerAccumulator> groups = new LinkedHashMap<>();
             int geotaggedCount = 0;
 
-            for (ImmichPhotoDto photo : allFilteredPhotos) {
+            for (ImmichPhotoDto photo : result.photos()) {
                 if (photo.getLatitude() == null || photo.getLongitude() == null) {
                     continue;
                 }
@@ -112,7 +117,7 @@ public class ImmichService {
 
             return ImmichPhotoMapMarkersResponse.builder()
                     .markers(markers)
-                    .totalPhotos(allFilteredPhotos.size())
+                    .totalPhotos(result.photos().size())
                     .geotaggedPhotos(geotaggedCount)
                     .build();
         });
@@ -131,8 +136,8 @@ public class ImmichService {
         double roundedMarkerLon = roundCoordinate(markerLongitude, safePrecision);
         String markerKey = buildMarkerKey(roundedMarkerLat, roundedMarkerLon);
 
-        return loadAllFilteredPhotos(userId, searchRequest).thenApply((allFilteredPhotos) -> {
-            List<ImmichPhotoDto> markerPhotos = allFilteredPhotos.stream()
+        return loadAllFilteredPhotos(userId, searchRequest).thenApply(result -> {
+            List<ImmichPhotoDto> markerPhotos = result.photos().stream()
                     .filter(photo -> photo.getLatitude() != null && photo.getLongitude() != null)
                     .filter(photo -> {
                         double roundedLat = roundCoordinate(photo.getLatitude(), safePrecision);
@@ -141,7 +146,7 @@ public class ImmichService {
                     })
                     .toList();
 
-            return buildSearchResponse(markerPhotos, limit);
+            return buildSearchResponse(markerPhotos, limit, result.truncated());
         });
     }
 
@@ -198,11 +203,13 @@ public class ImmichService {
                 .serverUrl(serverUrl)
                 .apiKey(apiKey)
                 .enabled(request.getEnabled())
+                .revision(UUID.randomUUID())
                 .build();
 
         user.setImmichPreferences(immichPrefs);
         userRepository.persist(user);
         invalidateSearchCacheForUser(userId);
+        settingsChanged.fire(new SettingsChanged(userId));
 
         log.info("Updated Immich config for user {}", userId);
     }
@@ -329,34 +336,58 @@ public class ImmichService {
         };
     }
 
-    private CompletableFuture<List<ImmichPhotoDto>> loadAllFilteredPhotos(UUID userId, ImmichPhotoSearchRequest searchRequest) {
+    public record SettingsChanged(UUID userId) {
+    }
+
+    public record PhotoSearchResult(List<ImmichPhotoDto> photos, boolean truncated) {
+    }
+
+    public CompletableFuture<PhotoSearchResult> searchOwnedPhotos(UserEntity user, String ownerId,
+                                                                 ImmichPhotoSearchRequest request, long deadlineNanos) {
+        return loadAllFilteredPhotos(user, request, Objects.requireNonNull(ownerId), deadlineNanos);
+    }
+
+    private CompletableFuture<PhotoSearchResult> loadAllFilteredPhotos(UUID userId, ImmichPhotoSearchRequest searchRequest) {
         UserEntity user = userRepository.findById(userId);
         if (user == null) {
             throw new IllegalArgumentException("User not found: " + userId);
         }
 
+        return loadAllFilteredPhotos(user, searchRequest, null, Long.MAX_VALUE);
+    }
+
+    private CompletableFuture<PhotoSearchResult> loadAllFilteredPhotos(UserEntity user, ImmichPhotoSearchRequest searchRequest,
+                                                                     String ownerId, long deadlineNanos) {
+        UUID userId = user.getId();
         ImmichPreferences immichPrefs = user.getImmichPreferences();
         if (immichPrefs == null || !Boolean.TRUE.equals(immichPrefs.getEnabled())) {
             log.debug("Immich not configured or disabled for user {}", userId);
-            return CompletableFuture.completedFuture(List.of());
+            return CompletableFuture.completedFuture(new PhotoSearchResult(List.of(), false));
         }
 
         ImmichSearchRequest immichSearchRequest = createImmichSearchRequest(searchRequest);
-        PhotoSearchCacheKey cacheKey = PhotoSearchCacheKey.from(userId, searchRequest, immichSearchRequest);
+        PhotoSearchCacheKey cacheKey = PhotoSearchCacheKey.from(userId, immichPrefs.getRevision(), ownerId,
+                searchRequest, immichSearchRequest);
 
-        List<ImmichPhotoDto> cachedPhotos = getCachedSearchResult(cacheKey);
-        if (cachedPhotos != null) {
-            log.debug("Returning cached Immich search result for user {} with {} photos", userId, cachedPhotos.size());
-            return CompletableFuture.completedFuture(cachedPhotos);
+        PhotoSearchResult cached = getCachedSearchResult(cacheKey);
+        if (cached != null) {
+            log.debug("Returning cached Immich search result for user {} with {} photos", userId, cached.photos().size());
+            return CompletableFuture.completedFuture(cached);
         }
 
-        CompletableFuture<List<ImmichPhotoDto>> searchFuture = inFlightPhotoSearches.computeIfAbsent(cacheKey, ignored -> {
-            return immichClient.searchAssetsAllPages(immichPrefs.getServerUrl(), immichPrefs.getApiKey(), immichSearchRequest)
-                    .thenApply(response -> {
-                        List<ImmichPhotoDto> allFilteredPhotos = extractAndFilterPhotos(response, searchRequest);
-                        cacheSearchResult(cacheKey, allFilteredPhotos);
-                        return allFilteredPhotos;
-                    });
+        CompletableFuture<PhotoSearchResult> searchFuture = inFlightPhotoSearches.computeIfAbsent(cacheKey, ignored -> {
+            CompletableFuture<ImmichSearchResponse> searchResponseFuture =
+                    deadlineNanos == Long.MAX_VALUE
+                            ? immichClient.searchAssetsAllPages(immichPrefs.getServerUrl(), immichPrefs.getApiKey(), immichSearchRequest)
+                            : immichClient.searchAssetsAllPages(immichPrefs.getServerUrl(), immichPrefs.getApiKey(),
+                                    immichSearchRequest, deadlineNanos);
+            return searchResponseFuture.thenApply(response -> {
+                var result = extractAndFilterPhotos(response, searchRequest, ownerId);
+                if (!result.truncated()) {
+                    cacheSearchResult(cacheKey, result);
+                }
+                return result;
+            });
         });
         return searchFuture.whenComplete((ignoredResult, throwable) -> {
             inFlightPhotoSearches.remove(cacheKey, searchFuture);
@@ -520,12 +551,14 @@ public class ImmichService {
         return first.getTakenAt().isAfter(second.getTakenAt()) ? first : second;
     }
 
-    private List<ImmichPhotoDto> extractAndFilterPhotos(ImmichSearchResponse response, ImmichPhotoSearchRequest searchRequest) {
+    private PhotoSearchResult extractAndFilterPhotos(ImmichSearchResponse response, ImmichPhotoSearchRequest searchRequest,
+                                                     String ownerId) {
         List<ImmichAsset> assets = response.getAssets() != null && response.getAssets().getItems() != null
                 ? response.getAssets().getItems()
                 : List.of();
 
-        return assets.stream()
+        var photos = assets.stream()
+                .filter(asset -> ownerId == null || ownerId.equals(asset.getOwnerId()))
                 .filter(asset -> filterByLocation(asset, searchRequest))
                 .map(asset -> mapToPhotoDto(asset))
                 .collect(Collectors.toMap(
@@ -540,10 +573,11 @@ public class ImmichService {
                         ImmichPhotoDto::getTakenAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
                 ))
-                .collect(Collectors.toList());
+                .toList();
+        return new PhotoSearchResult(photos, response.isTruncated());
     }
 
-    private ImmichPhotoSearchResponse buildSearchResponse(List<ImmichPhotoDto> allFilteredPhotos, Integer limit) {
+    private ImmichPhotoSearchResponse buildSearchResponse(List<ImmichPhotoDto> allFilteredPhotos, Integer limit, boolean truncated) {
         List<ImmichPhotoDto> filteredPhotos = allFilteredPhotos.stream()
                 .limit(resolveLimit(limit))
                 .collect(Collectors.toList());
@@ -551,6 +585,7 @@ public class ImmichService {
         return ImmichPhotoSearchResponse.builder()
                 .photos(filteredPhotos)
                 .totalCount(allFilteredPhotos.size())
+                .truncated(truncated)
                 .build();
     }
 
@@ -571,7 +606,7 @@ public class ImmichService {
         return roundedLatitude + "," + roundedLongitude;
     }
 
-    private List<ImmichPhotoDto> getCachedSearchResult(PhotoSearchCacheKey cacheKey) {
+    private PhotoSearchResult getCachedSearchResult(PhotoSearchCacheKey cacheKey) {
         evictExpiredSearchCacheEntries();
         long nowEpochMillis = Instant.now().toEpochMilli();
         CachedPhotoSearchResult cachedResult = photoSearchCache.computeIfPresent(cacheKey, (ignored, value) -> {
@@ -583,15 +618,15 @@ public class ImmichService {
         if (cachedResult == null) {
             return null;
         }
-        return cachedResult.photos();
+        return cachedResult.result();
     }
 
-    private void cacheSearchResult(PhotoSearchCacheKey cacheKey, List<ImmichPhotoDto> allFilteredPhotos) {
+    private void cacheSearchResult(PhotoSearchCacheKey cacheKey, PhotoSearchResult result) {
         long nowEpochMillis = Instant.now().toEpochMilli();
         long ttlSeconds = Math.max(photoSearchCacheTtlSeconds, 1L);
         long expiresAtEpochMillis = nowEpochMillis + ttlSeconds * 1000L;
         photoSearchCache.put(cacheKey, new CachedPhotoSearchResult(
-                List.copyOf(allFilteredPhotos),
+                result,
                 expiresAtEpochMillis,
                 nowEpochMillis
         ));
@@ -638,10 +673,10 @@ public class ImmichService {
         }
     }
 
-    private record CachedPhotoSearchResult(List<ImmichPhotoDto> photos, long expiresAtEpochMillis,
+    private record CachedPhotoSearchResult(PhotoSearchResult result, long expiresAtEpochMillis,
                                            long lastAccessEpochMillis) {
         private CachedPhotoSearchResult touch(long touchedAtEpochMillis) {
-            return new CachedPhotoSearchResult(photos, expiresAtEpochMillis, touchedAtEpochMillis);
+            return new CachedPhotoSearchResult(result, expiresAtEpochMillis, touchedAtEpochMillis);
         }
     }
 
@@ -676,6 +711,8 @@ public class ImmichService {
 
     private record PhotoSearchCacheKey(
             UUID userId,
+            UUID revision,
+            String ownerId,
             String takenAfter,
             String takenBefore,
             Double latitude,
@@ -685,9 +722,12 @@ public class ImmichService {
             String country,
             List<String> albumIds
     ) {
-        static PhotoSearchCacheKey from(UUID userId, ImmichPhotoSearchRequest request, ImmichSearchRequest immichRequest) {
+        static PhotoSearchCacheKey from(UUID userId, UUID revision, String ownerId, ImmichPhotoSearchRequest request,
+                                       ImmichSearchRequest immichRequest) {
             return new PhotoSearchCacheKey(
                     userId,
+                    revision,
+                    ownerId,
                     immichRequest.getTakenAfter(),
                     immichRequest.getTakenBefore(),
                     request.getLatitude(),

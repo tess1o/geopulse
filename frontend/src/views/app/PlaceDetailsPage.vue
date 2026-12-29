@@ -59,6 +59,8 @@
           </span>
         </template>
         <template #actions>
+          <Button as="router-link" :to="findDaysLocation" :label="t('search.contextual.findDaysHere')"
+            icon="pi pi-search" outlined />
           <Button
             v-if="placeType === 'favorite' && placeDetails.canEdit"
             :label="t('place.detailsPage.edit')"
@@ -284,6 +286,7 @@ import { useFavoritesStore } from '@/stores/favorites'
 // Utilities
 import { formatApiErrorDetail } from '@/utils/apiErrorDetail'
 import { haversineDistanceMetersFromCoordinates } from '@/utils/geoDistance'
+import { searchPlaceFromLocation, timelineSearchLocation } from '@/utils/timelineSearchQuery'
 
 // PrimeVue
 
@@ -359,6 +362,9 @@ const editGeocodingData = ref(null)
 // Computed
 const placeType = computed(() => route.params.type)
 const placeId = computed(() => route.params.id)
+const findDaysLocation = computed(() => timelineSearchLocation({ places: [searchPlaceFromLocation({
+  type: 'place', category: placeType.value, id: Number(placeId.value), name: placeDetails.value?.locationName
+})] }))
 
 const pageTitle = computed(() => {
   if (placeDetails.value) {

@@ -17,6 +17,7 @@ export default {
         administration: 'Administration'
     },
     items: {
+        search: 'Search',
         timeline: 'Timeline',
         'timeline-reports': 'Timeline Reports',
         dashboard: 'Dashboard',

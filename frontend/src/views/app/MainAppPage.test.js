@@ -15,9 +15,6 @@ vi.mock('@/components/ui/layout/AppLayout.vue', () => ({
 vi.mock('@/components/ui/layout/AppNavbarWithDatePicker.vue', () => ({
   default: { template: '<nav><slot name="end-before" /></nav>' }
 }))
-vi.mock('@/components/search/LocationSearchBar.vue', () => ({
-  default: { name: 'LocationSearchBar', emits: ['select'], template: '<input class="location-search" />' }
-}))
 
 const Button = { template: '<button><slot /></button>' }
 const Dialog = { props: ['visible'], template: '<div v-if="visible" role="dialog"><slot /></div>' }
@@ -103,13 +100,8 @@ describe('Main app shell', () => {
     wrapper.unmount()
   })
 
-  it('opens the existing search in a dialog and closes it after selection', async () => {
+  it('keeps the timeline actions', async () => {
     const { wrapper } = await mountShell()
-    await wrapper.get('button[aria-label="Search locations and pages"]').trigger('click')
-    expect(wrapper.find('[role="dialog"] .location-search').exists()).toBe(true)
-    wrapper.findAllComponents({ name: 'LocationSearchBar' }).at(-1).vm.$emit('select')
-    await flushPromises()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await wrapper.get('button[aria-label="Share timeline"]').trigger('click')
     await wrapper.get('button[aria-label="Add missing timeline data"]').trigger('click')
     expect(wrapper.get('.timeline-state').text()).toBe('0 true 1')
