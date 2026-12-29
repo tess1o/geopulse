@@ -11,7 +11,6 @@ import SearchPage from './SearchPage.vue'
 
 const setView = vi.hoisted(() => vi.fn())
 const zoomToData = vi.hoisted(() => vi.fn())
-const sheet = vi.hoisted(() => ({ expandForMobileResults: vi.fn(), collapseForMobileSelection: vi.fn(() => true) }))
 vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('@/utils/apiService', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/utils/imageService', () => ({ imageService: { loadAuthenticatedImage: vi.fn(), revokeBlobUrl: vi.fn() } }))
@@ -45,9 +44,7 @@ async function render(q, stubs = {}, extraQuery = {}) {
       plugins: [router, pinia, PrimeVue],
       stubs: {
         TimelineSplitLayout: {
-          props: ['collapsedLabel'],
-          setup: (_, { expose }) => { expose(sheet) },
-          template: '<div><span class="sheet-label">{{ collapsedLabel }}</span><slot name="side" /><slot name="map" /></div>'
+          template: '<div><slot name="side" /><slot name="map" /></div>'
         },
         TimelineMap: {
           name: 'TimelineMap',
@@ -234,29 +231,6 @@ describe('timeline search page', () => {
     await flushPromises()
     expect(JSON.parse(router.currentRoute.value.query.q)).toEqual({ version: 1, text: 'museum', weather: { conditions: ['RAIN'] } })
     expect(wrapper.get('input').element.value).toBe('museum')
-    wrapper.unmount()
-  })
-
-  it('opens the results sheet for every new search and names what it holds', async () => {
-    apiService.post.mockResolvedValue(response([first]))
-    const { wrapper, router } = await render()
-    expect(wrapper.get('.sheet-label').text()).toBe('Recent days')
-    sheet.expandForMobileResults.mockClear()
-    apiService.post.mockResolvedValue(response([]))
-    await router.push({ query: { q: '{"version":1,"text":"zzz"}' } })
-    await flushPromises()
-    expect(sheet.expandForMobileResults).toHaveBeenCalled()
-    expect(wrapper.get('.sheet-label').text()).toBe('No matching days')
-    wrapper.unmount()
-  })
-
-  it('moves focus to the map when choosing a day hides the list on a phone', async () => {
-    apiService.post.mockResolvedValue(response([first]))
-    const { wrapper } = await render()
-    document.body.appendChild(wrapper.element)
-    await wrapper.get('button[data-day="2026-03-08"]').trigger('click')
-    await flushPromises()
-    expect(document.activeElement?.classList.contains('search-map')).toBe(true)
     wrapper.unmount()
   })
 
@@ -562,8 +536,10 @@ describe('timeline search page', () => {
       expect(map(next.wrapper).exists()).toBe(false)
       await next.wrapper.get('button[data-day="2026-12-14"]').trigger('click')
       expect(map(next.wrapper).exists()).toBe(false)
-      await button(next.wrapper, 'Show map').trigger('click')
-      expect(map(next.wrapper).exists()).toBe(true)
+      expect(apiService.get.mock.calls.some(([path]) => path === '/gps/points/path')).toBe(false)
+      await next.wrapper.findAll('.search-day-link').find(link => link.text() === 'Show on map').trigger('click')
+      await flushPromises()
+      expect(map(next.wrapper).props('dayRange')[0]).toBe('2026-12-14T05:00:00Z')
       next.wrapper.unmount()
     })
 
@@ -796,16 +772,104 @@ describe('timeline search page', () => {
         expect(expanded('trip')).toBe('false')
       })
     })
+  })
 
-    it('uses a dialog on phones, where the map cannot be hidden', async () => {
+  describe('on a phone', () => {
+    const located = date => ({ date, startUtc: `${date}T05:00:00Z`, endUtc: `${date}T23:00:00Z`, counts: { stays: 1, trips: 0, notes: 1 },
+      evidence: [
+        { kind: 'STAY', id: 1, matched: [], title: 'Home', startUtc: `${date}T12:00:00Z`, latitude: 49.8, longitude: 24 },
+        { kind: 'NOTE', id: 7, matched: [], title: 'Diary', snippet: 'Short', startUtc: `${date}T13:00:00Z` }
+      ] })
+    const requested = path => apiService.get.mock.calls.filter(([url]) => url === path)
+    const map = () => wrapper.findComponent({ name: 'TimelineMap' })
+    const view = name => wrapper.get(`[data-view="${name}"]`)
+    const sheet = () => wrapper.findComponent({ name: 'SearchFilterSheet' })
+    let wrapper
+    let router
+
+    const open = async (q) => {
+      ({ wrapper, router } = await render(q))
+      document.body.appendChild(wrapper.element)
+    }
+    beforeEach(() => {
       window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      // Hiding the map is a choice for wide screens.
       window.localStorage.setItem('gp.search.mapHidden', 'true')
-      const { wrapper } = await render()
-      expect(button(wrapper, 'Show map')).toBeUndefined()
-      expect(wrapper.find('.search-map').exists()).toBe(true)
-      await wrapper.get('[data-filter="trip"]').trigger('click')
-      expect(editor(wrapper).props('anchor')).toBeNull()
+      apiService.post.mockResolvedValue(response([located('2026-12-14'), located('2026-12-11')]))
+    })
+    afterEach(() => {
       wrapper.unmount()
+      delete window.matchMedia
+    })
+
+    it('opens on the list and loads the map only when asked for it', async () => {
+      await open()
+      expect(view('list').attributes('aria-pressed')).toBe('true')
+      expect(map().exists()).toBe(false)
+      await view('map').trigger('click')
+      expect(map().props('cameraItems').map(item => item.id)).toEqual([1])
+      expect(button(wrapper, 'Hide map')).toBeUndefined()
+      await view('list').trigger('click')
+      expect(map().exists()).toBe(false)
+    })
+
+    it('selects a day in place and offers the way to its map', async () => {
+      await open()
+      await wrapper.get('button[data-day="2026-12-11"]').trigger('click')
+      await flushPromises()
+      expect(map().exists()).toBe(false)
+      expect(requested('/timeline')).toHaveLength(0)
+      await wrapper.findAll('.search-day--selected .search-day-link').find(link => link.text() === 'Show on map').trigger('click')
+      await flushPromises()
+      expect(requested('/timeline').map(([, params]) => params.from)).toEqual(['2026-12-11T05:00:00Z'])
+      expect(map().exists()).toBe(true)
+      expect(document.activeElement.classList.contains('search-map')).toBe(true)
+    })
+
+    it('goes to the map for a stay, but reads a note without a place where it is', async () => {
+      await open()
+      const evidence = () => wrapper.findAll('button.search-evidence')
+      await evidence()[1].trigger('click')
+      await flushPromises()
+      expect(map().exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'NotesViewerDialog' }).props('visible')).toBe(true)
+      // The result holds only the start of the note.
+      expect(requested('/notes/search')).toHaveLength(1)
+      await evidence()[0].trigger('click')
+      await flushPromises()
+      expect(map().exists()).toBe(true)
+    })
+
+    it('shows a new search as a list', async () => {
+      await open()
+      await view('map').trigger('click')
+      await router.push({ query: { q: '{"version":1,"hasNote":true}' } })
+      await flushPromises()
+      expect(view('list').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('keeps every filter in one sheet and shows only the active ones on the page', async () => {
+      await open('{"version":1,"hasNote":true,"weather":{"conditions":["RAIN"]}}')
+      expect(wrapper.get('.search-phone-filters').text()).toBe('Filters · 2')
+      expect(wrapper.findAll('.search-filters [data-filter]').map(item => item.text())).toEqual(['Weather: Rain', 'Has a note'])
+      await wrapper.get('.search-phone-filters').trigger('click')
+      expect(sheet().props('visible')).toBe(true)
+      expect(sheet().props('filters').map(({ name, value }) => [name, value])).toEqual([
+        ['Dates', undefined], ['Place', undefined], ['Trip', undefined], ['Weather', 'Rain'], ['Photos', undefined],
+        ['Label', undefined], ['Note', 'Has a note']
+      ])
+      sheet().vm.$emit('edit', 'trip')
+      await flushPromises()
+      expect(editor(wrapper).props()).toMatchObject({ kind: 'trip', anchor: null })
+      editor(wrapper).vm.$emit('apply', { trip: { types: ['WALK'] } })
+      await flushPromises()
+      // Still open, so that several filters can be set in one go.
+      expect(sheet().props('visible')).toBe(true)
+      expect(queryOf(router).trip).toEqual({ types: ['WALK'] })
+      sheet().vm.$emit('clear')
+      await flushPromises()
+      expect(queryOf(router)).toEqual({ version: 1 })
+      expect(wrapper.find('.search-filters').exists()).toBe(false)
     })
   })
 })

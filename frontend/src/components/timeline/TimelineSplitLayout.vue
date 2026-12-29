@@ -250,21 +250,12 @@ const getNextSheetState = () => {
   return 'collapsed'
 }
 
-/** Collapses the sheet on a phone so a selection shows on the map; true when it did. */
 const collapseForMobileSelection = () => {
   if (!isMobileViewport() || sheetState.value === 'collapsed') {
-    return false
+    return
   }
 
   setSheetState('collapsed')
-  return true
-}
-
-/** Reopens a collapsed sheet on a phone, e.g. when new results replace the ones it hid. */
-const expandForMobileResults = () => {
-  if (isMobileViewport() && sheetState.value === 'collapsed') {
-    setSheetState('half')
-  }
 }
 
 const cycleSheetState = () => {
@@ -531,7 +522,6 @@ onUnmounted(() => {
 
 defineExpose({
   collapseForMobileSelection,
-  expandForMobileResults,
   setSheetState,
   syncSheetHeight
 })

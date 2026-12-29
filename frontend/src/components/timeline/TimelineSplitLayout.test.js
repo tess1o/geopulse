@@ -48,21 +48,6 @@ describe('TimelineSplitLayout', () => {
     vi.restoreAllMocks()
   })
 
-  it('reopens a collapsed sheet for new results on a phone only', async () => {
-    setMatchMedia(true)
-    const wrapper = mount(TimelineSplitLayout, { slots: { map: '<div>Map</div>', side: '<div>List</div>' } })
-    expect(wrapper.vm.collapseForMobileSelection()).toBe(true)
-    await nextTick()
-    expect(wrapper.get('.timeline-sheet-toggle-button').attributes('aria-expanded')).toBe('false')
-    wrapper.vm.expandForMobileResults()
-    await nextTick()
-    expect(wrapper.get('.timeline-sheet-toggle-button').attributes('aria-expanded')).toBe('true')
-
-    setMatchMedia(false)
-    const desktop = mount(TimelineSplitLayout, { slots: { map: '<div>Map</div>', side: '<div>List</div>' } })
-    expect(desktop.vm.collapseForMobileSelection()).toBe(false)
-  })
-
   it('cycles between expanded and collapsed labels on desktop', async () => {
     setMatchMedia(false)
     const wrapper = mount(TimelineSplitLayout, {
