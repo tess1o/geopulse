@@ -21,7 +21,7 @@ class StreamingGpxParserTest {
                 <gpx version="1.1" creator="GeoPulseTest">
                     <trk>
                         <trkseg>
-                            <trkpt lat="not-a-number" lon="25.5965">
+                            <trkpt lat="not-a-number" lon="-0.1235">
                                 <ele>100.0</ele>
                                 <extensions>
                                     <nested>
@@ -30,7 +30,7 @@ class StreamingGpxParserTest {
                                 </extensions>
                                 <time>2026-01-01T00:00:00Z</time>
                             </trkpt>
-                            <trkpt lat="49.5480" lon="25.5970">
+                            <trkpt lat="51.5080" lon="-0.1230">
                                 <ele>101.0</ele>
                                 <time>2026-01-01T00:01:00Z</time>
                             </trkpt>
@@ -44,8 +44,8 @@ class StreamingGpxParserTest {
         assertEquals(1, points.size());
         StreamingGpxParser.GpxPoint point = points.getFirst();
         assertEquals("trackpoint", point.type);
-        assertEquals(49.5480, point.lat, 0.000001);
-        assertEquals(25.5970, point.lon, 0.000001);
+        assertEquals(51.5080, point.lat, 0.000001);
+        assertEquals(-0.1230, point.lon, 0.000001);
         assertEquals(Instant.parse("2026-01-01T00:01:00Z"), point.time);
     }
 
@@ -53,7 +53,7 @@ class StreamingGpxParserTest {
     void skipsInvalidWaypointWithNestedChildrenAndParsesFollowingSibling() throws IOException {
         String gpx = """
                 <gpx version="1.1" creator="GeoPulseTest">
-                    <wpt lat="49.5473">
+                    <wpt lat="51.5073">
                         <name>Invalid waypoint</name>
                         <extensions>
                             <nested>
@@ -62,7 +62,7 @@ class StreamingGpxParserTest {
                         </extensions>
                         <time>2026-01-01T00:00:00Z</time>
                     </wpt>
-                    <wpt lat="49.5480" lon="25.5970">
+                    <wpt lat="51.5080" lon="-0.1230">
                         <name>Valid waypoint</name>
                         <ele>101.0</ele>
                         <time>2026-01-01T00:01:00Z</time>
@@ -75,8 +75,8 @@ class StreamingGpxParserTest {
         assertEquals(1, points.size());
         StreamingGpxParser.GpxPoint point = points.getFirst();
         assertEquals("waypoint", point.type);
-        assertEquals(49.5480, point.lat, 0.000001);
-        assertEquals(25.5970, point.lon, 0.000001);
+        assertEquals(51.5080, point.lat, 0.000001);
+        assertEquals(-0.1230, point.lon, 0.000001);
         assertEquals(Instant.parse("2026-01-01T00:01:00Z"), point.time);
     }
 

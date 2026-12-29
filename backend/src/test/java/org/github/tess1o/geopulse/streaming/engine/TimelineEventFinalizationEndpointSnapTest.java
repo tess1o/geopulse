@@ -20,26 +20,26 @@ class TimelineEventFinalizationEndpointSnapTest {
 
     @Test
     void shouldOnlySnapTripStartToFavoriteStayWhenNoPreviousTripIsBetweenThem() {
-        Stay originStay = stay("2026-06-25T18:00:00Z", 900, 1L, 49.57054227, 25.57159551);
-        Stay destinationStay = stay("2026-06-25T18:50:00Z", 900, 2L, 49.55200000, 25.59600000);
+        Stay originStay = stay("2026-06-25T18:00:00Z", 900, 1L, 51.53054227, -0.14840449);
+        Stay destinationStay = stay("2026-06-25T18:50:00Z", 900, 2L, 51.51200000, -0.12400000);
 
         Trip boatTrip = trip("2026-06-25T18:20:38Z", 598,
-                49.56614000, 25.57467600, 49.55513100, 25.58589200);
+                51.52614000, -0.14532400, 51.51513100, -0.13410800);
         Trip walkingTrip = trip("2026-06-25T18:30:36Z", 845,
-                49.55513100, 25.58589200, 49.55235000, 25.59486900);
+                51.51513100, -0.13410800, 51.51235000, -0.12513100);
 
         finalization.snapTripEndpointsToAdjacentFavoriteStays(
                 List.<TimelineEvent>of(originStay, boatTrip, walkingTrip, destinationStay));
 
-        assertThat(boatTrip.getStartPoint().getLatitude()).isEqualTo(49.57054227);
-        assertThat(boatTrip.getStartPoint().getLongitude()).isEqualTo(25.57159551);
-        assertThat(boatTrip.getEndPoint().getLatitude()).isEqualTo(49.55513100);
-        assertThat(boatTrip.getEndPoint().getLongitude()).isEqualTo(25.58589200);
+        assertThat(boatTrip.getStartPoint().getLatitude()).isEqualTo(51.53054227);
+        assertThat(boatTrip.getStartPoint().getLongitude()).isEqualTo(-0.14840449);
+        assertThat(boatTrip.getEndPoint().getLatitude()).isEqualTo(51.51513100);
+        assertThat(boatTrip.getEndPoint().getLongitude()).isEqualTo(-0.13410800);
 
-        assertThat(walkingTrip.getStartPoint().getLatitude()).isEqualTo(49.55513100);
-        assertThat(walkingTrip.getStartPoint().getLongitude()).isEqualTo(25.58589200);
-        assertThat(walkingTrip.getEndPoint().getLatitude()).isEqualTo(49.55200000);
-        assertThat(walkingTrip.getEndPoint().getLongitude()).isEqualTo(25.59600000);
+        assertThat(walkingTrip.getStartPoint().getLatitude()).isEqualTo(51.51513100);
+        assertThat(walkingTrip.getStartPoint().getLongitude()).isEqualTo(-0.13410800);
+        assertThat(walkingTrip.getEndPoint().getLatitude()).isEqualTo(51.51200000);
+        assertThat(walkingTrip.getEndPoint().getLongitude()).isEqualTo(-0.12400000);
     }
 
     private Stay stay(String timestamp, long durationSeconds, Long favoriteId,

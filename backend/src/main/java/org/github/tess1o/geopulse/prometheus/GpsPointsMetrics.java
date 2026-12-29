@@ -153,12 +153,12 @@ public class GpsPointsMetrics {
     }
 
     /**
-     * Get total number of GPS points (queries DB directly if metrics disabled)
+     * Get total number of GPS points (if metrics are disabled: asks the DB, which estimates a large table)
      * @return total GPS points count
      */
     public long getTotalGpsPoints() {
         if (!isEnabled()) {
-            return gpsRepository.count();
+            return gpsRepository.approximateCount();
         }
         return totalGpsPoints.get();
     }

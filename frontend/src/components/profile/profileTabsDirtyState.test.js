@@ -214,6 +214,7 @@ const globalOptions = {
     SliderControl: SliderControlStub,
     OidcManagement: true,
     ApiTokensManagement: true,
+    DeleteAccountSection: true,
     ColorPicker: true,
     Tag: true,
     MapAppearancePreview: true

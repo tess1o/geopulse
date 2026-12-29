@@ -5,14 +5,14 @@ import {
 } from './tripStaySplitSelection'
 
 const points = [
-  { timestamp: '2026-05-08T05:42:00Z', latitude: 49.54943, longitude: 25.59829 },
-  { timestamp: '2026-05-08T05:47:00Z', latitude: 49.55954, longitude: 25.62185 },
-  { timestamp: '2026-05-08T05:52:00Z', latitude: 49.55532, longitude: 25.63964 },
-  { timestamp: '2026-05-08T05:57:00Z', latitude: 49.55076, longitude: 25.67009 },
-  { timestamp: '2026-05-08T06:02:00Z', latitude: 49.55111, longitude: 25.67066 },
-  { timestamp: '2026-05-08T06:07:00Z', latitude: 49.55025, longitude: 25.65824 },
-  { timestamp: '2026-05-08T06:12:00Z', latitude: 49.55471, longitude: 25.64198 },
-  { timestamp: '2026-05-08T06:32:00Z', latitude: 49.54943, longitude: 25.59829 }
+  { timestamp: '2026-05-08T05:42:00Z', latitude: 51.50943, longitude: -0.12171 },
+  { timestamp: '2026-05-08T05:47:00Z', latitude: 51.51954, longitude: -0.09815 },
+  { timestamp: '2026-05-08T05:52:00Z', latitude: 51.51532, longitude: -0.08036 },
+  { timestamp: '2026-05-08T05:57:00Z', latitude: 51.51076, longitude: -0.04991 },
+  { timestamp: '2026-05-08T06:02:00Z', latitude: 51.51111, longitude: -0.04934 },
+  { timestamp: '2026-05-08T06:07:00Z', latitude: 51.51025, longitude: -0.06176 },
+  { timestamp: '2026-05-08T06:12:00Z', latitude: 51.51471, longitude: -0.07802 },
+  { timestamp: '2026-05-08T06:32:00Z', latitude: 51.50943, longitude: -0.12171 }
 ]
 
 describe('trip stay split selection', () => {
@@ -52,7 +52,7 @@ describe('trip stay split selection', () => {
   })
 
   it('uses the nearby contiguous cluster as the stay window', () => {
-    const result = resolveStayWindowFromSelection(points, { latitude: 49.551, longitude: 25.6704 }, {
+    const result = resolveStayWindowFromSelection(points, { latitude: 51.511, longitude: -0.0496 }, {
       radiusMeters: 150,
       tripStart: '2026-05-08T05:42:00Z',
       tripEnd: '2026-05-08T06:32:00Z'

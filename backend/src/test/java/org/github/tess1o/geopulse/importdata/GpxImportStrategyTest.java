@@ -212,13 +212,13 @@ class GpxImportStrategyTest {
                     <time>2025-08-04T12:00:00Z</time>
                 </metadata>
                 <!-- Waypoints with timestamps -->
-                <wpt lat="49.5473" lon="25.5965">
+                <wpt lat="51.5073" lon="-0.1235">
                     <ele>300</ele>
                     <time>2025-08-04T12:00:00Z</time>
                     <name>Start Point</name>
                     <desc>Starting waypoint</desc>
                 </wpt>
-                <wpt lat="49.5480" lon="25.5970">
+                <wpt lat="51.5080" lon="-0.1230">
                     <ele>305</ele>
                     <time>2025-08-04T12:30:00Z</time>
                     <name>Mid Point</name>
@@ -229,17 +229,17 @@ class GpxImportStrategyTest {
                     <name>Test Track</name>
                     <desc>A test track for import</desc>
                     <trkseg>
-                        <trkpt lat="49.5473" lon="25.5965">
+                        <trkpt lat="51.5073" lon="-0.1235">
                             <ele>300</ele>
                             <time>2025-08-04T12:00:00Z</time>
                             <speed>5.0</speed>
                         </trkpt>
-                        <trkpt lat="49.5476" lon="25.5968">
+                        <trkpt lat="51.5076" lon="-0.1232">
                             <ele>302</ele>
                             <time>2025-08-04T12:05:00Z</time>
                             <speed>4.5</speed>
                         </trkpt>
-                        <trkpt lat="49.5480" lon="25.5970">
+                        <trkpt lat="51.5080" lon="-0.1230">
                             <ele>305</ele>
                             <time>2025-08-04T12:10:00Z</time>
                             <speed>3.8</speed>
@@ -257,17 +257,17 @@ class GpxImportStrategyTest {
                 <trk>
                     <name>Track Only</name>
                     <trkseg>
-                        <trkpt lat="49.5473" lon="25.5965">
+                        <trkpt lat="51.5073" lon="-0.1235">
                             <ele>300</ele>
                             <time>%s</time>
                             <speed>5.0</speed>
                         </trkpt>
-                        <trkpt lat="49.5476" lon="25.5968">
+                        <trkpt lat="51.5076" lon="-0.1232">
                             <ele>302</ele>
                             <time>%s</time>
                             <speed>4.5</speed>
                         </trkpt>
-                        <trkpt lat="49.5480" lon="25.5970">
+                        <trkpt lat="51.5080" lon="-0.1230">
                             <ele>305</ele>
                             <time>%s</time>
                             <speed>3.8</speed>
@@ -283,19 +283,19 @@ class GpxImportStrategyTest {
         return String.format("""
             <gpx version="1.1" creator="GeoPulseTest">
                 <!-- Waypoint with timestamp (should be imported) -->
-                <wpt lat="49.5473" lon="25.5965">
+                <wpt lat="51.5073" lon="-0.1235">
                     <ele>300</ele>
                     <time>%s</time>
                     <name>Timed Waypoint 1</name>
                 </wpt>
                 <!-- Waypoint with timestamp (should be imported) -->
-                <wpt lat="49.5480" lon="25.5970">
+                <wpt lat="51.5080" lon="-0.1230">
                     <ele>305</ele>
                     <time>%s</time>
                     <name>Timed Waypoint 2</name>
                 </wpt>
                 <!-- Waypoint without timestamp (should be skipped) -->
-                <wpt lat="49.5485" lon="25.5975">
+                <wpt lat="51.5085" lon="-0.1225">
                     <ele>310</ele>
                     <name>Untimed Waypoint</name>
                 </wpt>
@@ -308,10 +308,10 @@ class GpxImportStrategyTest {
             // Verify basic data integrity
             assertNotNull(point.getTimestamp(), "Timestamp should not be null");
             assertNotNull(point.getCoordinates(), "Coordinates should not be null");
-            assertTrue(point.getLatitude() > 49.0 && point.getLatitude() < 50.0,
-                    "Latitude should be in expected range (Ukraine)");
-            assertTrue(point.getLongitude() > 25.0 && point.getLongitude() < 26.0,
-                    "Longitude should be in expected range (Ukraine)");
+            assertTrue(point.getLatitude() > 51.0 && point.getLatitude() < 52.0,
+                    "Latitude should be in expected range (London)");
+            assertTrue(point.getLongitude() > -1.0 && point.getLongitude() < 0.0,
+                    "Longitude should be in expected range (London)");
             // Verify source type
             assertEquals(GpsSourceType.GPX, point.getSourceType(),
                     "Source type should be GPX");

@@ -162,14 +162,14 @@ class GeoJsonImportStrategyTest {
                 .sorted(Comparator.comparingDouble(GpsPointEntity::getLongitude))
                 .toList();
         assertEquals(3, importedPoints.size(), "Should import 3 GPS points from MultiPoint");
-        assertEquals(25.5965, importedPoints.get(0).getLongitude(), 0.0001);
-        assertEquals(49.5473, importedPoints.get(0).getLatitude(), 0.0001);
+        assertEquals(-0.1235, importedPoints.get(0).getLongitude(), 0.0001);
+        assertEquals(51.5073, importedPoints.get(0).getLatitude(), 0.0001);
         assertEquals(300.0, importedPoints.get(0).getAltitude(), 0.0001);
-        assertEquals(25.5968, importedPoints.get(1).getLongitude(), 0.0001);
-        assertEquals(49.5476, importedPoints.get(1).getLatitude(), 0.0001);
+        assertEquals(-0.1232, importedPoints.get(1).getLongitude(), 0.0001);
+        assertEquals(51.5076, importedPoints.get(1).getLatitude(), 0.0001);
         assertEquals(350.0, importedPoints.get(1).getAltitude(), 0.0001);
-        assertEquals(25.5970, importedPoints.get(2).getLongitude(), 0.0001);
-        assertEquals(49.5480, importedPoints.get(2).getLatitude(), 0.0001);
+        assertEquals(-0.1230, importedPoints.get(2).getLongitude(), 0.0001);
+        assertEquals(51.5080, importedPoints.get(2).getLatitude(), 0.0001);
         assertEquals(300.0, importedPoints.get(2).getAltitude(), 0.0001);
         for (GpsPointEntity point : importedPoints) {
             assertEquals(GpsSourceType.GEOJSON, point.getSourceType());
@@ -378,7 +378,7 @@ class GeoJsonImportStrategyTest {
                   "type": "Feature",
                   "geometry": {
                     "type": "Point",
-                    "coordinates": [25.5965, 49.5473]
+                    "coordinates": [-0.1235, 51.5073]
                   },
                   "properties": {
                     "timestamp": "%s",
@@ -391,7 +391,7 @@ class GeoJsonImportStrategyTest {
                   "type": "Feature",
                   "geometry": {
                     "type": "Point",
-                    "coordinates": [25.5968, 49.5476]
+                    "coordinates": [-0.1232, 51.5076]
                   },
                   "properties": {
                     "timestamp": "%s",
@@ -403,7 +403,7 @@ class GeoJsonImportStrategyTest {
                   "type": "Feature",
                   "geometry": {
                     "type": "Point",
-                    "coordinates": [25.5970, 49.5480]
+                    "coordinates": [-0.1230, 51.5080]
                   },
                   "properties": {
                     "timestamp": "%s"
@@ -425,9 +425,9 @@ class GeoJsonImportStrategyTest {
                   "geometry": {
                     "type": "LineString",
                     "coordinates": [
-                      [25.5965, 49.5473],
-                      [25.5968, 49.5476],
-                      [25.5970, 49.5480]
+                      [-0.1235, 51.5073],
+                      [-0.1232, 51.5076],
+                      [-0.1230, 51.5080]
                     ]
                   },
                   "properties": {
@@ -450,9 +450,9 @@ class GeoJsonImportStrategyTest {
                   "geometry": {
                     "type": "MultiPoint",
                     "coordinates": [
-                      [25.5965, 49.5473],
-                      [25.5968, 49.5476, 350],
-                      [25.5970, 49.5480]
+                      [-0.1235, 51.5073],
+                      [-0.1232, 51.5076, 350],
+                      [-0.1230, 51.5080]
                     ]
                   },
                   "properties": {
@@ -512,7 +512,7 @@ class GeoJsonImportStrategyTest {
                   "type": "Feature",
                   "geometry": {
                     "type": "Point",
-                    "coordinates": [25.5965, 49.5473]
+                    "coordinates": [-0.1235, 51.5073]
                   },
                   "properties": {
                     "timestamp": "%s"
@@ -523,9 +523,9 @@ class GeoJsonImportStrategyTest {
                   "geometry": {
                     "type": "MultiPoint",
                     "coordinates": [
-                      [25.5969, 49.5479],
-                      [25.5971, 49.5481],
-                      [25.5973, 49.5483]
+                      [-0.1231, 51.5079],
+                      [-0.1229, 51.5081],
+                      [-0.1227, 51.5083]
                     ]
                   },
                   "properties": {
@@ -536,7 +536,7 @@ class GeoJsonImportStrategyTest {
                   "type": "Feature",
                   "geometry": {
                     "type": "Point",
-                    "coordinates": [25.5968, 49.5476]
+                    "coordinates": [-0.1232, 51.5076]
                   },
                   "properties": {
                     "timestamp": "%s"
@@ -547,9 +547,9 @@ class GeoJsonImportStrategyTest {
                   "geometry": {
                     "type": "LineString",
                     "coordinates": [
-                      [25.5970, 49.5480],
-                      [25.5972, 49.5482],
-                      [25.5975, 49.5485]
+                      [-0.1230, 51.5080],
+                      [-0.1228, 51.5082],
+                      [-0.1225, 51.5085]
                     ]
                   },
                   "properties": {
@@ -570,8 +570,8 @@ class GeoJsonImportStrategyTest {
             if (i > 0) {
                 sb.append(",");
             }
-            double lon = 25.5965 + (i * 0.0001);
-            double lat = 49.5473 + (i * 0.0001);
+            double lon = -0.1235 + (i * 0.0001);
+            double lat = 51.5073 + (i * 0.0001);
             Instant timestamp = baseTime.plusSeconds(i * 60L); // 1 minute intervals
             sb.append(String.format("""
                 {

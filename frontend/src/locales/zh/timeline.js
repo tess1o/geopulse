@@ -234,6 +234,8 @@ export default {
         fallbackAlt: "照片"
     },
     dataGap: {
+        likelyStillAt: "可能仍在 {place}",
+        noNewDataFor: "无新数据时长：",
         subtitle: "数据缺失 · 活动未知",
         endTimeLabel: "结束时间：",
         durationLabel: "时长：",

@@ -67,7 +67,7 @@ class LocationPointResolverCacheTest {
     @Test
     void resolveLocationsWithReferencesBatch_prefersAreaOverPointFavorite() {
         UUID userId = UUID.randomUUID();
-        Point point = GeoUtils.createPoint(25.6373, 49.5755);
+        Point point = GeoUtils.createPoint(-0.0827, 51.5355);
         GeocodingService geocodingService = mock(GeocodingService.class);
         FavoriteLocationService favoriteLocationService = mock(FavoriteLocationService.class);
         CacheGeocodingService cacheGeocodingService = mock(CacheGeocodingService.class);

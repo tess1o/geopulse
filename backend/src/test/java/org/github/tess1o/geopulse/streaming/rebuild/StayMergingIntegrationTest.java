@@ -48,8 +48,8 @@ class StayMergingIntegrationTest {
     void twoFavoritesWithTheSameNameAreNotMerged() {
         Track track = new Track();
         UUID userId = newUser("merge-same-name", track, true);
-        double[] first = track.place(49.5470, 25.5960);
-        double[] second = track.place(49.5510, 25.6010);
+        double[] first = track.place(51.5070, -0.1240);
+        double[] second = track.place(51.5110, -0.1190);
         favoriteLocationService.addFavorite(userId, new AddPointToFavoritesDto("Home", first[0], first[1]));
         favoriteLocationService.addFavorite(userId, new AddPointToFavoritesDto("Home", second[0], second[1]));
 
@@ -69,7 +69,7 @@ class StayMergingIntegrationTest {
     void aRecordedTripIsNotMergedWhenTheMergePreferenceIsOff() {
         Track track = new Track();
         UUID userId = newUser("merge-integrity", track, false);
-        double[] home = track.place(49.54715989, 25.59589803);
+        double[] home = track.place(51.50715989, -0.12410197);
         favoriteLocationService.addFavorite(userId, new AddPointToFavoritesDto("Home", home[0], home[1]));
 
         harness.ingest(userId, homeWithGlitch(track));
@@ -101,13 +101,13 @@ class StayMergingIntegrationTest {
 
     /** A stay with one point 71 m away at the same second as the next point back home. */
     private static List<OwnTracksLocationMessage> homeWithGlitch(Track track) {
-        double[] home = track.place(49.54715989, 25.59589803);
+        double[] home = track.place(51.50715989, -0.12410197);
         List<OwnTracksLocationMessage> messages = new ArrayList<>();
         Instant time = Instant.parse("2026-10-24T04:00:05Z");
         for (; time.isBefore(Instant.parse("2026-10-24T07:00:00Z")); time = time.plusSeconds(150)) {
             messages.add(Track.message(home[0], home[1], time, 8.0, 0.0));
         }
-        double[] glitch = track.place(49.546539, 25.595244);
+        double[] glitch = track.place(51.506539, -0.124756);
         messages.add(Track.message(glitch[0], glitch[1], Instant.parse("2026-10-24T05:57:07Z"), 42.0, 0.0));
         messages.add(Track.message(home[0], home[1], Instant.parse("2026-10-24T05:57:07Z"), 17.0, 0.0));
         return messages;

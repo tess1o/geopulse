@@ -110,9 +110,9 @@ func TestPlaceMatches(t *testing.T) {
 		{"Odesa", []string{"Lviv"}, "", true, false},
 		{"Lviv", []string{"", ""}, "", true, true},
 		// GeoPulse sends GeoNames names for coordinate searches and its own names otherwise.
-		{"Ternopil", []string{"Ternopil", "Тернопіль"}, "", true, true},
-		{"Тернопіль", []string{"Ternopil", "Тернопіль"}, "", true, true},
-		{"Ternopil", []string{"", "Тернопіль"}, "", true, false},
+		{"Lviv", []string{"Lviv", "Львів"}, "", true, true},
+		{"Львів", []string{"Lviv", "Львів"}, "", true, true},
+		{"Lviv", []string{"", "Львів"}, "", true, false},
 		{"Ukraine", []string{"Україна"}, "kyiv", false, true},
 		{"Ukraine", []string{"", "Україна"}, "", false, true},
 		{"Poland", []string{"Ukraine", "Україна"}, "", false, false},

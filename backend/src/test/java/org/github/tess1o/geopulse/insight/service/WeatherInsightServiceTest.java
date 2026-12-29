@@ -101,8 +101,8 @@ class WeatherInsightServiceTest {
                             double windSpeed,
                             LocalDate localDate) {
         return new Object[]{
-                49.55,
-                25.60,
+                51.51,
+                -0.12,
                 Timestamp.from(Instant.parse(observedAt)),
                 weatherCode,
                 temperature,

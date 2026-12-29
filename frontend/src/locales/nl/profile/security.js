@@ -29,6 +29,22 @@ export default {
     cancel: 'Annuleren',
     changePasswordSubmit: 'Wachtwoord wijzigen',
     setPasswordSubmit: 'Wachtwoord instellen',
+    deleteAccount: {
+        heading: 'Account verwijderen',
+        description: 'Verwijder uw account en alles erin definitief.',
+        button: 'Account verwijderen…',
+        dialogTitle: 'Uw account verwijderen?',
+        warning: 'Hiermee worden uw locatiegeschiedenis, tijdlijn, reizen, favorieten, gedeelde links en instellingen verwijderd en wordt u overal afgemeld. Dit kan niet ongedaan worden gemaakt. Exporteer uw gegevens eerst als u ze wilt bewaren.',
+        passwordLabel: 'Voer uw wachtwoord in om te bevestigen',
+        emailLabel: 'Typ {email} om te bevestigen',
+        confirm: 'Mijn account verwijderen',
+        wrongPassword: 'Het wachtwoord is onjuist.',
+        failed: 'Het account kon niet worden verwijderd.',
+        done: {
+            title: 'Account verwijderd',
+            detail: 'U bent afgemeld. Uw gegevens worden van de server verwijderd.'
+        }
+    },
     validation: {
         currentRequired: 'Huidig wachtwoord is verplicht',
         newRequired: 'Nieuw wachtwoord is verplicht',

@@ -6,7 +6,7 @@ import {createApp, watch} from "vue";
 import PrimeVue from "primevue/config";
 
 import App from "./App.vue";
-import { acknowledgeActivation, maintenance, markMaintenanceUnavailable, refreshMaintenance, startMaintenancePolling } from '@/stores/maintenance'
+import { maintenance, markMaintenanceUnavailable, refreshMaintenance, startMaintenancePolling } from '@/stores/maintenance'
 import apiService from '@/utils/apiService'
 import { useAuthStore } from '@/stores/auth'
 import GeopulsePreset from "@/presets/GeopulsePreset";
@@ -24,7 +24,7 @@ import { i18n } from '@/locales'
 import { applyDocumentTitle } from '@/utils/documentTitle'
 import { clearAllFormatCaches } from '@/utils/formatMemoizer'
 import { installProductionConsoleSanitizer } from '@/utils/productionConsoleSanitizer'
-import { markSignedOut } from '@/utils/oidcAutoLaunch'
+import { signOutAfterRestore } from '@/utils/restoreSignOut'
 
 installProductionConsoleSanitizer()
 initializeThemeMode()
@@ -127,13 +127,7 @@ watch(() => [maintenance.blocked, maintenance.unavailable, maintenance.activated
         if (signingOut) return
         signingOut = true
         try {
-            // HttpOnly cookies require a server-confirmed logout, not just local cache removal.
-            // Marked signed out so OIDC auto-launch on /login does not sign the user straight back in.
-            markSignedOut()
-            await apiService.logoutStrict()
-            useAuthStore().clearUser()
-            acknowledgeActivation()
-            window.location.replace('/login')
+            await signOutAfterRestore(useAuthStore())
         } catch {
             markMaintenanceUnavailable()
         } finally { signingOut = false }

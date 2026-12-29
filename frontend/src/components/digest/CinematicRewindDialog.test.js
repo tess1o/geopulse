@@ -796,10 +796,10 @@ describe('CinematicRewindDialog', () => {
       arrivalPathIndex: 1,
       departurePathIndex: 2,
       path: [
-        { latitude: 49.55, longitude: 25.59 },
+        { latitude: 51.51, longitude: -0.13 },
         { latitude: 49.42, longitude: 26.99 },
         { latitude: 49.42, longitude: 26.99, breakBefore: true },
-        { latitude: 49.55, longitude: 25.59 }
+        { latitude: 51.51, longitude: -0.13 }
       ]
     }
     const { wrapper } = await openPlayer({ trips: [dayOut] })

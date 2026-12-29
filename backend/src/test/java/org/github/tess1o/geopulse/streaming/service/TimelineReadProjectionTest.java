@@ -25,6 +25,7 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,6 +100,70 @@ class TimelineReadProjectionTest {
         assertThat(reads.findStays(UUID.randomUUID(), START, END)).isEmpty();
         assertThat(em.unwrap(Session.class).getStatistics().getEntityCount()).isZero();
         assertThat(aggregator.getTimelineFromDb(id, START, END).getStays()).hasSize(expectedStays.size());
+    }
+
+    @Test
+    @Transactional
+    void ongoingGapAfterAStayNamesTheLikelyPlaceForTheOwnerOnly() {
+        // The stay ended yesterday evening: the open day only overlaps the gap, not the stay
+        Instant lastPoint = Instant.now().minusSeconds(5 * 3600).truncatedTo(ChronoUnit.SECONDS);
+        UUID id = userWithOngoingGap(lastPoint, false);
+        Instant rangeStart = lastPoint.plusSeconds(3600);
+
+        var timeline = aggregator.getTimelineFromDb(id, rangeStart, Instant.now());
+        assertThat(timeline.getStays()).isEmpty();
+        assertThat(timeline.getDataGaps()).singleElement().satisfies(gap -> {
+            assertThat(gap.isOngoing()).isTrue();
+            assertThat(gap.getLikelyPlaceName()).isEqualTo("Home");
+        });
+
+        // A share link or a friend must not learn about a stay outside the range they may see
+        var shared = aggregator.getTimelineFromDbForViewer(id, rangeStart, Instant.now(), false);
+        assertThat(shared.getDataGaps()).singleElement()
+                .satisfies(gap -> assertThat(gap.getLikelyPlaceName()).isNull());
+    }
+
+    @Test
+    @Transactional
+    void ongoingGapAfterATripHasNoLikelyPlace() {
+        Instant lastPoint = Instant.now().minusSeconds(5 * 3600).truncatedTo(ChronoUnit.SECONDS);
+        UUID id = userWithOngoingGap(lastPoint, true);
+
+        assertThat(aggregator.getTimelineFromDb(id, lastPoint, Instant.now()).getDataGaps()).singleElement()
+                .satisfies(gap -> assertThat(gap.getLikelyPlaceName()).isNull());
+    }
+
+    @Test
+    @Transactional
+    void anOldOngoingGapHasNoLikelyPlace() {
+        Instant lastPoint = Instant.now().minusSeconds(13 * 3600).truncatedTo(ChronoUnit.SECONDS);
+        UUID id = userWithOngoingGap(lastPoint, false);
+
+        assertThat(aggregator.getTimelineFromDb(id, lastPoint, Instant.now()).getDataGaps()).singleElement()
+                .satisfies(gap -> assertThat(gap.getLikelyPlaceName()).isNull());
+    }
+
+    /** An hour at Home, optionally a ten-minute trip after it, then no points since {@code lastPoint}. */
+    private UUID userWithOngoingGap(Instant lastPoint, boolean tripBeforeTheGap) {
+        UserEntity user = user();
+        Instant stayEnd = tripBeforeTheGap ? lastPoint.minusSeconds(600) : lastPoint;
+        em.persist(TimelineStayEntity.builder().user(user).timestamp(stayEnd.minusSeconds(3600)).stayDuration(3600)
+                .location(point()).locationName("Home").build());
+        if (tripBeforeTheGap) {
+            em.persist(TimelineTripEntity.builder().user(user).timestamp(stayEnd).tripDuration(600)
+                    .startPoint(point()).endPoint(point()).distanceMeters(1234).movementType("WALK").build());
+        }
+        em.persist(TimelineDataGapEntity.builder().user(user).startTime(lastPoint).endTime(Instant.now()).build());
+        var gpsPoint = new GpsPointEntity();
+        gpsPoint.setUser(user);
+        gpsPoint.setCoordinates(point());
+        gpsPoint.setTimestamp(lastPoint);
+        gpsPoint.setSourceType(GpsSourceType.MOBILE_APP);
+        em.persist(gpsPoint);
+        em.flush();
+        UUID id = user.getId();
+        em.clear();
+        return id;
     }
 
     @Test

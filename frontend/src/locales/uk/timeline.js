@@ -206,6 +206,8 @@ export default {
         fallbackAlt: 'Фото'
     },
     dataGap: {
+        likelyStillAt: 'Ймовірно, досі тут: {place}',
+        noNewDataFor: 'Немає нових даних:',
         subtitle: 'Прогалина в даних - невідома активність',
         endTimeLabel: 'Час завершення:',
         durationLabel: 'Тривалість:',
