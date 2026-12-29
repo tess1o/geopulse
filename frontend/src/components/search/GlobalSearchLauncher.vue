@@ -5,7 +5,7 @@
     <!-- The field is the dialog's header, so the dialog has none of its own. -->
     <Dialog v-model:visible="open" modal position="top" :show-header="false" :aria-label="t('nav.items.search')" :aria-labelledby="null"
       :draggable="false" dismissable-mask :content-style="{ padding: 0, borderRadius: 'inherit' }"
-      :style="{ width: '37.5rem', maxWidth: 'calc(100vw - 2rem)', marginTop: 'min(10vh, 6rem)' }">
+      :style="{ width: '37.5rem', maxWidth: 'calc(100vw - 2rem)', marginTop: 'clamp(0.5rem, 100vw - 48rem, min(10vh, 6rem))' }">
       <LocationSearchBar v-if="open" inline autofocus @select="open = false">
         <template #end>
           <button type="button" class="gp-global-search-close" :aria-label="t('common.close')" @click="open = false">

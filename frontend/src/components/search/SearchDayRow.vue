@@ -53,6 +53,9 @@
     </ul>
 
     <div v-if="hiddenGroups || expanded || selected || moreInTimeline" class="search-day-footer">
+      <button v-if="selected && mapLink" type="button" class="search-day-link" @click="emit('map')">
+        <i class="pi pi-map" aria-hidden="true" />{{ t('search.showOnMap') }}
+      </button>
       <button v-if="hiddenGroups || expanded" type="button" class="search-day-link" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? t('search.showLess') : t('search.showMore', { count: hiddenGroups }) }}
       </button>
@@ -76,8 +79,13 @@ import { imageService } from '@/utils/imageService'
 import { formatSearchDay } from '@/utils/searchDates'
 import { conditionCode, searchWeatherCondition, WEATHER_CONDITIONS } from '@/utils/searchFilterLabels'
 
-const props = defineProps({ day: { type: Object, required: true }, selected: Boolean })
-const emit = defineEmits(['select', 'focus', 'photo', 'timeline', 'hover'])
+const props = defineProps({
+  day: { type: Object, required: true },
+  selected: Boolean,
+  /** The map is not on screen, so a selected day offers the way to it. */
+  mapLink: Boolean
+})
+const emit = defineEmits(['select', 'focus', 'photo', 'timeline', 'map', 'hover'])
 const { t } = useI18n()
 const timezone = useTimezone()
 const auth = useAuthStore()
@@ -205,7 +213,10 @@ const moreInTimeline = computed(() => !hiddenGroups.value && kindOrder.some(kind
   border-bottom: 1px solid var(--gp-border);
 }
 
-.search-day:hover { background: var(--gp-surface-hover); }
+/* A touch leaves its hover behind, which would look like a selection. */
+@media (hover: hover) {
+  .search-day:hover { background: var(--gp-surface-hover); }
+}
 
 .search-day--selected, .search-day--selected:hover {
   background: var(--gp-primary-soft);
@@ -410,8 +421,21 @@ button.search-evidence:focus-visible, .search-photo:focus-visible, .search-day-l
 
 .search-day-timeline { margin-inline-start: auto; }
 
-/* Comfortable touch targets on phones. */
+/* Comfortable touch targets: the area around the text grows, not the text's own box, so rows stay aligned. */
 @media (max-width: 768px), (pointer: coarse) {
-  button.search-evidence, .search-day-link { min-height: 2.75rem; }
+  .search-day-evidence { gap: 0.9rem; }
+  .search-day-link { min-height: 2.75rem; }
+
+  button.search-evidence::after {
+    content: '';
+    position: absolute;
+    inset: -0.6rem -0.2rem;
+  }
+}
+
+/* Four photos fill the width of a phone. */
+@media (max-width: 768px) {
+  .search-day-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .search-photo { width: 100%; }
 }
 </style>

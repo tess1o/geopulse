@@ -18,8 +18,20 @@
           <i :class="mapHidden ? 'pi pi-map' : 'pi pi-eye-slash'" aria-hidden="true" />{{ mapHidden ? t('search.showMap') : t('search.hideMap') }}
         </button>
       </div>
-      <div ref="filterBar" class="search-filters" :aria-label="t('search.filtersLabel')" role="group">
-        <span v-for="kind in filterKinds" :key="kind" class="search-filter-chip" :class="{ 'search-filter-chip--active': chipByKind[kind] }">
+      <div v-if="isPhone" class="search-phone-bar">
+        <button ref="filtersButton" type="button" class="search-phone-filters" :class="{ 'search-phone-filters--active': hasFilters }"
+          aria-haspopup="dialog" :aria-expanded="filterSheet" @click="filterSheet = true">
+          <i class="pi pi-filter" aria-hidden="true" />{{ t('search.filtersButton') }}<template v-if="hasFilters"> · {{ activeKinds.length }}</template>
+        </button>
+        <div class="search-view" role="group" :aria-label="t('search.view.label')">
+          <button v-for="view in ['list', 'map']" :key="view" type="button" :data-view="view" :aria-pressed="phoneView === view"
+            @click="phoneView = view">
+            <i :class="view === 'list' ? 'pi pi-list' : 'pi pi-map'" aria-hidden="true" />{{ t(`search.view.${view}`) }}
+          </button>
+        </div>
+      </div>
+      <div v-if="!isPhone || hasFilters" ref="filterBar" class="search-filters" :aria-label="t('search.filtersLabel')" role="group">
+        <span v-for="kind in isPhone ? activeKinds : filterKinds" :key="kind" class="search-filter-chip" :class="{ 'search-filter-chip--active': chipByKind[kind] }">
           <button type="button" class="search-filter-button" :data-filter="kind" aria-haspopup="dialog" :aria-expanded="editing === kind"
             @click="editFilter(kind, $event.currentTarget)">
             <i :class="filterIcons[kind]" aria-hidden="true" />
@@ -49,9 +61,9 @@
       <p class="search-announcement sr-only" role="status" aria-live="polite">{{ announcement }}</p>
     </header>
 
-    <TimelineSplitLayout ref="layout" class="search-split" :class="{ 'search-split--list-only': !mapVisible }" handle-mobile-only
-      side-start :resizable="mapVisible" width-storage-key="gp.search.sideWidth"
-      :collapsed-label="resultsLabel" :expanded-label="resultsLabel"
+    <!-- Not collapsible: phones switch between the list and the map instead of laying one over the other. -->
+    <TimelineSplitLayout class="search-split" :class="{ 'search-split--list-only': !mapVisible, 'search-split--map-only': isPhone && mapVisible }"
+      :collapsible="false" side-start :resizable="mapVisible" width-storage-key="gp.search.sideWidth"
       @layout-resize="mapView?.invalidateSize?.()">
       <template #side>
         <section ref="results" class="search-results timeline-content" :aria-label="resultsLabel" :aria-busy="loading">
@@ -61,8 +73,8 @@
           </div>
           <template v-for="group in months" :key="group.month">
             <h3 class="search-month">{{ formatSearchMonth(group.days[0].date) }}</h3>
-            <SearchDayRow v-for="day in group.days" :key="day.date" :day="day" :selected="selectedDay === day"
-              @select="selectDay(day, { collapse: true, remember: true })" @focus="selectEvidence(day, $event)" @photo="openPhotoViewer"
+            <SearchDayRow v-for="day in group.days" :key="day.date" :day="day" :selected="selectedDay === day" :map-link="!mapVisible"
+              @select="selectDay(day, { remember: true })" @map="showMap" @focus="selectEvidence(day, $event)" @photo="openPhotoViewer"
               @timeline="openTimeline(day)" @hover="emphasizeDay($event ? day.date : null)" />
           </template>
           <div v-if="searchError || sourceLimitDay || retryCursor || photoRetry || loading || !days.length || nextCursor" class="search-results-foot">
@@ -121,6 +133,8 @@
       </template>
     </TimelineSplitLayout>
 
+    <SearchFilterSheet v-if="isPhone" v-model:visible="filterSheet" :filters="sheetFilters"
+      @edit="editFilter($event, null)" @clear="clearFilters" />
     <SearchFilterDialog v-if="editing" :key="editing" :kind="editing" :fields="chipByKind[editing]?.fields || {}"
       :title="filterName(editing)" :anchor="isPhone ? null : filterAnchor"
       :label-options="labelOptions" :label-error="labelError" :place-label="placeLabel"
@@ -144,6 +158,7 @@ import LocationSearchBar from '@/components/search/LocationSearchBar.vue'
 import PhotoViewerDialog from '@/components/dialogs/PhotoViewerDialog.vue'
 import SearchDayRow from '@/components/search/SearchDayRow.vue'
 import SearchFilterDialog from '@/components/search/SearchFilterDialog.vue'
+import SearchFilterSheet from '@/components/search/SearchFilterSheet.vue'
 import TimelineMap from '@/components/maps/TimelineMap.vue'
 import NotesViewerDialog from '@/components/timeline/NotesViewerDialog.vue'
 import TimelineSplitLayout from '@/components/timeline/TimelineSplitLayout.vue'
@@ -156,7 +171,7 @@ import apiService from '@/utils/apiService'
 import { formatApiErrorDetail, normalizeApiError } from '@/utils/apiErrorDetail'
 import { chipsToQuery, decodeSearchQuery, queryToChips, searchFilters, timelineSearchLocation, widenFilter } from '@/utils/timelineSearchQuery'
 import { keywordFilters } from '@/utils/searchKeywordFilters'
-import { filterLabel, placeLabel } from '@/utils/searchFilterLabels'
+import { filterLabel, filterParts, placeLabel } from '@/utils/searchFilterLabels'
 import { buildSearchMatchesMap, locatedEvidence, matchKey } from '@/utils/searchMatchesMap'
 import { formatSearchDay, formatSearchDayWithYear, formatSearchMonth, groupDaysByMonth } from '@/utils/searchDates'
 
@@ -185,7 +200,15 @@ const filterIcons = {
 // The text has its own field, which shows and clears it.
 const filterKinds = computed(() => Object.keys(filterIcons)
   .filter(kind => kind !== 'weather' || capabilities.value?.weather !== false || chipByKind.value.weather))
-const hasFilters = computed(() => chips.value.some(chip => chip.kind !== 'text'))
+const activeKinds = computed(() => filterKinds.value.filter(kind => chipByKind.value[kind]))
+const hasFilters = computed(() => activeKinds.value.length > 0)
+const filterSheet = ref(false)
+const filtersButton = ref(null)
+// The sheet has the filter's name on its own line, so an active one adds only what it is set to.
+const sheetFilters = computed(() => filterKinds.value.map(kind => ({
+  kind, icon: filterIcons[kind], name: filterName(kind),
+  value: chipByKind.value[kind] && (filterParts(kind, chipByKind.value[kind].fields, labelNames.value)?.value || chipLabel(kind))
+})))
 const textChanged = computed(() => text.value.trim() !== (query.value.text || ''))
 const photoProblem = computed(() => {
   if (capabilities.value?.photos === false) return t('search.photos.NOT_CONFIGURED')
@@ -234,7 +257,6 @@ const results = ref(null)
 const moreButton = ref(null)
 let searchGeneration = 0
 
-const layout = ref(null)
 const mapSection = ref(null)
 const mapView = ref(null)
 const mapData = shallowRef(null)
@@ -253,7 +275,7 @@ const shownMap = computed(() => {
   return matches.value.timeline.length || matches.value.notes.length ? matches.value : null
 })
 
-// The map can be put away on wide screens; phones switch between the list and the map with the sheet.
+// The map can be put away on wide screens; phones show either the list or the map.
 const MAP_HIDDEN_KEY = 'gp.search.mapHidden'
 const phoneMedia = window.matchMedia?.(MOBILE_MAP_MEDIA)
 const isPhone = ref(Boolean(phoneMedia?.matches))
@@ -266,7 +288,8 @@ const readMapHidden = () => {
   }
 }
 const mapHidden = ref(readMapHidden())
-const mapVisible = computed(() => isPhone.value || !mapHidden.value)
+const phoneView = ref('list')
+const mapVisible = computed(() => (isPhone.value ? phoneView.value === 'map' : !mapHidden.value))
 
 function toggleMap() {
   mapHidden.value = !mapHidden.value
@@ -275,6 +298,16 @@ function toggleMap() {
   } catch {
     // Remembering the choice is a convenience; private windows may refuse storage.
   }
+}
+
+function showMap() {
+  if (!isPhone.value) {
+    if (mapHidden.value) toggleMap()
+    return
+  }
+  phoneView.value = 'map'
+  // What was tapped is out of sight now; keyboard and screen-reader users follow to the map.
+  nextTick(() => mapSection.value?.focus())
 }
 
 // Without a search the map opens on the newest day with a place, not on everywhere the user has been lately.
@@ -317,13 +350,12 @@ const noteToRead = computed(() => {
   }
 })
 
+const labelNames = computed(() => ({ labelName: id => labelOptions.value.find(label => label.id === id)?.name }))
 const filterName = kind => t(['place', 'note'].includes(kind) ? `search.buttons.${kind}` : `search.filters.${kind}`)
 
 function chipLabel(kind) {
   if (!chipByKind.value[kind]) return filterName(kind)
-  return filterLabel(kind, chipByKind.value[kind].fields, {
-    labelName: id => labelOptions.value.find(label => label.id === id)?.name
-  })
+  return filterLabel(kind, chipByKind.value[kind].fields, labelNames.value)
 }
 
 function editFilter(kind, button) {
@@ -335,7 +367,9 @@ function editFilter(kind, button) {
 // The editor or the remove button is gone afterwards, so focus returns to the filter itself.
 function applyFilter(kind, fields) {
   setFilter(kind, fields)
-  nextTick(() => filterBar.value?.querySelector(`[data-filter="${kind}"]`)?.focus())
+  // On phones that may be in the open sheet, which keeps its own focus, or gone with the last filter.
+  if (filterSheet.value) return
+  nextTick(() => (filterBar.value?.querySelector(`[data-filter="${kind}"]`) || filtersButton.value)?.focus())
 }
 
 const removeFilter = kind => applyFilter(kind, {})
@@ -343,7 +377,8 @@ const removeFilter = kind => applyFilter(kind, {})
 function clearFilters() {
   const draft = text.value.trim()
   pushChips(draft ? [{ kind: 'text', fields: { text: draft } }] : [])
-  nextTick(() => filterBar.value?.querySelector('button')?.focus())
+  if (filterSheet.value) return
+  nextTick(() => (filterBar.value?.querySelector('button') || filtersButton.value)?.focus())
 }
 
 function clearText() {
@@ -486,7 +521,7 @@ function openPhotoViewer(photos, index) {
   photoViewerVisible.value = true
 }
 
-function selectDay(day, { collapse = false, remember = false } = {}) {
+function selectDay(day, { remember = false } = {}) {
   selectedEvidence.value = null
   noteVisible.value = false
   highlight.clearAllHighlights()
@@ -495,12 +530,20 @@ function selectDay(day, { collapse = false, remember = false } = {}) {
   if (day !== selectedDay.value) {
     allDaysFitted.value = false
     selectedDay.value = day
-    loadDay(day)
+    dayGeneration++
+    mapData.value = null
+    mapError.value = ''
+    mapLoading.value = false
+    if (day && mapVisible.value) loadDay(day)
   }
   if (remember && day && route.query.day !== day.date) router.replace({ query: { ...route.query, day: day.date } })
-  // On a phone the list hides behind the map; move focus there so keyboard and screen-reader users follow.
-  if (collapse && layout.value?.collapseForMobileSelection?.()) nextTick(() => mapSection.value?.focus())
 }
+
+// A day picked while the map was away is loaded once there is a map to show it on, or a note of it to read.
+function ensureDayLoaded() {
+  if (selectedDay.value && !mapData.value && !mapLoading.value) loadDay(selectedDay.value)
+}
+watch(mapVisible, visible => { if (visible) ensureDayLoaded() })
 
 function showAllMatches() {
   selectDay(null)
@@ -518,8 +561,7 @@ async function loadDay(day) {
   const generation = ++dayGeneration
   mapData.value = null
   mapError.value = ''
-  mapLoading.value = Boolean(day)
-  if (!day) return
+  mapLoading.value = true
 
   const range = { from: day.startUtc, to: day.endUtc }
   const options = { redirectOnServerError: false }
@@ -558,10 +600,15 @@ async function loadDay(day) {
 }
 
 function selectEvidence(day, item) {
-  selectDay(day, { collapse: item.kind !== 'NOTE' || item.latitude != null, remember: true })
+  const onlyText = item.kind === 'NOTE' && (item.latitude == null || item.longitude == null)
+  if (isPhone.value && !onlyText) showMap()
+  selectDay(day, { remember: true })
   selectedEvidence.value = item
-  // Nothing to look at on the map: read the note instead.
-  if (item.kind === 'NOTE' && (!mapVisible.value || item.latitude == null || item.longitude == null)) noteVisible.value = true
+  // Nothing to look at on the map: read the note instead, in full rather than as the result's snippet.
+  if (item.kind === 'NOTE' && (onlyText || !mapVisible.value)) {
+    noteVisible.value = true
+    ensureDayLoaded()
+  }
 }
 
 watch([selectedEvidence, mapData, () => mapView.value?.map], async ([item, data, ready], _, onCleanup) => {
@@ -597,7 +644,7 @@ watch(() => route.query.q, () => {
   photoViewerVisible.value = false
   loading.value = false
   selectDay(null)
-  layout.value?.expandForMobileResults?.()
+  phoneView.value = 'list'
   if (results.value) results.value.scrollTop = 0
   if (query.value.labelIds?.length) loadLabels()
   loadPage()
@@ -825,20 +872,77 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  /* One scrolling row; the faded edge shows there is more to swipe to. */
-  .search-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-right: 1.5rem;
-    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
-  }
-  .search-filter-chip { flex: 0 0 auto; height: 2.75rem; }
+  .search-controls { gap: 0.6rem; padding: 0.7rem 1rem; }
   .search-form { height: 3.25rem; }
   .search-form-button { width: 2.75rem; height: 2.75rem; }
-  .search-map-toolbar .search-link { min-height: 2.75rem; }
-  /* The sheet handle names the results on phones. */
-  .search-results-head { display: none; }
+  .search-link { min-height: 2.75rem; }
+
+  /* Only the active filters, in one row that scrolls when they do not fit. */
+  .search-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .search-filter-chip { flex: 0 0 auto; max-width: 80vw; height: 2.5rem; }
+  .search-filter-remove { width: 2.75rem; }
+
+  /* The list and the map each take the whole pane. The hidden one keeps its place, so the list stays where it was. */
+  .search-split :deep(.timeline-split-side-pane) {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--gp-surface-ground);
+    box-shadow: none;
+  }
+  .search-split--map-only :deep(.timeline-split-side-pane) { visibility: hidden; }
+  .search-split :deep(.timeline-split-side-pane .timeline-content) { padding: 0 0 calc(1rem + env(safe-area-inset-bottom)); }
+
+  .search-map-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--gp-border);
+  }
 }
+
+.search-phone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.search-phone-filters, .search-view button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--gp-surface-hover);
+  color: var(--gp-text-primary);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.search-phone-filters--active, .search-view button[aria-pressed="true"] {
+  border-color: var(--gp-primary-soft-border);
+  background: var(--gp-primary-soft);
+  color: var(--gp-primary-text);
+}
+
+.search-view {
+  display: flex;
+  border-radius: 10px;
+  background: var(--gp-surface-hover);
+}
+
+.search-phone-filters:focus-visible, .search-view button:focus-visible { outline: 2px solid var(--gp-primary); outline-offset: 1px; }
 
 @media (min-width: 769px) and (min-height: 521px), (min-width: 769px) and (pointer: fine) {
   .search-split { --timeline-split-side-width: clamp(27.5rem, 44vw, 40rem); }
