@@ -65,14 +65,14 @@ public class AdminDashboardResource {
      */
     @GET
     @Operation(summary = "Get dashboard metrics",
-            description = "Returns server-wide metrics for the administrator dashboard: users and GPS points (total "
-                    + "and last 24 hours), and health of backups, GPS ingestion, geocoding providers, map matching, "
+            description = "Returns server-wide metrics for the administrator dashboard: users and GPS points (total, "
+                    + "estimated when there are many, and last 24 hours), and health of backups, GPS ingestion, geocoding providers, map matching, "
                     + "timeline jobs, weather, and security warnings.")
     public AdminDashboardResponse getDashboardStats() {
         log.debug("Metrics status - User: {}, GPS: {}", userMetrics.isEnabled(), gpsPointsMetrics.isEnabled());
         AdminDashboardResponse.BackupHealth backup = backupHealth();
-        Instant latestReceived = gpsPointRepository.findLatestReceived()
-                .map(point -> point.getCreatedAt()).orElse(null);
+        Instant latestReceived = gpsPointRepository.findLatestReceivedAt();
+        long pointsLast24h = gpsPointsMetrics.getGpsPointsLast24h();
         List<AdminDashboardResponse.SecurityWarningCode> warnings = new ArrayList<>();
         if (!backup.scheduled()) {
             warnings.add(AdminDashboardResponse.SecurityWarningCode.SCHEDULED_BACKUPS_DISABLED);
@@ -82,11 +82,11 @@ public class AdminDashboardResource {
                 userMetrics.getTotalUsersCount(),
                 userMetrics.getActiveUsersLast24h(),
                 gpsPointsMetrics.getTotalGpsPoints(),
-                gpsPointsMetrics.getGpsPointsLast24h(),
+                pointsLast24h,
                 weatherStatusService.status(),
                 new AdminDashboardResponse.Health(
                         backup,
-                        new AdminDashboardResponse.IngestionHealth(latestReceived, gpsPointsMetrics.getGpsPointsLast24h()),
+                        new AdminDashboardResponse.IngestionHealth(latestReceived, pointsLast24h),
                         reverseGeocodingManagementService.getProviderHealth(),
                         mapMatchingHealth(),
                         timelineJobProgressService.getStatistics(),

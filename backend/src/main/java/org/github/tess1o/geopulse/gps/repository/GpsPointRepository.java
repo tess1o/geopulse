@@ -19,6 +19,7 @@ import org.github.tess1o.geopulse.streaming.service.explanation.TimelineExplanat
 import org.locationtech.jts.geom.Point;
 
 import org.hibernate.Session;
+import org.hibernate.query.NativeQuery;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -39,6 +40,9 @@ import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
+
+    /** Up to about this many points an exact count takes milliseconds. */
+    private static final long EXACT_COUNT_BELOW = 200_000;
     private static final String IMMICH_SOURCE = GpsSourceType.IMMICH.name();
     static final String ESSENTIAL_POINTS_IN_INTERVAL_SQL = """
             SELECT gp.timestamp as timestamp_utc, ST_Y(gp.coordinates) as latitude, ST_X(gp.coordinates) as longitude,
@@ -384,9 +388,44 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
                 .firstResultOptional();
     }
 
-    public Optional<GpsPointEntity> findLatestReceived() {
-        return find("createdAt IS NOT NULL ORDER BY createdAt DESC")
-                .firstResultOptional();
+    /**
+     * When GeoPulse last received a point from anyone; null without points. The newest arrival of each user through
+     * (user_id, created_at): no index covers created_at alone, so ordering the table by it reads every point.
+     */
+    public Instant findLatestReceivedAt() {
+        return (Instant) getEntityManager().createNativeQuery("""
+                        SELECT max(latest.created_at) AS received_at
+                        FROM users u
+                        CROSS JOIN LATERAL (
+                            SELECT g.created_at FROM gps_points g
+                            WHERE g.user_id = u.id AND g.created_at IS NOT NULL
+                            ORDER BY g.created_at DESC
+                            LIMIT 1
+                        ) latest
+                        """)
+                .unwrap(NativeQuery.class).addScalar("received_at", Instant.class)
+                .getSingleResult();
+    }
+
+    /**
+     * How many points there are, for display: exact for a small table; for a large one PostgreSQL's estimate, the way
+     * its planner makes it (rows per page when last analyzed, times the pages now). An exact count reads the whole
+     * index, and the table too while it isn't vacuumed: seconds for millions of points.
+     */
+    public long approximateCount() {
+        return approximateCount(EXACT_COUNT_BELOW);
+    }
+
+    long approximateCount(long exactBelow) {
+        // reltuples is -1 until the table is first vacuumed or analyzed.
+        long estimate = ((Number) getEntityManager().createNativeQuery("""
+                        SELECT CASE WHEN reltuples < 0 OR relpages = 0 THEN 0
+                                    ELSE CAST(CAST(reltuples AS float8) / relpages * pg_relation_size(oid)
+                                              / CAST(current_setting('block_size') AS integer) AS bigint) END
+                        FROM pg_class
+                        WHERE oid = CAST('gps_points' AS regclass)
+                        """).getSingleResult()).longValue();
+        return estimate < exactBelow ? count() : estimate;
     }
 
     public Instant findLatestTimestamp(UUID userId) {
