@@ -48,6 +48,21 @@ describe('TimelineSplitLayout', () => {
     vi.restoreAllMocks()
   })
 
+  it('reopens a collapsed sheet for new results on a phone only', async () => {
+    setMatchMedia(true)
+    const wrapper = mount(TimelineSplitLayout, { slots: { map: '<div>Map</div>', side: '<div>List</div>' } })
+    expect(wrapper.vm.collapseForMobileSelection()).toBe(true)
+    await nextTick()
+    expect(wrapper.get('.timeline-sheet-toggle-button').attributes('aria-expanded')).toBe('false')
+    wrapper.vm.expandForMobileResults()
+    await nextTick()
+    expect(wrapper.get('.timeline-sheet-toggle-button').attributes('aria-expanded')).toBe('true')
+
+    setMatchMedia(false)
+    const desktop = mount(TimelineSplitLayout, { slots: { map: '<div>Map</div>', side: '<div>List</div>' } })
+    expect(desktop.vm.collapseForMobileSelection()).toBe(false)
+  })
+
   it('cycles between expanded and collapsed labels on desktop', async () => {
     setMatchMedia(false)
     const wrapper = mount(TimelineSplitLayout, {
@@ -209,6 +224,29 @@ describe('TimelineSplitLayout', () => {
 
     expect(wrapper.find('.timeline-split-layout').attributes('style')).toContain('--timeline-split-side-width: 760px')
     expect(window.localStorage.getItem('gp.timeline.sideWidth')).toBe('760')
+  })
+
+  it('puts the pane before the map, resizing from its other edge and remembering its own width', async () => {
+    setMatchMedia(false)
+    window.localStorage.removeItem('gp.timeline.sideWidth')
+    const wrapper = mount(TimelineSplitLayout, {
+      props: { resizable: true, sideStart: true, widthStorageKey: 'gp.test.sideWidth' },
+      slots: { map: '<div>Map</div>', side: '<div>List</div>' }
+    })
+    // Reading and focus order follow what is on screen.
+    expect(wrapper.text().indexOf('List')).toBeLessThan(wrapper.text().indexOf('Map'))
+    const layout = wrapper.get('.timeline-split-layout')
+    vi.spyOn(layout.element, 'getBoundingClientRect').mockReturnValue({ width: 1400, left: 100, right: 1500 })
+    const resizer = wrapper.get('[role="separator"]')
+    resizer.element.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 600 }))
+    await nextTick()
+    expect(layout.attributes('style')).toContain('--timeline-split-side-width: 500px')
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await resizer.trigger('keydown', { key: 'ArrowRight' })
+    expect(window.localStorage.getItem('gp.test.sideWidth')).toBe('524')
+    expect(window.localStorage.getItem('gp.timeline.sideWidth')).toBeNull()
+    wrapper.unmount()
   })
 
   it('steps the date on a horizontal swipe on phones', async () => {

@@ -7,6 +7,7 @@ export default {
         administration: "系统管理"
     },
     items: {
+        search: '搜索',
         timeline: "时间线",
         'timeline-reports': "时间线报告",
         dashboard: "数据概览",

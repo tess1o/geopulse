@@ -3,6 +3,7 @@ package org.github.tess1o.geopulse.ai.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.ai.model.AITimelineSearchResult;
 import org.github.tess1o.geopulse.ai.model.AITripDetailsDTO;
 import org.github.tess1o.geopulse.ai.model.AIWeatherDTO;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
@@ -18,6 +19,8 @@ import org.github.tess1o.geopulse.immich.model.ImmichPhotoSearchResponse;
 import org.github.tess1o.geopulse.immich.service.ImmichService;
 import org.github.tess1o.geopulse.notes.model.NoteSearchResponse;
 import org.github.tess1o.geopulse.notes.service.TimelineNoteService;
+import org.github.tess1o.geopulse.search.model.TimelineSearchRequest;
+import org.github.tess1o.geopulse.search.service.TimelineSearchService;
 import org.github.tess1o.geopulse.shared.api.ApiErrorCode;
 import org.github.tess1o.geopulse.shared.api.GeoPulseException;
 import org.github.tess1o.geopulse.shared.api.PageResponse;
@@ -63,6 +66,8 @@ import static org.github.tess1o.geopulse.ai.service.AIToolArguments.zone;
 @ApplicationScoped
 public class AIContextTools {
 
+    public static final int DEFAULT_TIMELINE_SEARCH_LIMIT = 10;
+    public static final int MAX_TIMELINE_SEARCH_LIMIT = 20;
     static final int DEFAULT_NOTES_LIMIT = 50;
     static final int DEFAULT_PHOTOS_LIMIT = 50;
     static final int MAX_NOTES_OR_PHOTOS_LIMIT = 200;
@@ -86,6 +91,7 @@ public class AIContextTools {
     private final GeofenceEventService geofenceEventService;
     private final TimelineEventExplanationService explanationService;
     private final GpsPointService gpsPointService;
+    private final TimelineSearchService timelineSearchService;
 
     @Inject
     public AIContextTools(CurrentUserService currentUserService,
@@ -98,7 +104,8 @@ public class AIContextTools {
                           WeatherService weatherService,
                           GeofenceEventService geofenceEventService,
                           TimelineEventExplanationService explanationService,
-                          GpsPointService gpsPointService) {
+                          GpsPointService gpsPointService,
+                          TimelineSearchService timelineSearchService) {
         this.currentUserService = currentUserService;
         this.tripService = tripService;
         this.tripSummaryService = tripSummaryService;
@@ -110,6 +117,21 @@ public class AIContextTools {
         this.geofenceEventService = geofenceEventService;
         this.explanationService = explanationService;
         this.gpsPointService = gpsPointService;
+        this.timelineSearchService = timelineSearchService;
+    }
+
+    public AITimelineSearchResult searchTimeline(TimelineSearchRequest request) {
+        if (request == null) {
+            request = new TimelineSearchRequest(null, null, null);
+        }
+        int limit = request.limit() == null ? DEFAULT_TIMELINE_SEARCH_LIMIT : request.limit();
+        if (limit < 1 || limit > MAX_TIMELINE_SEARCH_LIMIT) {
+            throw new GeoPulseException(ApiErrorCode.INVALID_TIMELINE_REQUEST,
+                    "limit must be between 1 and " + MAX_TIMELINE_SEARCH_LIMIT, Map.of("field", "limit"));
+        }
+        var response = timelineSearchService.search(currentUserService.getCurrentUser(),
+                new TimelineSearchRequest(request.query(), request.cursor(), limit));
+        return AITimelineSearchResult.from(response);
     }
 
     public List<TripDto> listTrips(String status) {

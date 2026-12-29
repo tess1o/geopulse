@@ -12,8 +12,7 @@ export default {
         reconstructTooltip: 'Add a manual stay or journey to an empty period of your timeline.',
         reconstructLabel: 'Add missing activity…',
         reconstructAria: 'Add missing timeline data',
-        timelineReportsTab: 'Timeline Reports',
-        searchAria: 'Search locations and pages'
+        timelineReportsTab: 'Timeline Reports'
     },
     dashboard: {
         page: {
@@ -387,10 +386,9 @@ export default {
     },
     globalSearch: {
         bar: {
-            placeholder: 'Search locations, pages, settings...',
+            placeholder: 'Search timeline, places, and pages…',
             groupPages: 'Pages',
             groupSettings: 'Settings',
-            groupLocations: 'Locations',
             visitsCount: '{count} visit | {count} visits',
             sinceDate: 'Since {date}'
         },

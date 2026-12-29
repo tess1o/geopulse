@@ -63,7 +63,7 @@ describe('AppNavigation', () => {
       'Timeline', 'Explore', 'Organize & Share', 'Data'
     ])
     expect(sections.map((section) => section.props('items').map((item) => item.label))).toEqual([
-      ['Timeline', 'Timeline Reports', 'Dashboard', 'Timeline Labels', 'Trip Plans'],
+      ['Timeline', 'Search', 'Timeline Reports', 'Dashboard', 'Timeline Labels', 'Trip Plans'],
       ['Location Analytics', 'Journey Insights', 'Rewind', 'Coverage Explorer', 'AI Assistant'],
       ['Favorites', 'Geofences', 'Friends', 'Share Links'],
       ['Location Sources', 'GPS Data', 'Geocoding', 'Export / Import']
@@ -72,7 +72,7 @@ describe('AppNavigation', () => {
     const items = sections.flatMap((section) => section.props('items'))
     expect(items.some((item) => item.label === 'Home')).toBe(false)
     expect(items.map((item) => item.to)).toEqual([
-      '/app/timeline', '/app/timeline-reports', '/app/dashboard', '/app/timeline-labels', '/app/trips',
+      '/app/timeline', '/app/search', '/app/timeline-reports', '/app/dashboard', '/app/timeline-labels', '/app/trips',
       '/app/location-analytics', '/app/journey-insights', '/app/rewind', '/app/coverage', '/app/ai/chat',
       '/app/favorites-management', '/app/geofences', '/app/friends', '/app/share-links',
       '/app/location-sources', '/app/gps-data', '/app/geocoding-management', '/app/data-export-import'
@@ -93,6 +93,8 @@ describe('AppNavigation', () => {
     }
     section.vm.$emit('item-click', { to: '/app/trips' })
     expect(push).toHaveBeenLastCalledWith('/app/trips')
+    // Search covers the whole history; it never inherits the viewed dates.
+    expect(section.props('items').find(item => item.key === 'search').to).toBe('/app/search')
   })
 
   it('does not copy unrelated page dates into the timeline', () => {
@@ -142,7 +144,7 @@ describe('AppNavigation', () => {
       'Хронологія', 'Дослідження', 'Організація та обмін', 'Дані'
     ])
     expect(sections[0].props('items').map((item) => item.label)).toEqual([
-      'Хронологія', 'Звіти хронології', 'Дашборд', 'Мітки хронології', 'Плани поїздок'
+      'Хронологія', 'Пошук', 'Звіти хронології', 'Дашборд', 'Мітки хронології', 'Плани поїздок'
     ])
     expect(sections[3].props('items').map((item) => item.label)).toContain('Джерела локацій')
 

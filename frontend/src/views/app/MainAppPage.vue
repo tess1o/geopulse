@@ -1,20 +1,8 @@
 <template>
-  <AppLayout variant="app" padding="none" class="main-app-layout" :class="{ 'main-app-layout--timeline': isTimelinePage }">
+  <AppLayout variant="app" padding="none" class="main-app-layout" :class="{ 'main-app-layout--timeline': isTimelinePage || isSearchPage }">
     <template #navbar>
-      <AppNavbarWithDatePicker @date-change="handleDateChange" @navigate="handleNavigate">
+      <AppNavbarWithDatePicker :show-date-picker="!isSearchPage" @date-change="handleDateChange" @navigate="handleNavigate">
         <template #end-before>
-          <!-- Location Search Bar -->
-          <LocationSearchBar v-if="shouldShowSearch" class="navbar-search" />
-
-          <Button
-            v-if="shouldShowSearch"
-            icon="pi pi-search"
-            :aria-label="t('ui.mainApp.searchAria')"
-            class="mobile-search-btn"
-            outlined
-            @click="mobileSearchVisible = true"
-          />
-
           <!-- Share button - only show on Timeline page -->
           <Button
             v-if="isTimelinePage"
@@ -47,10 +35,6 @@
       </keep-alive>
     </router-view>
 
-    <Dialog v-model:visible="mobileSearchVisible" modal :header="t('ui.mainApp.searchAria')"
-      :style="{ width: '36rem', maxWidth: 'calc(100vw - 2rem)' }" :draggable="false">
-      <LocationSearchBar v-if="mobileSearchVisible" @select="mobileSearchVisible = false" />
-    </Dialog>
 
   </AppLayout>
 </template>
@@ -65,9 +49,7 @@ import { useTimezone } from '@/composables/useTimezone'
 // New Layout Components
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import AppNavbarWithDatePicker from '@/components/ui/layout/AppNavbarWithDatePicker.vue'
-import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
-import LocationSearchBar from '@/components/search/LocationSearchBar.vue'
 
 // Stores
 import { useDateRangeStore } from '@/stores/dateRange'
@@ -87,14 +69,13 @@ const { dateRange: dates } = storeToRefs(dateRangeStore)
 const { defaultDateRangePreset } = storeToRefs(authStore)
 
 // Reactive state
-const mobileSearchVisible = ref(false)
 const shareDialogVisible = ref(false)
 const timelineReconstructionRequestToken = ref(0)
 const isUpdatingUrl = ref(false)
 
 // Computed
 const isTimelinePage = computed(() => route.path === '/app/timeline')
-const shouldShowSearch = computed(() => route.path === '/app/timeline' || route.path === '/app/dashboard' || route.path === '/app/timeline-reports')
+const isSearchPage = computed(() => route.path === '/app/search')
 
 // Provide share dialog state for child components
 provide('shareDialogVisible', shareDialogVisible)
@@ -151,10 +132,6 @@ onMounted(() => {
 })
 
 // Watchers
-watch(() => route.fullPath, () => {
-  mobileSearchVisible.value = false
-})
-
 // Watch for query parameter changes to update date range
 watch(() => route.query, (newQuery, oldQuery) => {
   // Skip if we just updated the URL ourselves
@@ -180,6 +157,7 @@ watch(() => route.query, (newQuery, oldQuery) => {
 
 // Watch date range changes to update URL
 watch(dates, (newValue) => {
+  if (isSearchPage.value) return
   if (newValue && timezone.isValidDateRange(newValue)) {
     const [newStartDate, newEndDate] = newValue;
 
@@ -221,60 +199,13 @@ watch(dates, (newValue) => {
   overflow: hidden;
 }
 
-.mobile-search-btn {
-  display: none;
-}
-
-/* Navbar search styling */
-.navbar-search {
-  max-width: 400px;
-  min-width: 300px;
-  flex: 1;
-}
-
-.navbar-search :deep(.location-search) {
-  max-width: 100%;
-}
-
-.navbar-search :deep(.p-autocomplete-input) {
-  padding: 0.5rem 0.75rem;
-  font-size: 0.9rem;
-  height: 38px;
-}
-
 /* Share button styling */
 .share-btn {
   flex-shrink: 0;
 }
 
-/* Medium screens - reduce search bar width */
-@media (min-width: 1024px) and (max-width: 1280px) {
-  .navbar-search {
-    min-width: 250px;
-    max-width: 300px;
-  }
-}
-
-/* Tablet - more compact search */
-@media (max-width: 1024px) {
-  .navbar-search {
-    min-width: 200px;
-    max-width: 250px;
-  }
-
-  .navbar-search :deep(.p-autocomplete-input) {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.85rem;
-    height: 36px;
-  }
-}
-
 /* Tablet desktop - prevent navbar controls from wrapping into the tab row */
 @media (min-width: 769px) and (max-width: 971px) {
-  .navbar-search {
-    display: none;
-  }
-
   .share-btn :deep(.p-button-label) {
     display: none;
   }
@@ -294,18 +225,9 @@ watch(dates, (newValue) => {
 
 /* Mobile and phone landscape - keep the navbar to one row */
 @media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  .navbar-search,
   .timeline-reconstruct-btn,
   .timeline-share-btn {
     display: none;
-  }
-
-  .mobile-search-btn {
-    display: inline-flex;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    flex: 0 0 44px;
   }
 }
 </style>

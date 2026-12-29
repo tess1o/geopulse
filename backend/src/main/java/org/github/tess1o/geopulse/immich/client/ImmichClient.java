@@ -19,6 +19,8 @@ import org.github.tess1o.geopulse.immich.model.ImmichAlbum;
 import org.github.tess1o.geopulse.immich.model.ImmichAsset;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchRequest;
 import org.github.tess1o.geopulse.immich.model.ImmichSearchResponse;
+import org.github.tess1o.geopulse.immich.model.ImmichSmartSearchRequest;
+import org.github.tess1o.geopulse.immich.model.ImmichSmartSearchResponse;
 import org.github.tess1o.geopulse.immich.model.ImmichUser;
 import org.github.tess1o.geopulse.shared.http.OutboundUrlPolicy;
 
@@ -26,6 +28,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -50,10 +53,20 @@ public class ImmichClient {
     int assetTimeoutSeconds;
 
     public CompletableFuture<ImmichSearchResponse> searchAssetsAllPages(String baseUrl, String apiKey, ImmichSearchRequest request) {
+        return searchAssetsAllPages(baseUrl, apiKey, request, Long.MAX_VALUE);
+    }
+
+    /**
+     * Like {@link #searchAssetsAllPages(String, String, ImmichSearchRequest)}, but starts no further page once
+     * {@link System#nanoTime()} passes deadlineNanos and then fails with a {@link TimeoutException}, so a caller with a
+     * time budget does not leave a long page chain running for an answer it no longer waits for.
+     */
+    public CompletableFuture<ImmichSearchResponse> searchAssetsAllPages(String baseUrl, String apiKey, ImmichSearchRequest request,
+                                                                        long deadlineNanos) {
         return searchAssets(baseUrl, apiKey, request)
                 .thenCompose(firstPage -> {
                     List<ImmichAsset> allItems = new ArrayList<>(safeItems(firstPage));
-                    return fetchRemainingPages(baseUrl, apiKey, request, firstPage, allItems, 0)
+                    return fetchRemainingPages(baseUrl, apiKey, request, firstPage, allItems, 0, deadlineNanos)
                             .thenApply(complete -> buildMergedResponse(firstPage, allItems, !complete));
                 });
     }
@@ -70,12 +83,40 @@ public class ImmichClient {
         }
 
         return send(HttpMethod.POST, baseUrl, apiKey, "/api/search/metadata", Math.max(searchTimeoutSeconds, 1) * 1000L, body)
-                .thenApply(response -> read(response, "Failed to parse Immich response",
-                        json -> objectMapper.readValue(json, ImmichSearchResponse.class)))
+                .thenApply(response -> {
+                    ImmichSearchResponse result = read(response, "Failed to parse Immich response",
+                            json -> objectMapper.readValue(json, ImmichSearchResponse.class));
+                    // A page without an items list is a broken reply, not "no photos": callers would
+                    // otherwise skip days and cache the absence. An empty list is a real answer.
+                    if (result == null || result.getAssets() == null || result.getAssets().getItems() == null) {
+                        throw new IllegalStateException("Immich metadata search response has no assets");
+                    }
+                    return result;
+                })
                 .whenComplete((ignored, throwable) -> {
                     if (throwable != null) {
                         log.error("Failed to search assets from Immich server {}: {}", baseUrl, throwable.getMessage());
                     }
+                });
+    }
+
+    public CompletableFuture<ImmichSmartSearchResponse> smartSearch(String baseUrl, String apiKey,
+                                                                  ImmichSmartSearchRequest request) {
+        Buffer body;
+        try {
+            body = Buffer.buffer(objectMapper.writeValueAsString(request));
+        } catch (Exception e) {
+            return CompletableFuture.failedFuture(e);
+        }
+
+        return send(HttpMethod.POST, baseUrl, apiKey, "/api/search/smart", Math.max(searchTimeoutSeconds, 1) * 1000L, body)
+                .thenApply(response -> {
+                    ImmichSmartSearchResponse result = read(response, "Failed to parse Immich smart search response",
+                            json -> objectMapper.readValue(json, ImmichSmartSearchResponse.class));
+                    if (result == null || result.assets() == null || result.assets().items() == null) {
+                        throw new IllegalStateException("Immich smart search response has no assets");
+                    }
+                    return result;
                 });
     }
 
@@ -86,7 +127,8 @@ public class ImmichClient {
             ImmichSearchRequest originalRequest,
             ImmichSearchResponse currentResponse,
             List<ImmichAsset> allItems,
-            int depth
+            int depth,
+            long deadlineNanos
     ) {
         if (depth >= MAX_PAGES) {
             log.warn("Reached max Immich pagination depth ({})", MAX_PAGES);
@@ -97,6 +139,9 @@ public class ImmichClient {
         if (nextPage == null) {
             return CompletableFuture.completedFuture(true);
         }
+        if (deadlineNanos != Long.MAX_VALUE && System.nanoTime() - deadlineNanos >= 0) {
+            return CompletableFuture.failedFuture(new TimeoutException("Immich search deadline passed before page " + nextPage));
+        }
 
         ImmichSearchRequest nextRequest = copyRequestForNextPage(originalRequest, nextPage, resolvePageSize(currentResponse, originalRequest));
         return searchAssets(baseUrl, apiKey, nextRequest)
@@ -106,7 +151,7 @@ public class ImmichClient {
                         return CompletableFuture.completedFuture(true);
                     }
                     allItems.addAll(nextItems);
-                    return fetchRemainingPages(baseUrl, apiKey, originalRequest, nextResponse, allItems, depth + 1);
+                    return fetchRemainingPages(baseUrl, apiKey, originalRequest, nextResponse, allItems, depth + 1, deadlineNanos);
                 });
     }
 

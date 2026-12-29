@@ -29,6 +29,9 @@ import org.github.tess1o.geopulse.ai.service.GeoPulseOpenAIClient;
                 AIStatisticsDTO.class,
                 AITripDetailsDTO.class,
                 AIWeatherDTO.class,
+                AITimelineSearchResult.class,
+                AITimelineSearchResult.Day.class,
+                AITimelineSearchResult.Evidence.class,
 
                 // REST API DTOs
                 AIChatResource.ChatRequest.class,

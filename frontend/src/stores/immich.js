@@ -21,7 +21,7 @@ const normalizeDateParam = (value) => {
   return String(value)
 }
 
-const normalizePhoto = (photo) => ({
+export const normalizePhoto = (photo) => ({
   ...photo,
   thumbnailUrl: photo.thumbnailUrl?.replace(/^\/api\/v1/, '') || null,
   previewUrl: photo.previewUrl?.replace(/^\/api\/v1/, '') || null,

@@ -7,10 +7,6 @@
     >
       <template #actions>
         <div class="header-actions">
-          <div class="search-container">
-            <LocationSearchBar />
-          </div>
-
           <div class="analytics-tabs">
             <Button
               :label="t('analytics.locationAnalyticsPage.mapTab')"
@@ -273,7 +269,6 @@ import { useTimezone } from '@/composables/useTimezone'
 import AppLayout from '@/components/ui/layout/AppLayout.vue'
 import PageContainer from '@/components/ui/layout/PageContainer.vue'
 import BaseCard from '@/components/ui/base/BaseCard.vue'
-import LocationSearchBar from '@/components/search/LocationSearchBar.vue'
 import LocationAnalyticsMap from '@/components/location-analytics/LocationAnalyticsMap.vue'
 
 import { useLocationAnalyticsStore } from '@/stores/locationAnalytics'
@@ -744,11 +739,6 @@ onBeforeUnmount(() => {
   flex-wrap: nowrap;
 }
 
-.search-container {
-  width: min(460px, 42vw);
-  min-width: 280px;
-}
-
 .analytics-tabs {
   display: flex;
   gap: var(--gp-spacing-sm);
@@ -1166,12 +1156,6 @@ onBeforeUnmount(() => {
   .header-actions {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .search-container {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
   }
 
   .analytics-tabs {

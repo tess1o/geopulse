@@ -43,6 +43,7 @@
           v-tooltip.bottom="inviteDisabled ? t('ui.appNavbar.inviteFriendDisabledTooltip') : t('ui.appNavbar.inviteFriend')"
           :class="inviteButtonClass"
         />
+        <GlobalSearchLauncher />
         <NotificationBell class="gp-navbar-bell" />
         <slot name="end" />
         <UserMenu class="gp-navbar-user-menu" />
@@ -58,6 +59,7 @@ import { storeToRefs } from 'pinia'
 import Toolbar from 'primevue/toolbar'
 import AppNavigation from './AppNavigation.vue'
 import NotificationBell from './NotificationBell.vue'
+import GlobalSearchLauncher from '@/components/search/GlobalSearchLauncher.vue'
 import UserMenu from './UserMenu.vue'
 import { useAuthStore } from '@/stores/auth'
 

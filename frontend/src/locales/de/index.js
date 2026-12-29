@@ -1,6 +1,7 @@
 import favoriteHistory from './favoriteHistory.js'
 import missingActivity from './missingActivity.js'
 import nav from './nav.js'
+import search from './search.js'
 import common from './common.js'
 import errors from './errors.js'
 import insights from './insights.js'
@@ -89,6 +90,7 @@ export default {
     favoriteHistory,
     missingActivity,
     nav,
+    search,
     common,
     errors,
     insights,

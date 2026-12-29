@@ -6,8 +6,7 @@ export default {
         reconstructTooltip: "在时间线的空白时段手动添加停留或行程。",
         reconstructLabel: "补充缺失活动…",
         reconstructAria: "补充缺失的时间线数据",
-        timelineReportsTab: "时间线报告",
-        searchAria: "搜索地点和页面"
+        timelineReportsTab: "时间线报告"
     },
     dashboard: {
         page: {
@@ -381,10 +380,9 @@ export default {
     },
     globalSearch: {
         bar: {
-            placeholder: "搜索地点、页面、设置…",
+            placeholder: "搜索时间线、地点和页面…",
             groupPages: "页面",
             groupSettings: "设置",
-            groupLocations: "地点",
             visitsCount: "到访 {count} 次",
             sinceDate: "从 {date} 起"
         },

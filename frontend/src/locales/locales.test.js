@@ -25,6 +25,11 @@ describe('locale catalogs', () => {
         expect(SUPPORTED_LOCALES).toContain(DEFAULT_LOCALE)
     })
 
+    it.each(['en', 'de', 'nl', 'uk', 'zh'])('includes the search feature in the %s catalog', locale => {
+        expect(catalogs[locale].nav.items.search).toBeTruthy()
+        expect(flattenKeys(catalogs[locale].search).sort()).toEqual(flattenKeys(en.search).sort())
+    })
+
     it('has no keys that English does not have', () => {
         // A key English lacks is never rendered: it is stale or misspelled.
         const extra = Object.entries(catalogs)

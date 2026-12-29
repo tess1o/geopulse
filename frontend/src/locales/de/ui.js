@@ -6,8 +6,7 @@ export default {
         "reconstructTooltip": "Ergänze einen manuellen Aufenthalt oder eine Strecke in einem leeren Zeitraum deiner Zeitleiste.",
         "reconstructLabel": "Fehlende Aktivität ergänzen…",
         "reconstructAria": "Fehlende Zeitleistendaten ergänzen",
-        "timelineReportsTab": "Zeitleisten-Berichte",
-        "searchAria": "Orte und Seiten suchen"
+        "timelineReportsTab": "Zeitleisten-Berichte"
     },
     "dashboard": {
         "page": {
@@ -381,10 +380,9 @@ export default {
     },
     "globalSearch": {
         "bar": {
-            "placeholder": "Orte, Seiten, Einstellungen suchen …",
+            "placeholder": "Zeitleiste, Orte und Seiten durchsuchen …",
             "groupPages": "Seiten",
             "groupSettings": "Einstellungen",
-            "groupLocations": "Orte",
             "visitsCount": "{count} Besuch | {count} Besuche",
             "sinceDate": "Seit {date}"
         },

@@ -12,8 +12,7 @@ export default {
         reconstructTooltip: 'Voeg een handmatige verblijfplaats of reis toe aan een lege periode van uw tijdlijn.',
         reconstructLabel: 'Ontbrekende activiteit toevoegen…',
         reconstructAria: 'Ontbrekende tijdlijndata toevoegen',
-        timelineReportsTab: 'Tijdlijnrapporten',
-        searchAria: 'Locaties en pagina’s zoeken'
+        timelineReportsTab: 'Tijdlijnrapporten'
     },
     dashboard: {
         page: {
@@ -387,10 +386,9 @@ export default {
     },
     globalSearch: {
         bar: {
-            placeholder: 'Zoeken naar plaatsen, pagina\'s, instellingen...',
+            placeholder: 'Zoeken in tijdlijn, plaatsen en pagina’s…',
             groupPages: 'Pagina\'s',
             groupSettings: 'Instellingen',
-            groupLocations: 'Locaties',
             visitsCount: '{count} bezoek | {count} bezoeken',
             sinceDate: 'Sinds {date}'
         },

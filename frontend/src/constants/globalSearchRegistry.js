@@ -1,5 +1,5 @@
 import { PROFILE_SETTINGS_SEARCH_INDEX } from '@/constants/profileSettingsSearchIndex'
-import { t } from '@/locales'
+import { t, te } from '@/locales'
 import {
   TIMELINE_PREFERENCE_LABELS,
   TIMELINE_PREFERENCE_TAB_BY_KEY
@@ -125,7 +125,9 @@ export const buildPageIndex = (routes, isAdmin) => {
       uniqueByPath.set(route.path, {
       id: toSearchItemId('page', route.path),
       kind: 'page',
-      title: route.meta?.title || route.name || route.path,
+      title: route.meta?.titleKey && te(route.meta.titleKey)
+        ? t(route.meta.titleKey)
+        : route.meta?.title || route.name || route.path,
       subtitle: route.path.startsWith('/app/admin') ? t('ui.globalSearch.registry.subtitleAdministration') : t('ui.globalSearch.registry.subtitlePage'),
       icon: route.path.startsWith('/app/admin') ? 'pi pi-shield' : 'pi pi-compass',
       to: route.path,

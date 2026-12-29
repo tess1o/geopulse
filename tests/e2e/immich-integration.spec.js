@@ -260,7 +260,9 @@ test.describe('Immich integration', () => {
       await expect.poll(() => ImmichFactory.getPreferences(dbManager, user.id), { timeout: 10000 }).toEqual({
         serverUrl: IMMICH_E2E_SERVER_URL,
         apiKey,
-        enabled: true
+        enabled: true,
+        // New on every save, so photos cached for the previous settings are not used.
+        revision: expect.stringMatching(/^[0-9a-f-]{36}$/)
       });
 
       // The connection test counts the whole library, which is exactly the seeded photos.

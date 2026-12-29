@@ -40,7 +40,7 @@
             :route-display-mode="routeDisplayMode"
             :show-day-colors-control="isMultiDay"
             :day-colors-enabled="dayColorsEnabled"
-            :show-raw-gps-points-control="!props.isPublicView"
+            :show-raw-gps-points-control="!props.isPublicView && !props.dayPreview"
             :raw-gps-points-enabled="showRawGpsPoints"
             :raw-gps-points-loading="rawGpsPointsLoading"
             :show-immich="showImmich"
@@ -55,7 +55,7 @@
             :notes-loading="notesLoading"
             :show-weather="showWeather"
             :show-weather-button="!props.isPublicView && weatherSamples.length > 0"
-            :weather-loading="timelineStore.weatherLoading"
+            :weather-loading="timelineStore?.weatherLoading"
             :show-panoramax-control="panoramaxControlAvailable"
             :panoramax-enabled="showPanoramax"
             :panoramax-supported="isVectorMapMode"
@@ -158,7 +158,7 @@
           :map="map"
           :timeline-data="processedTimelineData"
           :highlighted-item="activeTimelineHighlight"
-          :focused-day="activeFocusedDay"
+          :focused-day="props.emphasizedDay || activeFocusedDay"
           :visible="timelineLayerVisible"
           :item-weather="stayWeatherByTimelineIndex"
           @marker-click="handleTimelineMarkerClick"
@@ -218,8 +218,8 @@
           :map="map"
           :visible="showNotesLayer"
           :notes="notesForLayer"
-          :load-notes="!props.isPublicView"
-          :can-manage-notes="!props.isPublicView"
+          :load-notes="!props.isPublicView && !props.dayPreview"
+          :can-manage-notes="!props.isPublicView && !props.dayPreview"
           @error="handleNotesError"
           @groups-change="requestCrossTypeCompute"
         />
@@ -495,7 +495,7 @@ import { getStayPlaceDetailsRoute } from '@/maps/shared/timelinePlaceRoute'
 import { resolveAverageTripSpeedKmh } from '@/maps/shared/tripSpeed'
 import { partitionWeatherSamplesByStay } from '@/maps/shared/stayWeather'
 import { collectTimelineDataBounds, getTimelineBoundsViewport } from '@/maps/shared/timelineViewport'
-import { getMapCameraPadding, toLeafletCameraPadding } from '@/maps/shared/mapCameraPadding'
+import { getMapCameraPadding, isMobileMapViewport, toLeafletCameraPadding } from '@/maps/shared/mapCameraPadding'
 import { useTimelineMapHeatmap } from '@/composables/useTimelineMapHeatmap'
 import { useRawGpsPointsInspector } from '@/composables/useRawGpsPointsInspector'
 import { showDemoModeToast } from '@/utils/demoMode'
@@ -610,6 +610,18 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  // Shows the data given in props instead of the timeline store and its date range (the search page).
+  dayPreview: Boolean,
+  // Located items the camera frames instead of everything on the map; "zoom to data" still fits everything.
+  cameraItems: {
+    type: Array,
+    default: null
+  },
+  // 'YYYY-MM-DD' whose markers stand out while the others are dimmed; the camera stays where it is.
+  emphasizedDay: {
+    type: String,
+    default: null
+  },
   showPhotos: {
     type: Boolean,
     default: true
@@ -626,6 +638,7 @@ const props = defineProps({
     type: Array,
     default: null
   },
+  photosLoading: Boolean,
   photoAuthToken: {
     type: String,
     default: null
@@ -713,6 +726,7 @@ const emit = defineEmits([
   'delete-favorite',
   'highlighted-path-click',
   'day-colors-change',
+  'immich-visibility-change',
   'timeline-marker-click',
   'map-click',
   'viewer-location-request',
@@ -731,6 +745,8 @@ const MOBILE_TRIP_SELECTION_MEDIA = '(max-width: 768px), (pointer: coarse)'
 const TIMELINE_SINGLE_LOCATION_ZOOM = 14
 const TIMELINE_FIT_BOUNDS_MAX_ZOOM = 16
 const TIMELINE_FIT_BOUNDS_PADDING = [20, 20]
+// Keeps markers out from under the controls along the sides of a preview.
+const PREVIEW_FIT_BOUNDS_PADDING = { top: 64, right: 88, bottom: 64, left: 72 }
 const BUILDINGS_3D_PITCH = 45
 
 // Composables
@@ -760,7 +776,7 @@ const {
   resolveRawGpsPointLocation
 } = useRawGpsPointsInspector({
   enabled: showRawGpsPoints,
-  isPublicView: () => props.isPublicView
+  isPublicView: () => props.isPublicView || props.dayPreview
 })
 
 const {
@@ -775,8 +791,9 @@ const {
 // Store instances
 const favoritesStore = useFavoritesStore()
 const locationStore = useLocationStore()
-const timelineStore = useTimelineStore()
+const timelineStore = props.dayPreview ? null : useTimelineStore()
 const immichStore = useImmichStore()
+watch(showImmich, (visible) => emit('immich-visibility-change', visible))
 const notesStore = useNotesStore()
 const dateRangeStore = useDateRangeStore()
 
@@ -949,7 +966,8 @@ const applyTimelineDataViewport = (bounds, options = {}) => {
   }
 
   const viewportOptions = { ...getBuildings3dViewportOptions(), ...options }
-  const padding = getMapCameraPadding(map.value, TIMELINE_FIT_BOUNDS_PADDING)
+  const padding = getMapCameraPadding(map.value,
+    props.dayPreview && !isMobileMapViewport() ? PREVIEW_FIT_BOUNDS_PADDING : TIMELINE_FIT_BOUNDS_PADDING)
 
   if (viewport.isCollapsedBounds && padding.bottom === padding.top) {
     mapContainerRef.value?.setView?.(viewport.center, TIMELINE_SINGLE_LOCATION_ZOOM, viewportOptions)
@@ -994,18 +1012,19 @@ const controlsProps = computed(() => ({
 // Immich computed properties
 // For public views, "configured" means the share allows photos (there's no authenticated
 // immichStore session to check), so the map-controls toggle button stays reachable.
+// A day preview gets its photos from the page too: the store follows the timeline's date range.
 const immichConfigured = computed(() => {
-  if (props.isPublicView) {
+  if (props.isPublicView || props.dayPreview) {
     return shouldShowImmich.value
   }
   return immichStore.isConfigured
 })
-const immichLoading = computed(() => immichStore.photosLoading || immichStore.configLoading)
+const immichLoading = computed(() => props.photosLoading || immichStore.photosLoading || immichStore.configLoading)
 const notesLoading = computed(() => notesStore.notesLoading)
 
-// For public views, respect the showPhotos prop; for private views, always allow
+// Where the page provides the photos, respect the showPhotos prop; elsewhere always allow
 const shouldShowImmich = computed(() => {
-  if (props.isPublicView) {
+  if (props.isPublicView || props.dayPreview) {
     return props.showPhotos
   }
   return true // For non-public views, always allow (controlled by toggle)
@@ -1027,7 +1046,7 @@ const notesForLayer = computed(() => (
 ))
 
 const heatmapAvailable = computed(() => {
-  return !props.isPublicView && dateRangeStore.hasDateRange && dateRangeStore.isValidRange
+  return !props.isPublicView && !props.dayPreview && dateRangeStore.hasDateRange && dateRangeStore.isValidRange
 })
 
 const {
@@ -1196,6 +1215,7 @@ const showReadOnlyToast = () => {
 
 // Context menu items
 const mapMenuItems = computed(() => {
+  if (props.dayPreview) return []
   const items = [
     {
       label: t('maps.timelineMap.contextMenu.wasIHere'),
@@ -1405,10 +1425,10 @@ const handleMapReady = (mapInstance) => {
   initAreaDrawControl()
   
   // Fit map to data if available
-  if (hasAnyData.value && dataBounds.value) {
-    lastBoundsString = JSON.stringify(dataBounds.value)
+  if (hasAnyData.value && cameraBounds.value) {
+    lastBoundsString = JSON.stringify(cameraBounds.value)
     nextTick(() => {
-      if (!activeTimelineHighlight.value) applyTimelineDataViewport(dataBounds.value)
+      if (!activeTimelineHighlight.value) applyTimelineDataViewport(cameraBounds.value)
     })
   }
 }
@@ -1431,7 +1451,7 @@ const syncMobileTripSelectionViewport = () => {
 const openLocationLookup = async (point) => {
   const latitude = Number(point?.lat)
   const longitude = Number(point?.lng)
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  if (!timelineStore || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return
   }
 
@@ -1817,7 +1837,7 @@ const handleViewerLocationStop = () => {
 }
 
 const handleToggleRawGpsPoints = (enabled) => {
-  if (props.isPublicView) return
+  if (props.isPublicView || props.dayPreview) return
 
   toggleRawGpsPoints(enabled)
   if (enabled) {
@@ -2020,7 +2040,7 @@ const allFavoritesData = computed(() => {
 
 const processedTimelineData = computed(() => {
   const versions = new Map(allFavoritesData.value.map(favorite => [favorite.id, favorite]))
-  return (props.timelineData || timelineStore.timelineData || []).map(item => {
+  return (props.timelineData || timelineStore?.timelineData || []).map(item => {
     const favorite = versions.get(item.favoriteId)
     const at = item.timestamp || item.startTime
     return favorite && at && !appliesAt(favorite, at) ? { ...item, favoriteOutsidePeriod: true } : item
@@ -2068,7 +2088,8 @@ const toggleDayColors = (value) => {
 
 const { isMultiDay, dayColors, dayColorMap, activeFocusedDay, pathPieces } = useDayPathColors({
   pathData: processedPathData,
-  dayRange: computed(() => props.dayRange || (dateRangeStore.hasDateRange ? dateRangeStore.dateRange : null)),
+  dayRange: computed(() => props.dayRange
+    || (!props.dayPreview && dateRangeStore.hasDateRange ? dateRangeStore.dateRange : null)),
   enabled: dayColorsEnabled,
   appearance: mapAppearance,
   focusedDay: computed(() => highlightStore.focusedDay)
@@ -2115,6 +2136,7 @@ const showFocusedDayChip = computed(() => (
 
 /** The period the map shows: the data window, or the picked days in the user's timezone. */
 const shownPeriod = computed(() => {
+  if (props.dayPreview) return props.dayRange?.length === 2 ? { start: props.dayRange[0], end: props.dayRange[1] } : null
   const window = dateRangeStore.dataWindow
   if (window?.length === 2) return { start: window[0], end: window[1] }
   if (dateRangeStore.hasDateRange && dateRangeStore.isValidRange) {
@@ -2140,18 +2162,23 @@ const hasAnyData = computed(() => {
   return processedPathData.value.length > 0 ||
          processedTimelineData.value.length > 0 ||
          processedFavoritesData.value.length > 0 ||
-         processedPlannedItemsData.value.length > 0
+         processedPlannedItemsData.value.length > 0 ||
+         (props.dayPreview && notesForLayer.value?.length > 0)
 })
 
 const dataBounds = computed(() => collectTimelineDataBounds({
   pathData: processedPathData.value,
   timelineData: processedTimelineData.value,
   favoritesData: processedFavoritesData.value,
-  plannedItemsData: processedPlannedItemsData.value
+  plannedItemsData: props.dayPreview ? [...processedPlannedItemsData.value, ...(notesForLayer.value || [])] : processedPlannedItemsData.value
 }))
 
+const cameraBounds = computed(() => (
+  (props.cameraItems && collectTimelineDataBounds({ timelineData: props.cameraItems })) || dataBounds.value
+))
+
 // Sets the one-time initial map center (see `frozenMapCenter` declaration above).
-watch(dataBounds, (newBounds) => {
+watch(cameraBounds, (newBounds) => {
   if (!frozenMapCenter.value && newBounds && newBounds.length > 0) {
     frozenMapCenter.value = newBounds[0]
   }
@@ -2169,7 +2196,7 @@ const cancelPendingDataFit = () => {
 watch(activeTimelineHighlight, (selection) => {
   if (selection) cancelPendingDataFit()
 }, { flush: 'sync' })
-watch(dataBounds, (newBounds) => {
+watch(cameraBounds, (newBounds) => {
   if (map.value && newBounds && hasAnyData.value) {
     const boundsString = JSON.stringify(newBounds)
     if (boundsString !== lastBoundsString) {

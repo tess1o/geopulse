@@ -15,6 +15,7 @@ export default {
         administration: 'Адміністрування'
     },
     items: {
+        search: 'Пошук',
         timeline: 'Хронологія',
         'timeline-reports': 'Звіти хронології',
         dashboard: 'Дашборд',

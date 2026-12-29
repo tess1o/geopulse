@@ -116,6 +116,7 @@ public class DemoModeWriteGuardFilter implements ContainerRequestFilter {
                     || path.equals("api/v1/auth/api-sessions/current/refresh")
                     || path.matches("api/v1/auth/oidc/login-authorizations/[^/]+")
                     || path.equals("api/v1/auth/oidc/callbacks")
+                    || path.equals("api/v1/timeline/search")
                     || path.matches("api/v1/public/share-links/[^/]+/access-tokens");
         }
 

@@ -93,6 +93,7 @@ const routes = [
         children: [
             {path: '', redirect: '/app/timeline'},
             {path: 'timeline', component: () => import('@/views/app/TimelinePage.vue'), meta: {title: 'Timeline', titleKey: 'nav.items.timeline'}},
+            {path: 'search', component: () => import('@/views/app/SearchPage.vue'), meta: {title: 'Search', titleKey: 'nav.items.search'}},
             {path: 'timeline-reports', component: () => import('@/views/app/TimelineReportsPage.vue'), meta: {title: 'Timeline Reports', titleKey: 'timeline.reports.page.title'}},
             {path: 'dashboard', component: () => import('@/views/app/DashboardPage.vue'), meta: {title: 'Dashboard', titleKey: 'nav.items.dashboard'}},
         ],

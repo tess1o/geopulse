@@ -2,6 +2,7 @@ package org.github.tess1o.geopulse.immich.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.enterprise.event.Event;
 import org.github.tess1o.geopulse.geocoding.service.GeonamesLocationNormalizationService;
 import org.github.tess1o.geopulse.immich.client.ImmichClient;
 import org.github.tess1o.geopulse.immich.model.ImmichAsset;
@@ -49,6 +50,9 @@ class ImmichServiceTest {
     @Mock
     GeonamesLocationNormalizationService geonamesLocationNormalizationService;
 
+    @Mock
+    Event<ImmichService.SettingsChanged> settingsChanged;
+
     private ImmichService service;
 
     @BeforeEach
@@ -57,6 +61,7 @@ class ImmichServiceTest {
         service.immichClient = immichClient;
         service.userRepository = userRepository;
         service.geonamesLocationNormalizationService = geonamesLocationNormalizationService;
+        service.settingsChanged = settingsChanged;
     }
 
     @Test

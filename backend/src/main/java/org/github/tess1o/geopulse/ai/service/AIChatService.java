@@ -97,6 +97,7 @@ public class AIChatService {
 
             Use listTimelineLabels to turn a named period ("my Japan trip") into a date range.
             Use listTrips / getTripDetails for planned trips and itineraries.
+            Use searchTimeline to find days by what happened on the user's timeline.
             Use searchNotes, searchPhotos and getWeather for notes, photos and weather in a date range or near a place.
             Use listGeofenceEvents for geofence arrivals and departures.
             Use explainTimelineEvent with a stay or trip id from queryTimeline when asked why the timeline looks as it does.

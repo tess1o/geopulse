@@ -6,6 +6,7 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.auth.dto.CreateApiTokenResponse;
+import org.github.tess1o.geopulse.auth.model.ApiTokenScope;
 import org.github.tess1o.geopulse.auth.service.ApiTokenService;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.testsupport.TestIds;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
@@ -30,6 +32,7 @@ public class McpAuthenticationTest {
     ApiTokenService apiTokenService;
 
     private String apiToken;
+    private String writeToken;
 
     @BeforeEach
     @Transactional
@@ -43,6 +46,8 @@ public class McpAuthenticationTest {
                 "127.0.0.1"
         );
         apiToken = token.getToken();
+        writeToken = apiTokenService.createToken(userId, "MCP write only", Instant.now().plusSeconds(3600),
+                List.of(ApiTokenScope.WRITE.value()), "127.0.0.1").getToken();
     }
 
     @Test
@@ -68,6 +73,22 @@ public class McpAuthenticationTest {
                 .post("/mcp")
                 .then()
                 .statusCode(200);
+    }
+
+    @Test
+    void mcpTimelineSearchRejectsWriteOnlyTokens() {
+        given()
+                .contentType(ContentType.JSON)
+                .accept("application/json, text/event-stream")
+                .header("Authorization", "Bearer " + writeToken)
+                .body("""
+                        {"jsonrpc":"2.0","id":2,"method":"tools/call",
+                         "params":{"name":"searchTimeline","arguments":{"query":{}}}}
+                        """)
+                .when()
+                .post("/mcp")
+                .then()
+                .statusCode(403);
     }
 
     private String initializeRequest() {
