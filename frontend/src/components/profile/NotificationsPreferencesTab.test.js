@@ -53,6 +53,8 @@ const preferences = {
   gpsHealth: { inAppEnabled: true, appriseEnabled: false, routingMode: 'URLS', destination: '', appriseConfigKey: '', appriseTag: '' },
   rewindEnabled: false,
   rewind: { inAppEnabled: true, appriseEnabled: false, routingMode: 'URLS', destination: '', appriseConfigKey: '', appriseTag: '' },
+  memoriesEnabled: false,
+  memories: { inAppEnabled: true, appriseEnabled: false, routingMode: 'URLS', destination: '', appriseConfigKey: '', appriseTag: '' },
   whatsNewEnabled: true
 }
 
@@ -83,21 +85,26 @@ describe('NotificationsPreferencesTab', () => {
     expect(notificationsStore.fetchPreferences).toHaveBeenCalled()
     expect(wrapper.text()).toContain('GPS health')
     expect(wrapper.text()).toContain('Monthly Rewind')
+    expect(wrapper.text()).toContain('Weekly Memories')
     expect(wrapper.text()).toContain('Product updates')
-    expect(wrapper.findAll('.settings-panel')).toHaveLength(3)
+    expect(wrapper.findAll('.settings-panel')).toHaveLength(4)
     expect(wrapper.find('[data-setting-id="gpsSilenceMinutes"]').exists()).toBe(false)
 
     await wrapper.find('#gps-health').setValue(true)
     await wrapper.find('#rewind').setValue(true)
+    expect(wrapper.find('[aria-label="Memories delivery"]').exists()).toBe(false)
+    await wrapper.find('#memories').setValue(true)
 
     expect(wrapper.find('[data-setting-id="gpsSilenceMinutes"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="GPS health delivery"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="Rewind delivery"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="Memories delivery"]').exists()).toBe(true)
 
     await wrapper.find('form').trigger('submit')
     expect(notificationsStore.updatePreferences).toHaveBeenCalledWith(expect.objectContaining({
       gpsHealthEnabled: true,
       rewindEnabled: true,
+      memoriesEnabled: true,
       whatsNewEnabled: true
     }))
     expect(wrapper.emitted('saved')).toHaveLength(1)

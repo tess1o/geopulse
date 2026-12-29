@@ -83,7 +83,8 @@ export default {
             backupHealth: 'Sicherungsstatus',
             gpsHealth: 'GPS-Status',
             product: 'Produkt',
-            rewind: 'Rückblick'
+            rewind: 'Rückblick',
+            memories: 'Erinnerungen'
         },
         types: {
             geofenceEnter: 'Geofence betreten',
@@ -100,7 +101,14 @@ export default {
             gpsHealthIncidentOpened: 'Keine GPS-Daten mehr empfangen',
             gpsHealthIncidentResolved: 'GPS-Aufzeichnung läuft wieder',
             productReleaseAvailable: 'Was ist neu',
-            rewindReady: 'Rückblick bereit'
+            rewindReady: 'Rückblick bereit',
+            memoriesReady: 'Erinnerungen bereit'
+        },
+        titles: {
+            memoriesReady: 'Du hast diese Woche {count} Erinnerung | Du hast diese Woche {count} Erinnerungen'
+        },
+        messages: {
+            memoriesReady: 'Momente aus dieser Woche in früheren Jahren sind bereit.'
         },
         actions: {
             openGeofenceEvents: 'Geofence-Ereignisse öffnen',
@@ -113,6 +121,7 @@ export default {
             openBackupSettings: 'Sicherungseinstellungen öffnen',
             openNotifications: 'Benachrichtigungen öffnen',
             openRewind: 'Rückblick öffnen',
+            openMemories: 'Erinnerungen öffnen',
             openNotification: 'Benachrichtigung öffnen'
         }
     }

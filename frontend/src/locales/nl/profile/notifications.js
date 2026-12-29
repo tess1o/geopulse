@@ -31,6 +31,15 @@ export default {
         },
         channelLabel: 'Terugspoeling bezorging'
     },
+    memories: {
+        heading: 'Wekelijkse herinneringen',
+        description: 'Krijg een melding wanneer de momenten van deze week uit eerdere jaren klaarstaan.',
+        notify: {
+            title: 'Melden wanneer herinneringen klaar zijn',
+            description: 'Elke zondag om 09:00, alleen als er iets is om op terug te blikken. Berichten buiten GeoPulse noemen nooit plaatsen.'
+        },
+        channelLabel: 'Bezorging van herinneringen'
+    },
     productUpdates: {
         heading: 'Productupdates',
         description: 'Controleer in-app aankondigingen over nieuwe GeoPulse-functies.',

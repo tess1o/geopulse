@@ -10,5 +10,6 @@ public enum NotificationSource {
     GPS_HEALTH,
     BACKUP_HEALTH,
     PRODUCT,
-    REWIND
+    REWIND,
+    MEMORIES
 }

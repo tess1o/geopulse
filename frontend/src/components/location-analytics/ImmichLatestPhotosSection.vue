@@ -1545,6 +1545,16 @@ defineExpose({
     flex-wrap: wrap;
   }
 
+  .immich-photos-card--rewind {
+    margin-bottom: var(--gp-spacing-lg);
+  }
+
+  /* Text buttons have side padding: pull the row out so its first icon lines up with the title. */
+  .immich-photos-card--rewind .immich-photos-header-right {
+    width: auto;
+    margin-left: calc(-1 * var(--gp-spacing-sm));
+  }
+
   .gallery-grid {
     max-height: 58vh;
   }

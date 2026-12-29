@@ -34,6 +34,26 @@
           <span>{{ displayPeriod }}</span>
         </div>
 
+        <!-- On phones the selects take the place of the period label -->
+        <div class="mobile-period-selector">
+          <select v-model="selectedYear" @change="onYearChange" class="period-select">
+            <option v-for="year in availableYears" :key="year" :value="year">
+              {{ year }}
+            </option>
+          </select>
+
+          <select
+            v-if="viewMode === 'monthly'"
+            v-model="selectedMonth"
+            @change="onMonthChange"
+            class="period-select"
+          >
+            <option v-for="(monthName, index) in monthNames" :key="index" :value="index + 1">
+              {{ monthName }}
+            </option>
+          </select>
+        </div>
+
         <Button
           icon="pi pi-chevron-right"
           @click="nextPeriod"
@@ -56,26 +76,6 @@
           class="year-btn"
         />
       </div>
-    </div>
-
-    <!-- Mobile Period Selector -->
-    <div class="mobile-period-selector">
-      <select v-model="selectedYear" @change="onYearChange" class="period-select">
-        <option v-for="year in availableYears" :key="year" :value="year">
-          {{ year }}
-        </option>
-      </select>
-
-      <select
-        v-if="viewMode === 'monthly'"
-        v-model="selectedMonth"
-        @change="onMonthChange"
-        class="period-select"
-      >
-        <option v-for="(monthName, index) in monthNames" :key="index" :value="index + 1">
-          {{ monthName }}
-        </option>
-      </select>
     </div>
   </div>
 </template>
@@ -124,8 +124,10 @@ const monthNames = computed(() => {
 
 const availableYears = computed(() => {
   const currentYear = timezone.now().year()
+  // The arrows can go back past 2020, and the selects must still show that year.
+  const firstYear = Math.min(2020, selectedYear.value)
   const years = []
-  for (let year = 2020; year <= currentYear; year++) {
+  for (let year = firstYear; year <= currentYear; year++) {
     years.push(year)
   }
   return years.reverse()
@@ -303,12 +305,14 @@ watch(() => props.month, (newMonth) => {
 /* Mobile Period Selector */
 .mobile-period-selector {
   display: none;
+  flex: 1;
+  min-width: 0;
   gap: var(--gp-spacing-sm);
-  margin-top: var(--gp-spacing-md);
 }
 
 .period-select {
   flex: 1;
+  min-width: 0;
   padding: var(--gp-spacing-sm) var(--gp-spacing-md);
   border: 1px solid var(--gp-border);
   border-radius: var(--gp-radius-medium);
@@ -332,6 +336,11 @@ watch(() => props.month, (newMonth) => {
 
 /* Responsive Design */
 @media (max-width: 768px) {
+  .digest-header {
+    padding: var(--gp-spacing-md);
+    margin-bottom: var(--gp-spacing-lg);
+  }
+
   .digest-header-main {
     gap: var(--gp-spacing-md);
   }
@@ -345,13 +354,23 @@ watch(() => props.month, (newMonth) => {
 
   .period-navigation {
     order: 2;
-    width: 100%;
-    justify-content: center;
+    flex: 1 1 100%;
+    min-width: 0;
+    gap: var(--gp-spacing-sm);
+  }
+
+  .nav-btn {
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .period-select {
+    height: 2.75rem;
   }
 
   .period-display {
-    font-size: 1.125rem;
-    min-width: auto;
+    display: none;
   }
 
   .quick-years {

@@ -145,6 +145,25 @@ test.describe('Resource authorization between users', () => {
     });
   });
 
+  test('hidden memories of another user cannot be listed or unhidden', async ({page, playwright, isolatedUsers, dbManager}) => {
+    await withOwnerAndIntruder({page, playwright, isolatedUsers, dbManager}, async ({owner, intruder, ownerId}) => {
+      const rule = await owner.json('POST', '/memories/hidden', {
+        kind: 'CITY', subjectKey: 'city:Portugal:Lisbon', label: 'Owner Lisbon'}, 201);
+      const rulesBefore = await rows(dbManager, 'SELECT id, kind, subject_key, label FROM memory_hidden WHERE user_id = $1', [ownerId]);
+      expect(rulesBefore).toHaveLength(1);
+
+      const attempts = [
+        {method: 'DELETE', path: `/memories/hidden/${rule.id}`, status: '404 HIDDEN_MEMORY_NOT_FOUND'},
+      ];
+      expect(await attemptAll(intruder, attempts)).toEqual(expected(attempts));
+
+      expect(await intruder.json('GET', '/memories/hidden', undefined, 200)).toEqual([]);
+      // Hiding the same city is the intruder's own rule, not a change to the owner's.
+      await intruder.json('POST', '/memories/hidden', {kind: 'CITY', subjectKey: 'city:Portugal:Lisbon', label: 'Lisbon'}, 201);
+      expect(await rows(dbManager, 'SELECT id, kind, subject_key, label FROM memory_hidden WHERE user_id = $1', [ownerId])).toEqual(rulesBefore);
+    });
+  });
+
   test('trips and plan items of another user cannot be read or changed, not even through the intruder\'s own trip', async ({page, playwright, isolatedUsers, dbManager}) => {
     await withOwnerAndIntruder({page, playwright, isolatedUsers, dbManager}, async ({owner, intruder, ownerId}) => {
       const trip = await owner.json('POST', '/trips', {

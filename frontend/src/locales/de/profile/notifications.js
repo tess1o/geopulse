@@ -28,6 +28,15 @@ export default {
         },
         channelLabel: 'Zustellung Rückblick'
     },
+    memories: {
+        heading: 'Wöchentliche Erinnerungen',
+        description: 'Erhalte eine Erinnerung, wenn die Momente dieser Woche aus früheren Jahren bereit sind.',
+        notify: {
+            title: 'Benachrichtigen, wenn Erinnerungen bereit sind',
+            description: 'Jeden Sonntag um 09:00 Uhr, nur wenn es etwas zurückzublicken gibt. Nachrichten außerhalb von GeoPulse nennen nie Orte.'
+        },
+        channelLabel: 'Zustellung der Erinnerungen'
+    },
     productUpdates: {
         heading: 'Produkt-Neuigkeiten',
         description: 'Hinweise in der App zu neuen GeoPulse-Funktionen steuern.',

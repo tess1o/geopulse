@@ -80,7 +80,8 @@ export default {
             backupHealth: "备份状态",
             gpsHealth: "GPS 状态",
             product: "产品动态",
-            rewind: "回顾"
+            rewind: "回顾",
+            memories: "回忆"
         },
         types: {
             geofenceEnter: "进入地理围栏",
@@ -97,7 +98,14 @@ export default {
             gpsHealthIncidentOpened: "暂未收到 GPS 数据",
             gpsHealthIncidentResolved: "GPS 数据接收已恢复",
             productReleaseAvailable: "新功能",
-            rewindReady: "回顾已就绪"
+            rewindReady: "回顾已就绪",
+            memoriesReady: "回忆已就绪"
+        },
+        titles: {
+            memoriesReady: "本周有 {count} 条回忆"
+        },
+        messages: {
+            memoriesReady: "往年这一周的时光已准备好。"
         },
         actions: {
             openGeofenceEvents: "查看地理围栏事件",
@@ -110,6 +118,7 @@ export default {
             openBackupSettings: "打开备份设置",
             openNotifications: "查看通知",
             openRewind: "打开回顾",
+            openMemories: "打开回忆",
             openNotification: "查看通知"
         }
     }

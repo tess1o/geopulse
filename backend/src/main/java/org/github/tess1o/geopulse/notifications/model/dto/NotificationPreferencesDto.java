@@ -8,6 +8,8 @@ public record NotificationPreferencesDto(
         NotificationPreferences.Channel gpsHealth,
         boolean rewindEnabled,
         NotificationPreferences.Channel rewind,
+        boolean memoriesEnabled,
+        NotificationPreferences.Channel memories,
         boolean whatsNewEnabled
 ) {
 }

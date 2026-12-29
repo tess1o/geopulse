@@ -16,6 +16,7 @@ export default {
         "location-analytics": "位置分析",
         "journey-insights": "出行洞察",
         rewind: "回顾",
+        memories: "回忆",
         "coverage-explorer": "足迹探索",
         "ai-chat": "AI 助手",
         "favorites-management": "收藏地点",

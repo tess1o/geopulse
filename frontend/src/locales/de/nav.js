@@ -22,6 +22,7 @@ export default {
         'location-analytics': 'Ortsanalyse',
         'journey-insights': 'Reiseeinblicke',
         rewind: 'Rückblick',
+        memories: 'Erinnerungen',
         'coverage-explorer': 'Erkundete Gebiete',
         'ai-chat': 'KI-Assistent',
         'favorites-management': 'Favoriten',

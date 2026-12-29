@@ -44,11 +44,14 @@ public class NotificationPreferencesService {
                 .gpsHealth(copyChannel(request.getGpsHealth()))
                 .rewindEnabled(request.isRewindEnabled())
                 .rewind(copyChannel(request.getRewind()))
+                .memoriesEnabled(request.isMemoriesEnabled())
+                .memories(copyChannel(request.getMemories()))
                 .whatsNewEnabled(request.isWhatsNewEnabled())
                 .gpsMonitoringStartedAt(request.isGpsHealthEnabled() && !previous.isGpsHealthEnabled() ? Instant.now() : previous.getGpsMonitoringStartedAt())
                 .build();
         validateChannel(next.getGpsHealth(), "GPS health");
         validateChannel(next.getRewind(), "Rewind");
+        validateChannel(next.getMemories(), "Memories");
         user.setNotificationPreferences(next);
         return toDto(next);
     }
@@ -63,6 +66,7 @@ public class NotificationPreferencesService {
         }
         if (preferences.getGpsHealth() == null) preferences.setGpsHealth(new NotificationPreferences.Channel());
         if (preferences.getRewind() == null) preferences.setRewind(new NotificationPreferences.Channel());
+        if (preferences.getMemories() == null) preferences.setMemories(new NotificationPreferences.Channel());
         if (preferences.getWhatsNewEnabled() == null) preferences.setWhatsNewEnabled(true);
         if (preferences.getGpsSilenceMinutes() < MIN_SILENCE_MINUTES) preferences.setGpsSilenceMinutes(60);
         return preferences;
@@ -90,7 +94,8 @@ public class NotificationPreferencesService {
 
     private NotificationPreferencesDto toDto(NotificationPreferences preferences) {
         return new NotificationPreferencesDto(preferences.isGpsHealthEnabled(), preferences.getGpsSilenceMinutes(),
-                preferences.getGpsHealth(), preferences.isRewindEnabled(), preferences.getRewind(), preferences.getWhatsNewEnabled());
+                preferences.getGpsHealth(), preferences.isRewindEnabled(), preferences.getRewind(),
+                preferences.isMemoriesEnabled(), preferences.getMemories(), preferences.getWhatsNewEnabled());
     }
 
     private String trim(String value) {

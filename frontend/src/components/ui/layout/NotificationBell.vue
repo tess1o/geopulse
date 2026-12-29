@@ -81,7 +81,7 @@
                   :severity="deliverySeverity(item.deliveryStatus)"
                 />
               </div>
-              <div class="gp-notification-item-message">{{ item.message || t('notifications.bell.defaultMessage') }}</div>
+              <div class="gp-notification-item-message">{{ notificationDisplay(item).message || t('notifications.bell.defaultMessage') }}</div>
               <div class="gp-notification-item-time">{{ formatOccurredAt(item.occurredAt) }}</div>
             </button>
             <div class="gp-notification-item-actions">

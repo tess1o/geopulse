@@ -31,6 +31,15 @@ export default {
         },
         channelLabel: 'Rewind delivery'
     },
+    memories: {
+        heading: 'Weekly Memories',
+        description: 'Get a reminder when this week’s moments from earlier years are ready.',
+        notify: {
+            title: 'Notify when memories are ready',
+            description: 'Every Sunday at 09:00, only when there is something to look back on. Messages sent outside GeoPulse never name places.'
+        },
+        channelLabel: 'Memories delivery'
+    },
     productUpdates: {
         heading: 'Product updates',
         description: 'Control in-app announcements about new GeoPulse features.',
