@@ -112,6 +112,7 @@ const formatDate = (date) => {
 
 .highlight-content {
   flex: 1;
+  min-width: 0;
 }
 
 .highlight-title {
@@ -129,7 +130,7 @@ const formatDate = (date) => {
   color: var(--gp-text-primary);
   margin-bottom: var(--gp-spacing-xs);
   line-height: 1.3;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .highlight-date {

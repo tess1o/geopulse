@@ -26,6 +26,7 @@ export default {
         'location-analytics': 'Locatie-analyses',
         'journey-insights': 'Reisinzichten',
         rewind: 'Terugspoelen',
+        memories: 'Herinneringen',
         'coverage-explorer': 'Dekkingsverkenner',
         'ai-chat': 'AI-assistent',
         'favorites-management': 'Favorieten',

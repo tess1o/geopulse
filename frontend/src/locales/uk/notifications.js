@@ -85,7 +85,8 @@ export default {
             backupHealth: 'Стан резервного копіювання',
             gpsHealth: 'Стан GPS',
             product: 'Продукт',
-            rewind: 'Підсумки'
+            rewind: 'Підсумки',
+            memories: 'Спогади'
         },
         types: {
             geofenceEnter: 'Вхід у геозону',
@@ -102,7 +103,14 @@ export default {
             gpsHealthIncidentOpened: 'Відстеження GPS призупинено',
             gpsHealthIncidentResolved: 'Відстеження GPS відновлено',
             productReleaseAvailable: 'Що нового',
-            rewindReady: 'Підсумки готові'
+            rewindReady: 'Підсумки готові',
+            memoriesReady: 'Спогади готові'
+        },
+        titles: {
+            memoriesReady: 'Цього тижня у вас {count} спогад | Цього тижня у вас {count} спогади | Цього тижня у вас {count} спогадів'
+        },
+        messages: {
+            memoriesReady: 'Моменти цього тижня з попередніх років готові.'
         },
         actions: {
             openGeofenceEvents: 'Відкрити події геозон',
@@ -115,6 +123,7 @@ export default {
             openBackupSettings: 'Відкрити налаштування резервного копіювання',
             openNotifications: 'Відкрити сповіщення',
             openRewind: 'Відкрити підсумки',
+            openMemories: 'Відкрити спогади',
             openNotification: 'Відкрити сповіщення'
         }
     }

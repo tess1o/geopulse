@@ -77,7 +77,7 @@
               <template #body="{ data }">
                 <div class="notification-title">{{ itemTitle(data) }}</div>
                 <div v-if="showTypeLabel(data)" class="notification-type">{{ notificationDisplay(data).typeLabel }}</div>
-                <div class="notification-message">{{ data.message || t('notifications.newNotification') }}</div>
+                <div class="notification-message">{{ notificationDisplay(data).message || t('notifications.newNotification') }}</div>
               </template>
             </Column>
             <Column field="occurredAt" :header="t('notifications.table.time')" style="min-width: 180px">
@@ -155,7 +155,7 @@
               </div>
               <div class="notification-title">{{ itemTitle(item) }}</div>
               <div v-if="showTypeLabel(item)" class="notification-type">{{ notificationDisplay(item).typeLabel }}</div>
-              <div class="notification-message">{{ item.message || t('notifications.newNotification') }}</div>
+              <div class="notification-message">{{ notificationDisplay(item).message || t('notifications.newNotification') }}</div>
               <div class="notification-time">{{ formatDateTime(item.occurredAt) }}</div>
               <div class="card-actions">
                 <Button

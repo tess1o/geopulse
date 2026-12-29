@@ -18,6 +18,7 @@ import org.github.tess1o.geopulse.shared.http.OutboundUrlRejectedException;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.github.tess1o.geopulse.user.repository.UserRepository;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -30,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -39,6 +41,13 @@ public class ImmichService {
 
     private final ConcurrentHashMap<PhotoSearchCacheKey, CachedPhotoSearchResult> photoSearchCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<PhotoSearchCacheKey, CompletableFuture<PhotoSearchResult>> inFlightPhotoSearches = new ConcurrentHashMap<>();
+
+    static final int PREVIEW_PAGE_SIZE = 50;
+    static final int PREVIEW_MAX_PHOTOS = 6;
+    static final int PREVIEW_CACHE_MAX_ENTRIES = 500;
+    /** A preview is decoration: it gives up after this long rather than keep a page waiting. */
+    Duration previewTimeout = Duration.ofSeconds(4);
+    private final ConcurrentHashMap<PreviewKey, CachedPreview> previewCache = new ConcurrentHashMap<>();
 
     @Inject
     ImmichClient immichClient;
@@ -65,6 +74,92 @@ public class ImmichService {
         log.debug("Searching Immich photos for user {}", userId);
         return loadAllFilteredPhotos(userId, searchRequest)
                 .thenApply(result -> buildSearchResponse(result.photos(), searchRequest.getLimit(), result.truncated()));
+    }
+
+    /** Photos of a preview, how many the one page held, and whether that was all of them. */
+    public record PhotoPreview(List<ImmichPhotoDto> photos, int found, boolean complete) {
+        static final PhotoPreview EMPTY = new PhotoPreview(List.of(), 0, true);
+    }
+
+    /**
+     * Up to {@code limit} photos taken in {@code [start, end)}, spread over it, for a preview such as a memory card.
+     * One small page of one search, never paging through, so a long or busy range costs the same as a short one; it
+     * also tells how many photos that page held and whether Immich has more. Empty when Immich is off, slower than
+     * {@link #previewTimeout} or failing. The full search and its totals are unaffected.
+     */
+    public CompletableFuture<PhotoPreview> previewPhotos(UUID userId, Instant start, Instant end, int limit) {
+        int count = Math.clamp(limit, 1, PREVIEW_MAX_PHOTOS);
+        UserEntity user = userRepository.findById(userId);
+        ImmichPreferences preferences = user == null ? null : user.getImmichPreferences();
+        if (preferences == null || !Boolean.TRUE.equals(preferences.getEnabled())) {
+            return CompletableFuture.completedFuture(PhotoPreview.EMPTY);
+        }
+        PreviewKey key = new PreviewKey(userId, start, end, count);
+        CachedPreview cached = previewCache.get(key);
+        long now = System.currentTimeMillis();
+        if (cached != null && cached.expiresAtEpochMillis() > now) {
+            return CompletableFuture.completedFuture(cached.preview());
+        }
+        ImmichSearchRequest request = ImmichSearchRequest.builder()
+                .takenAfter(start.toString())
+                .takenBefore(end.toString())
+                .type("IMAGE")
+                .page(1)
+                .size(PREVIEW_PAGE_SIZE)
+                .withExif(false)
+                .build();
+        return immichClient.searchAssets(preferences.getServerUrl(), preferences.getApiKey(), request)
+                .orTimeout(previewTimeout.toMillis(), TimeUnit.MILLISECONDS)
+                .thenApply(response -> {
+                    List<ImmichPhotoDto> photos = byTime(response);
+                    boolean complete = response == null || response.getAssets() == null
+                            || response.getAssets().getNextPage() == null;
+                    PhotoPreview preview = new PhotoPreview(spread(photos, count), photos.size(), complete);
+                    if (previewCache.size() >= PREVIEW_CACHE_MAX_ENTRIES) {
+                        previewCache.clear();
+                    }
+                    previewCache.put(key, new CachedPreview(preview,
+                            System.currentTimeMillis() + photoSearchCacheTtlSeconds * 1000));
+                    return preview;
+                })
+                .exceptionally(error -> {
+                    log.debug("Immich photo preview failed for user {}: {}", userId, error.getMessage());
+                    return PhotoPreview.EMPTY;
+                });
+    }
+
+    /** The page's photos by time, without duplicates. */
+    private List<ImmichPhotoDto> byTime(ImmichSearchResponse response) {
+        return (response == null || response.getAssets() == null
+                || response.getAssets().getItems() == null ? List.<ImmichAsset>of() : response.getAssets().getItems())
+                .stream()
+                .map(this::mapToPhotoDto)
+                .collect(Collectors.toMap(ImmichPhotoDto::getId, photo -> photo, (first, second) -> first,
+                        LinkedHashMap::new))
+                .values().stream()
+                .sorted(Comparator.comparing(ImmichPhotoDto::getTakenAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    /** {@code count} photos evenly over {@code photos}: the first, the last and those between. */
+    private static List<ImmichPhotoDto> spread(List<ImmichPhotoDto> photos, int count) {
+        if (photos.size() <= count) {
+            return photos;
+        }
+        if (count == 1) {
+            return List.of(photos.get(photos.size() / 2));
+        }
+        List<ImmichPhotoDto> picked = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            picked.add(photos.get((int) Math.round(i * (photos.size() - 1) / (double) (count - 1))));
+        }
+        return picked;
+    }
+
+    private record PreviewKey(UUID userId, Instant start, Instant end, int count) {
+    }
+
+    private record CachedPreview(PhotoPreview preview, long expiresAtEpochMillis) {
     }
 
     public CompletableFuture<Boolean> isPhotoInSearch(UUID userId, ImmichPhotoSearchRequest searchRequest, String photoId) {

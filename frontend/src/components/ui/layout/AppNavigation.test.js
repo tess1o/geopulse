@@ -64,7 +64,7 @@ describe('AppNavigation', () => {
     ])
     expect(sections.map((section) => section.props('items').map((item) => item.label))).toEqual([
       ['Timeline', 'Search', 'Timeline Reports', 'Dashboard', 'Timeline Labels', 'Trip Plans'],
-      ['Location Analytics', 'Journey Insights', 'Rewind', 'Coverage Explorer', 'AI Assistant'],
+      ['Location Analytics', 'Journey Insights', 'Rewind', 'Memories', 'Coverage Explorer', 'AI Assistant'],
       ['Favorites', 'Geofences', 'Friends', 'Share Links'],
       ['Location Sources', 'GPS Data', 'Geocoding', 'Export / Import']
     ])
@@ -73,7 +73,7 @@ describe('AppNavigation', () => {
     expect(items.some((item) => item.label === 'Home')).toBe(false)
     expect(items.map((item) => item.to)).toEqual([
       '/app/timeline', '/app/search', '/app/timeline-reports', '/app/dashboard', '/app/timeline-labels', '/app/trips',
-      '/app/location-analytics', '/app/journey-insights', '/app/rewind', '/app/coverage', '/app/ai/chat',
+      '/app/location-analytics', '/app/journey-insights', '/app/rewind', '/app/memories', '/app/coverage', '/app/ai/chat',
       '/app/favorites-management', '/app/geofences', '/app/friends', '/app/share-links',
       '/app/location-sources', '/app/gps-data', '/app/geocoding-management', '/app/data-export-import'
     ])

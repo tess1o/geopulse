@@ -32,6 +32,7 @@ public final class ApiTags {
     // Insights
     public static final String STATISTICS = "Statistics";
     public static final String DIGESTS = "Digests";
+    public static final String MEMORIES = "Memories";
     public static final String JOURNEY_INSIGHTS = "Journey Insights";
     public static final String LOCATION_ANALYTICS = "Location Analytics";
     public static final String COVERAGE = "Coverage";

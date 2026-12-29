@@ -86,7 +86,8 @@ export default {
             backupHealth: 'Backup health',
             gpsHealth: 'GPS health',
             product: 'Product',
-            rewind: 'Rewind'
+            rewind: 'Rewind',
+            memories: 'Memories'
         },
         types: {
             geofenceEnter: 'Geofence enter',
@@ -103,7 +104,14 @@ export default {
             gpsHealthIncidentOpened: 'GPS tracking is quiet',
             gpsHealthIncidentResolved: 'GPS tracking resumed',
             productReleaseAvailable: 'What’s new',
-            rewindReady: 'Rewind ready'
+            rewindReady: 'Rewind ready',
+            memoriesReady: 'Memories ready'
+        },
+        titles: {
+            memoriesReady: 'You have {count} memory this week | You have {count} memories this week'
+        },
+        messages: {
+            memoriesReady: 'Moments from this week in earlier years are ready.'
         },
         actions: {
             openGeofenceEvents: 'Open Geofence Events',
@@ -116,6 +124,7 @@ export default {
             openBackupSettings: 'Open backup settings',
             openNotifications: 'Open Notifications',
             openRewind: 'Open Rewind',
+            openMemories: 'Open Memories',
             openNotification: 'Open Notification'
         }
     }

@@ -264,6 +264,13 @@ const routes = [
         beforeEnter: requireAuth
     },
     {
+        path: '/app/memories',
+        name: 'Memories',
+        component: () => import('@/views/app/MemoriesPage.vue'),
+        meta: {title: 'Memories', titleKey: 'nav.items.memories'},
+        beforeEnter: requireAuth
+    },
+    {
         path: '/app/rewind',
         name: 'Rewind',
         component: () => import('@/views/app/TimeDigestPage.vue'),

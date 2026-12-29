@@ -119,6 +119,7 @@ const navigationSections = computed(() => [
       { label: t('nav.items.location-analytics'), icon: 'pi pi-map', to: '/app/location-analytics', key: 'location-analytics' },
       { label: t('nav.items.journey-insights'), icon: 'pi pi-compass', to: '/app/journey-insights', key: 'journey-insights' },
       { label: t('nav.items.rewind'), icon: 'pi pi-calendar-clock', to: '/app/rewind', key: 'rewind' },
+      { label: t('nav.items.memories'), icon: 'pi pi-images', to: '/app/memories', key: 'memories' },
       { label: t('nav.items.coverage-explorer'), icon: 'pi pi-globe', to: '/app/coverage', key: 'coverage-explorer' },
       { label: t('nav.items.ai-chat'), icon: 'pi pi-sparkles', to: '/app/ai/chat', key: 'ai-chat' }
     ]

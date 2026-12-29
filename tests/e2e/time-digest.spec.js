@@ -602,6 +602,41 @@ test.describe('Time Digest', () => {
       expect(await digestPage.hasMetrics()).toBe(true);
     });
 
+    test('should pick the period with selects and show icon-only actions on a phone', async ({page, isolatedUsers, dbManager}) => {
+      await page.setViewportSize({width: 390, height: 844});
+      const loginPage = new LoginPage(page);
+      const digestPage = new TimeDigestPage(page);
+      const testUser = await isolatedUsers.create(page);
+      await loginPage.loginViaApi(testUser.email, testUser.password);
+      const user = await dbManager.getUserByEmail(testUser.email);
+      await insertMonthlyDigestTestData(dbManager, user.id, 2024, 1);
+      await insertMonthlyDigestTestData(dbManager, user.id, 2024, 2);
+
+      await digestPage.navigate(2024, 1, 'monthly');
+      await digestPage.waitForLoadingComplete();
+      const year = page.locator(digestPage.selectors.yearSelector);
+      const month = page.locator(digestPage.selectors.monthSelector);
+      await expect(year).toHaveValue('2024');
+      await expect(month).toHaveValue('1');
+      await expect(page.locator('.period-display')).toBeHidden();
+
+      // The actions keep their names for screen readers when only the icon is shown.
+      const exportPdf = page.getByRole('button', {name: 'Export PDF'});
+      await expect(exportPdf).toBeEnabled();
+      await expect(exportPdf.locator('.p-button-label')).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+      await month.selectOption('2');
+      await expect(page.locator(digestPage.selectors.metricsTitle)).toContainText('February 2024');
+
+      // Before 2020 the year is only reachable with the arrow, and the select must still show it.
+      await digestPage.navigate(2020, 1, 'monthly');
+      await digestPage.waitForLoadingComplete();
+      await page.locator(digestPage.selectors.prevButton).click();
+      await expect(year).toHaveValue('2019');
+      await expect(month).toHaveValue('12');
+    });
+
     test('should handle switching between monthly and yearly views', async ({page, isolatedUsers, dbManager}) => {
       const loginPage = new LoginPage(page);
       const digestPage = new TimeDigestPage(page);

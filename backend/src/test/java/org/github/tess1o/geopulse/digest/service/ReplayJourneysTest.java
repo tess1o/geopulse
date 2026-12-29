@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,6 +122,45 @@ class ReplayJourneysTest {
     }
 
     @Test
+    void movingToAnotherCityIsNotAJourneyAndLaterTripsLeaveFromTheNewHome() {
+        List<StayPlace> stays = new ArrayList<>();
+        Instant moved = at("2025-07-01T17:00:00Z");
+        for (Instant night = at("2025-01-01T17:00:00Z"); night.isBefore(moved); night = night.plus(Duration.ofDays(1))) {
+            stays.add(home(night.toString(), Duration.ofHours(14)));
+        }
+        Instant weekendAway = at("2026-01-16T17:00:00Z");
+        for (Instant night = moved; night.isBefore(at("2026-07-01T17:00:00Z")); night = night.plus(Duration.ofDays(1))) {
+            boolean inKrakow = !night.isBefore(weekendAway) && night.isBefore(weekendAway.plus(Duration.ofDays(2)));
+            stays.add(inKrakow ? krakow(night.toString(), Duration.ofHours(14)) : lvivFlat(night.toString()));
+        }
+
+        List<Journey> journeys = ReplayJourneys.find(stays, KYIV, NOW);
+
+        assertEquals(1, journeys.size(), "the move is not a journey: " + journeys);
+        Journey weekend = journeys.getFirst();
+        assertEquals("Flat Lviv", weekend.home().name());
+        assertEquals("Krakow", weekend.destination().name());
+        assertEquals(2, weekend.nightsAway());
+    }
+
+    @Test
+    void aMonthAwayNightByNightIsStillAJourneyNotAMove() {
+        List<StayPlace> stays = new ArrayList<>();
+        Instant left = at("2026-04-01T17:00:00Z");
+        Instant back = left.plus(Duration.ofDays(30));
+        for (Instant night = at("2026-01-01T17:00:00Z"); night.isBefore(at("2026-07-30T17:00:00Z")); night = night.plus(Duration.ofDays(1))) {
+            boolean away = !night.isBefore(left) && night.isBefore(back);
+            stays.add(away ? lviv(1L, night.toString(), Duration.ofHours(14)) : home(night.toString(), Duration.ofHours(14)));
+        }
+
+        List<Journey> journeys = ReplayJourneys.find(stays, KYIV, NOW);
+
+        assertEquals(1, journeys.size());
+        assertEquals("Home", journeys.getFirst().home().name());
+        assertEquals(30, journeys.getFirst().nightsAway());
+    }
+
+    @Test
     void aLongHolidayBetweenMonthsAtHomeIsStillAway() {
         var stays = List.of(
                 home("2026-04-01T00:00:00Z", Duration.ofDays(91)),
@@ -172,6 +212,10 @@ class ReplayJourneysTest {
 
     private static StayPlace lviv(Long geocodingId, String start, Duration duration) {
         return new StayPlace(at(start), duration.toSeconds(), 49.8397, 24.0297, "Hotel Lviv", null, geocodingId, "Lviv");
+    }
+
+    private static StayPlace lvivFlat(String start) {
+        return new StayPlace(at(start), Duration.ofHours(14).toSeconds(), 49.8419, 24.0315, "Flat Lviv", 20L, null, "Lviv");
     }
 
     private static StayPlace krakow(String start, Duration duration) {

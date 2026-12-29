@@ -31,6 +31,10 @@ public class NotificationPreferences implements Serializable {
     @Builder.Default
     private Channel rewind = new Channel();
     @Builder.Default
+    private boolean memoriesEnabled = false;
+    @Builder.Default
+    private Channel memories = new Channel();
+    @Builder.Default
     private Boolean whatsNewEnabled = true;
     private Instant gpsMonitoringStartedAt;
 

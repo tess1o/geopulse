@@ -103,7 +103,8 @@ const displayedPlaces = computed(() => {
 
 .place-info {
   flex: 1;
-  word-break: break-all;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .place-name {
@@ -141,6 +142,11 @@ const displayedPlaces = computed(() => {
 
 /* Responsive */
 @media (max-width: 768px) {
+  .digest-places {
+    padding: var(--gp-spacing-lg);
+    margin-bottom: var(--gp-spacing-lg);
+  }
+
   .place-item {
     padding: var(--gp-spacing-sm);
   }

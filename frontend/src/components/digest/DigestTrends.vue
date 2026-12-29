@@ -167,8 +167,13 @@ const chartDatasets = computed(() => {
 
 /* Responsive */
 @media (max-width: 768px) {
+  .digest-trends {
+    padding: var(--gp-spacing-lg);
+    margin-bottom: 0;
+  }
+
   .chart-container {
-    padding: var(--gp-spacing-md);
+    padding: var(--gp-spacing-sm);
     height: 370px;
   }
 

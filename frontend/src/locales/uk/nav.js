@@ -24,6 +24,7 @@ export default {
         'location-analytics': 'Аналітика локацій',
         'journey-insights': 'Статистика подорожей',
         rewind: 'Підсумки',
+        memories: 'Спогади',
         'coverage-explorer': 'Дослідження покриття',
         'ai-chat': 'AI-помічник',
         'favorites-management': 'Обране',

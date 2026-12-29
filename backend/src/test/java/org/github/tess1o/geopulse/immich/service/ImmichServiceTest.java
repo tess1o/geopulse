@@ -6,6 +6,7 @@ import jakarta.enterprise.event.Event;
 import org.github.tess1o.geopulse.geocoding.service.GeonamesLocationNormalizationService;
 import org.github.tess1o.geopulse.immich.client.ImmichClient;
 import org.github.tess1o.geopulse.immich.model.ImmichAsset;
+import org.github.tess1o.geopulse.immich.model.ImmichPhotoDto;
 import org.github.tess1o.geopulse.immich.model.ImmichConfigResponse;
 import org.github.tess1o.geopulse.immich.model.UpdateImmichConfigRequest;
 import org.github.tess1o.geopulse.shared.service.SecretMask;
@@ -226,6 +227,78 @@ class ImmichServiceTest {
         ArgumentCaptor<ImmichSearchRequest> searchCaptor = ArgumentCaptor.forClass(ImmichSearchRequest.class);
         verify(immichClient).searchAssetsAllPages(any(), any(), searchCaptor.capture());
         assertThat(searchCaptor.getValue().getAlbumIds()).isNull();
+    }
+
+    @Test
+    void previewPhotosAsksForOneSmallPageAndSpreadsThreePhotosOverTheRange() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(configuredUser(userId));
+        when(immichClient.searchAssets(any(), any(), any(ImmichSearchRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(searchResponse(List.of(
+                        asset("d", "d.jpg", "2026-01-13T12:00:00Z", 1, 1),
+                        asset("a", "a.jpg", "2026-01-10T12:00:00Z", 1, 1),
+                        asset("e", "e.jpg", "2026-01-14T12:00:00Z", 1, 1),
+                        asset("b", "b.jpg", "2026-01-11T12:00:00Z", 1, 1),
+                        asset("c", "c.jpg", "2026-01-12T12:00:00Z", 1, 1),
+                        asset("a", "a.jpg", "2026-01-10T12:00:00Z", 1, 1)))));
+
+        var preview = service.previewPhotos(userId, java.time.Instant.parse("2026-01-10T00:00:00Z"),
+                java.time.Instant.parse("2026-01-15T00:00:00Z"), 3).join();
+
+        assertThat(preview.photos()).extracting(ImmichPhotoDto::getId).containsExactly("a", "c", "e");
+        assertThat(preview.found()).isEqualTo(5);
+        assertThat(preview.complete()).isTrue();
+        ArgumentCaptor<ImmichSearchRequest> searchCaptor = ArgumentCaptor.forClass(ImmichSearchRequest.class);
+        verify(immichClient).searchAssets(any(), any(), searchCaptor.capture());
+        assertThat(searchCaptor.getValue().getSize()).isEqualTo(50);
+        assertThat(searchCaptor.getValue().getPage()).isEqualTo(1);
+        assertThat(searchCaptor.getValue().getTakenAfter()).isEqualTo("2026-01-10T00:00:00Z");
+        verify(immichClient, org.mockito.Mockito.never()).searchAssetsAllPages(any(), any(), any());
+    }
+
+    @Test
+    void previewPhotosIsEmptyWhenImmichIsOffSlowOrFailing() {
+        UUID off = UUID.randomUUID();
+        UserEntity offUser = new UserEntity();
+        offUser.setId(off);
+        when(userRepository.findById(off)).thenReturn(offUser);
+        UUID slow = UUID.randomUUID();
+        when(userRepository.findById(slow)).thenReturn(configuredUser(slow));
+        UUID failing = UUID.randomUUID();
+        when(userRepository.findById(failing)).thenReturn(configuredUser(failing));
+        when(immichClient.searchAssets(any(), any(), any(ImmichSearchRequest.class)))
+                .thenReturn(new CompletableFuture<>())
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Immich API error: 500")));
+        service.previewTimeout = java.time.Duration.ofMillis(50);
+        java.time.Instant start = java.time.Instant.parse("2026-01-10T00:00:00Z");
+        java.time.Instant end = java.time.Instant.parse("2026-01-11T00:00:00Z");
+
+        assertThat(service.previewPhotos(off, start, end, 3).join().photos()).isEmpty();
+        assertThat(service.previewPhotos(slow, start, end, 3).join().photos()).isEmpty();
+        assertThat(service.previewPhotos(failing, start, end, 3).join().photos()).isEmpty();
+    }
+
+    @Test
+    void previewPhotosSpreadsUpToSixAndSaysWhenThereAreMoreThanOnePage() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(configuredUser(userId));
+        List<ImmichAsset> assets = new java.util.ArrayList<>();
+        for (int day = 10; day < 20; day++) {
+            assets.add(asset("p" + day, "p.jpg", "2026-01-" + day + "T12:00:00Z", 1, 1));
+        }
+        ImmichSearchResponse page = searchResponse(assets);
+        page.getAssets().setNextPage(2);
+        when(immichClient.searchAssets(any(), any(), any(ImmichSearchRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        var preview = service.previewPhotos(userId, java.time.Instant.parse("2026-01-10T00:00:00Z"),
+                java.time.Instant.parse("2026-01-20T00:00:00Z"), 6).join();
+
+        assertThat(preview.photos()).extracting(ImmichPhotoDto::getId)
+                .containsExactly("p10", "p12", "p14", "p15", "p17", "p19");
+        assertThat(preview.found()).isEqualTo(10);
+        assertThat(preview.complete()).as("Immich has another page").isFalse();
+        verify(immichClient, org.mockito.Mockito.never()).searchAssetsAllPages(any(), any(), any());
     }
 
     private UserEntity configuredUser(UUID userId) {

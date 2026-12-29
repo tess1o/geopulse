@@ -423,6 +423,10 @@ onBeforeUnmount(() => {
 
 /* ── Responsive ── */
 @media (max-width: 768px) {
+  .digest-heatmap {
+    padding: var(--gp-spacing-lg);
+  }
+
   .heatmap-header {
     flex-direction: column;
     align-items: flex-start;

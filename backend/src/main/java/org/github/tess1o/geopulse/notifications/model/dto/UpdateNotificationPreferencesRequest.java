@@ -17,5 +17,8 @@ public class UpdateNotificationPreferencesRequest {
     private boolean rewindEnabled;
     private NotificationPreferences.Channel rewind;
     @Schema(examples = "true")
+    private boolean memoriesEnabled;
+    private NotificationPreferences.Channel memories;
+    @Schema(examples = "true")
     private boolean whatsNewEnabled;
 }

@@ -25,6 +25,15 @@ export default {
         },
         channelLabel: "月度回顾通知方式"
     },
+    memories: {
+        heading: "每周回忆",
+        description: "当往年这一周的时光准备好时提醒你。",
+        notify: {
+            title: "回忆就绪时通知我",
+            description: "每周日 09:00，仅在有可回顾的内容时发送。发送到 GeoPulse 之外的消息不会提及地点。"
+        },
+        channelLabel: "回忆的发送方式"
+    },
     productUpdates: {
         heading: "产品更新",
         description: "设置是否在 GeoPulse 中显示新功能公告。",

@@ -70,6 +70,13 @@ const NOTIFICATION_SOURCE_CONFIG = {
     severity: 'info',
     route: '/app/rewind',
     actionLabelKey: 'notifications.display.actions.openRewind'
+  },
+  MEMORIES: {
+    sourceLabelKey: 'notifications.display.sources.memories',
+    icon: 'pi pi-images',
+    severity: 'info',
+    route: '/app/memories',
+    actionLabelKey: 'notifications.display.actions.openMemories'
   }
 }
 
@@ -151,6 +158,15 @@ const NOTIFICATION_TYPE_CONFIG = {
   },
   REWIND_READY: {
     typeLabelKey: 'notifications.display.types.rewindReady', icon: 'pi pi-history', severity: 'info', route: '/app/rewind', actionLabelKey: 'notifications.display.actions.openRewind'
+  },
+  // Worded here, in the reader's language: the stored title and message are generic English for Apprise.
+  MEMORIES_READY: {
+    typeLabelKey: 'notifications.display.types.memoriesReady', icon: 'pi pi-images', severity: 'info', route: '/app/memories', actionLabelKey: 'notifications.display.actions.openMemories',
+    title: (notification) => {
+      const count = Number(notification?.metadata?.count) || 0
+      return count > 0 ? t('notifications.display.titles.memoriesReady', { count }, count) : null
+    },
+    message: () => t('notifications.display.messages.memoriesReady')
   }
 }
 
@@ -221,7 +237,8 @@ export const resolveNotificationDisplay = (notification = {}) => {
   const fallbackLabel = t('notifications.titleFallback')
 
   return {
-    title: (typeConfig.titleKey && t(typeConfig.titleKey)) || notification?.title || (typeConfig.typeLabelKey && t(typeConfig.typeLabelKey)) || humanizeToken(notification?.type, fallbackLabel),
+    title: (typeConfig.title && typeConfig.title(notification)) || (typeConfig.titleKey && t(typeConfig.titleKey)) || notification?.title || (typeConfig.typeLabelKey && t(typeConfig.typeLabelKey)) || humanizeToken(notification?.type, fallbackLabel),
+    message: (typeConfig.message && typeConfig.message(notification)) || notification?.message || '',
     sourceLabel: (sourceConfig.sourceLabelKey && t(sourceConfig.sourceLabelKey)) || humanizeToken(notification?.source, fallbackLabel),
     typeLabel: (typeConfig.typeLabelKey && t(typeConfig.typeLabelKey)) || humanizeToken(notification?.type, fallbackLabel),
     icon: typeConfig.icon || sourceConfig.icon || 'pi pi-bell',

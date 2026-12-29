@@ -86,7 +86,8 @@ export default {
             backupHealth: 'Back-upstatus',
             gpsHealth: 'GPS-status',
             product: 'Product',
-            rewind: 'Terugspoelen'
+            rewind: 'Terugspoelen',
+            memories: 'Herinneringen'
         },
         types: {
             geofenceEnter: 'Geofence binnenkomst',
@@ -103,7 +104,14 @@ export default {
             gpsHealthIncidentOpened: 'GPS-tracking is stil',
             gpsHealthIncidentResolved: 'GPS-tracking hervat',
             productReleaseAvailable: 'Wat is er nieuw',
-            rewindReady: 'Terugspoelen gereed'
+            rewindReady: 'Terugspoelen gereed',
+            memoriesReady: 'Herinneringen klaar'
+        },
+        titles: {
+            memoriesReady: 'Je hebt deze week {count} herinnering | Je hebt deze week {count} herinneringen'
+        },
+        messages: {
+            memoriesReady: 'Momenten uit deze week in eerdere jaren staan klaar.'
         },
         actions: {
             openGeofenceEvents: 'Geofence-gebeurtenissen openen',
@@ -116,6 +124,7 @@ export default {
             openBackupSettings: 'Back-upinstellingen openen',
             openNotifications: 'Meldingen openen',
             openRewind: 'Terugspoelen openen',
+            openMemories: 'Herinneringen openen',
             openNotification: 'Melding openen'
         }
     }

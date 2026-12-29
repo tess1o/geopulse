@@ -452,6 +452,53 @@ class NotificationResourceIntegrationTest {
     }
 
     @Test
+    void shouldRoundTripMemoriesPreferencesOffByDefault() {
+        given()
+                .header("Authorization", "Bearer " + ownerToken)
+                .when()
+                .get("/api/v1/notifications/preferences")
+                .then()
+                .statusCode(200)
+                .body("memoriesEnabled", equalTo(false))
+                .body("memories.inAppEnabled", equalTo(true));
+
+        given()
+                .header("Authorization", "Bearer " + ownerToken)
+                .contentType(ContentType.JSON)
+                .body(Map.of(
+                        "gpsHealthEnabled", false,
+                        "gpsSilenceMinutes", 60,
+                        "rewindEnabled", false,
+                        "memoriesEnabled", true,
+                        "memories", Map.of("inAppEnabled", true, "appriseEnabled", true,
+                                "destination", "tgram://bot/chat"),
+                        "whatsNewEnabled", true))
+                .when()
+                .put("/api/v1/notifications/preferences")
+                .then()
+                .statusCode(200);
+
+        given()
+                .header("Authorization", "Bearer " + ownerToken)
+                .when()
+                .get("/api/v1/notifications/preferences")
+                .then()
+                .statusCode(200)
+                .body("memoriesEnabled", equalTo(true))
+                .body("memories.appriseEnabled", equalTo(true))
+                .body("memories.destination", equalTo("tgram://bot/chat"));
+
+        assertProblemEnvelope(given()
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(ContentType.JSON)
+                        .body(Map.of("gpsHealthEnabled", false, "gpsSilenceMinutes", 60, "rewindEnabled", false,
+                                "memoriesEnabled", true, "memories", Map.of("appriseEnabled", true),
+                                "whatsNewEnabled", true))
+                        .when().put("/api/v1/notifications/preferences"),
+                400, "INVALID_NOTIFICATION_PREFERENCES");
+    }
+
+    @Test
     void shouldRejectOutOfRangeSilenceThreshold() {
         // Bounds are 1..10080 minutes.
         assertProblemEnvelope(given()

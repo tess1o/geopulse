@@ -1,9 +1,11 @@
 <template>
   <AppLayout variant="default">
-    <PageContainer :title="t('analytics.timeDigestPage.title')" :subtitle="t('analytics.timeDigestPage.subtitle')" max-width="large" :loading="isLoading">
+    <PageContainer class="rewind-page" :title="t('analytics.timeDigestPage.title')" :subtitle="t('analytics.timeDigestPage.subtitle')" max-width="large" :loading="isLoading">
       <template #actions>
-        <Button v-if="canPlayCinematic" :label="cinematicLabel" icon="pi pi-play-circle" @click="cinematicVisible = true" />
-        <Button :label="t('analytics.timeDigestPage.exportPdf')" icon="pi pi-file-pdf" outlined :disabled="!currentDigest" @click="exportDialogVisible = true" />
+        <div class="rewind-actions">
+          <Button v-if="canPlayCinematic" :label="cinematicLabel" icon="pi pi-play-circle" @click="cinematicVisible = true" />
+          <Button :label="t('analytics.timeDigestPage.exportPdf')" icon="pi pi-file-pdf" outlined :disabled="!currentDigest" @click="exportDialogVisible = true" />
+        </div>
       </template>
 
       <DigestHeader v-model:viewMode="viewMode" v-model:year="selectedYear" v-model:month="selectedMonth" @period-changed="handlePeriodChange" />
@@ -158,5 +160,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.rewind-actions { display:flex; gap:var(--gp-spacing-md) }
 .digest-content { width:100%; margin:0 auto }.digest-feature-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(18rem,.55fr); gap:var(--gp-spacing-xl); align-items:stretch }.digest-loading,.digest-error,.digest-empty { display:grid; place-items:center; min-height:22rem; text-align:center }.digest-loading { gap:var(--gp-spacing-lg); color:var(--gp-text-secondary) }.error-card,.empty-card { max-width:34rem; padding:var(--gp-spacing-xxl) }.error-icon,.empty-icon { font-size:3.25rem; color:var(--gp-primary); margin-bottom:var(--gp-spacing-md) }.error-icon { color:var(--gp-danger) }.export-description { margin:0 0 1.25rem; color:var(--gp-text-secondary) }.export-photos-option { display:flex; gap:.75rem; align-items:flex-start; padding:1rem; border:1px solid var(--gp-border); border-radius:12px; cursor:pointer }.export-photos-option span { display:grid; gap:.2rem; color:var(--gp-text-primary) }.export-photos-option small { color:var(--gp-text-secondary) }.export-photos-option.disabled { cursor:not-allowed; opacity:.62; background:var(--gp-surface-muted) }@media (max-width:960px) { .digest-feature-grid { grid-template-columns:1fr; gap:var(--gp-spacing-lg) } }@media (max-width:640px) { .error-card,.empty-card { padding:var(--gp-spacing-xl) } }
+/* On phones the actions sit beside the title as icons. The label stays the button's aria-label. */
+@media (max-width:768px) {
+  .rewind-page :deep(.gp-page-header-content) { flex-direction:row; align-items:center }
+  .rewind-actions { gap:var(--gp-spacing-sm) }
+  .rewind-actions .p-button { width:2.75rem; height:2.75rem; padding:0 }
+  .rewind-actions :deep(.p-button-label) { display:none }
+  .rewind-actions :deep(.p-button-icon) { font-size:1.25rem }
+}
 </style>

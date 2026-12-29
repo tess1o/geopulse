@@ -10,11 +10,13 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Time away from home, found in a user's stays. Home is the place with the most nights within {@link #HOME_WINDOW}
@@ -26,12 +28,14 @@ import java.util.Map;
  * {@link #MAX_DEPARTURE_LEAD} before its first stay away) to arriving at the home stay after. A run that is never seen
  * coming home, because the stays end or stop for longer than {@link #MAX_TRACKING_GAP}, is open: it ends with its last
  * stay, never later than {@code observedUntil}.
+ * A run whose later stay is near the home found around that stay is a move, not a journey: once the nights at the
+ * new place outweigh the old home's within the window, the stays there were the start of living there.
  */
-final class ReplayJourneys {
+public final class ReplayJourneys {
     static final double AWAY_METERS = 50_000;
     static final Duration HOME_WINDOW = Duration.ofDays(90);
     /** Stays further apart than this have a gap in tracking between them, so they are not one trip. */
-    static final Duration MAX_TRACKING_GAP = Duration.ofDays(3);
+    public static final Duration MAX_TRACKING_GAP = Duration.ofDays(3);
     /** A journey leaves home at most this long before its first stay away: the travel there, not a gap in tracking. */
     static final Duration MAX_DEPARTURE_LEAD = Duration.ofHours(24);
     /** Stays this close to the destination are in its area: the journey arrives with the first and leaves after the last. */
@@ -42,20 +46,21 @@ final class ReplayJourneys {
     private ReplayJourneys() {
     }
 
-    record Place(String key, String name, double latitude, double longitude) {
+    public record Place(String key, String name, double latitude, double longitude) {
     }
 
-    record Destination(String name, String city, double latitude, double longitude, int nights, Instant arrival,
-                       Instant departure) {
+    /** @param key the destination's place, as {@link #placeKey} */
+    public record Destination(String name, String city, double latitude, double longitude, int nights, Instant arrival,
+                              Instant departure, String key) {
     }
 
-    record Journey(Instant start, Instant end, boolean open, Place home, int nightsAway, Destination destination,
+    public record Journey(Instant start, Instant end, boolean open, Place home, int nightsAway, Destination destination,
                    double farthestMeters) {
-        boolean contains(Instant instant) {
+        public boolean contains(Instant instant) {
             return !instant.isBefore(start) && instant.isBefore(end);
         }
 
-        boolean overlaps(Instant otherStart, Instant otherEnd) {
+        public boolean overlaps(Instant otherStart, Instant otherEnd) {
             return start.isBefore(otherEnd) && otherStart.isBefore(end);
         }
     }
@@ -66,20 +71,40 @@ final class ReplayJourneys {
 
     /** Journeys in {@code stays} (oldest first), in departure order. */
     static List<Journey> find(List<StayPlace> stays, ZoneId zone, Instant observedUntil) {
+        return analyze(stays, zone, observedUntil).journeys();
+    }
+
+    /** The journeys of {@link #find}, and which stays they took away from home (by index in {@code stays}). */
+    record Analysis(List<Journey> journeys, boolean[] awayStays) {
+    }
+
+    static Analysis analyze(List<StayPlace> stays, ZoneId zone, Instant observedUntil) {
         int[] nights = stays.stream().mapToInt(stay -> nights(stay.start(), stay.end(), zone)).toArray();
         boolean[] awayStays = new boolean[stays.size()];
+        HomeWindow homes = new HomeWindow(stays, nights, awayStays, zone);
         List<Journey> journeys = new ArrayList<>();
         int index = 0;
         while (index < stays.size()) {
             StayPlace first = stays.get(index);
-            Place home = homeAround(stays, nights, awayStays, first.start(), zone);
+            Place home = homes.at(first.start());
             if (home == null || !isAway(first, home)) {
                 index++;
                 continue;
             }
             int end = index + 1;
+            boolean moved = false;
             while (end < stays.size() && isAway(stays.get(end), home) && !gapBetween(stays.get(end - 1), stays.get(end))) {
+                // Home looked at from a later stay of the run is near that stay: the user moved there.
+                Place homeThen = homes.at(stays.get(end).start());
+                if (homeThen != null && !isAway(stays.get(end), homeThen)) {
+                    moved = true;
+                    break;
+                }
                 end++;
+            }
+            if (moved) {
+                index = end;
+                continue;
             }
             boolean open = end == stays.size() || gapBetween(stays.get(end - 1), stays.get(end));
             // An open journey's last stay may run past what has been observed; only the observed part counts.
@@ -89,7 +114,10 @@ final class ReplayJourneys {
             int nightsAway = away.stream().mapToInt(stay -> nights(stay.start(), stay.end(), zone)).sum();
             // A day out and back is a journey; an open run needs a night away, or it is only where the data ends.
             if (nightsAway > 0 || !open) {
-                Arrays.fill(awayStays, index, end, true);
+                for (int awayIndex = index; awayIndex < end; awayIndex++) {
+                    awayStays[awayIndex] = true;
+                    homes.markAway(awayIndex);
+                }
                 Instant earliest = first.start().minus(MAX_DEPARTURE_LEAD);
                 Instant start = index > 0 ? max(min(stays.get(index - 1).end(), first.start()), earliest) : first.start();
                 Instant finish = open ? away.getLast().end() : stays.get(end).start();
@@ -98,7 +126,7 @@ final class ReplayJourneys {
             }
             index = end;
         }
-        return journeys;
+        return new Analysis(journeys, awayStays);
     }
 
     /**
@@ -107,7 +135,7 @@ final class ReplayJourneys {
      */
     static Summary summarize(List<StayPlace> stays, Instant start, Instant end, ZoneId zone) {
         int[] nights = stays.stream().mapToInt(stay -> nights(stay.start(), stay.end(), zone)).toArray();
-        Place home = homeAround(stays, nights, new boolean[stays.size()], start, zone);
+        Place home = new HomeWindow(stays, nights, new boolean[stays.size()], zone).at(start);
         List<StayPlace> away = clip(stays, start, end).stream()
                 .filter(stay -> home == null || isAway(stay, home))
                 .toList();
@@ -155,34 +183,121 @@ final class ReplayJourneys {
     }
 
     /**
-     * The place with the most nights among the stays within {@link #HOME_WINDOW} either side of {@code at}, leaving
-     * out {@code awayStays}; null without any night.
+     * Home around a moment: the place with the most nights among the stays within {@link #HOME_WINDOW} either side
+     * of it, leaving out stays marked away; null without any night. On a tie the place seen first in the window wins,
+     * and home is where its latest stay in the window was.
+     * <p>
+     * The moments asked for must not go back in time. The window then only moves forward, so each stay enters and
+     * leaves it once: nights of stays wholly inside are kept as running totals per place, and only the few stays
+     * crossing an edge of the window are cut to it again on each call.
      */
-    private static Place homeAround(List<StayPlace> stays, int[] nights, boolean[] awayStays, Instant at, ZoneId zone) {
-        Instant from = at.minus(HOME_WINDOW);
-        Instant to = at.plus(HOME_WINDOW);
-        Map<String, Integer> nightsByPlace = new LinkedHashMap<>();
-        Map<String, StayPlace> latestByPlace = new LinkedHashMap<>();
-        for (int i = 0; i < stays.size(); i++) {
-            StayPlace stay = stays.get(i);
-            if (!stay.start().isBefore(to)) {
-                break;
-            }
-            if (awayStays[i] || stay.end().isBefore(from)) {
-                continue;
-            }
-            int stayNights = stay.end().isAfter(to) || stay.start().isBefore(from)
-                    ? nights(max(stay.start(), from), min(stay.end(), to), zone)
-                    : nights[i];
-            String key = placeKey(stay);
-            nightsByPlace.merge(key, stayNights, Integer::sum);
-            latestByPlace.put(key, stay);
+    static final class HomeWindow {
+        private final List<StayPlace> stays;
+        private final int[] nights;
+        private final boolean[] awayStays;
+        private final ZoneId zone;
+        private final String[] keys;
+        /** Stays before this index have started before the window's end. */
+        private int entered;
+        /** Stays before this index started before the window's start, so none of them is wholly inside. */
+        private int startedBefore;
+        private final boolean[] inWindow;
+        private final boolean[] inside;
+        private final Map<String, Integer> insideNights = new HashMap<>();
+        /** Indexes of the stays in the window, per place: the first and latest decide ties and where home is. */
+        private final Map<String, TreeSet<Integer>> members = new HashMap<>();
+        /** Stays in the window that cross one of its edges. */
+        private final TreeSet<Integer> crossing = new TreeSet<>();
+        private Instant last;
+
+        HomeWindow(List<StayPlace> stays, int[] nights, boolean[] awayStays, ZoneId zone) {
+            this.stays = stays;
+            this.nights = nights;
+            this.awayStays = awayStays;
+            this.zone = zone;
+            this.keys = stays.stream().map(ReplayJourneys::placeKey).toArray(String[]::new);
+            this.inWindow = new boolean[stays.size()];
+            this.inside = new boolean[stays.size()];
         }
-        return nightsByPlace.entrySet().stream()
-                .filter(entry -> entry.getValue() > 0)
-                .max(Map.Entry.comparingByValue())
-                .map(entry -> place(entry.getKey(), latestByPlace.get(entry.getKey())))
-                .orElse(null);
+
+        Place at(Instant at) {
+            if (last != null && at.isBefore(last)) {
+                throw new IllegalArgumentException("Home window moved back from " + last + " to " + at);
+            }
+            last = at;
+            Instant from = at.minus(HOME_WINDOW);
+            Instant to = at.plus(HOME_WINDOW);
+            while (entered < stays.size() && stays.get(entered).start().isBefore(to)) {
+                int index = entered++;
+                StayPlace stay = stays.get(index);
+                if (!awayStays[index] && !stay.end().isBefore(from)) {
+                    inWindow[index] = true;
+                    members.computeIfAbsent(keys[index], key -> new TreeSet<>()).add(index);
+                    crossing.add(index);
+                }
+            }
+            while (startedBefore < entered && stays.get(startedBefore).start().isBefore(from)) {
+                int index = startedBefore++;
+                if (inside[index]) {
+                    inside[index] = false;
+                    insideNights.merge(keys[index], -nights[index], Integer::sum);
+                    crossing.add(index);
+                }
+            }
+            Map<String, Integer> crossingNights = new HashMap<>();
+            for (Iterator<Integer> iterator = crossing.iterator(); iterator.hasNext(); ) {
+                int index = iterator.next();
+                StayPlace stay = stays.get(index);
+                if (stay.end().isBefore(from)) {
+                    iterator.remove();
+                    leave(index);
+                } else if (!stay.start().isBefore(from) && !stay.end().isAfter(to)) {
+                    iterator.remove();
+                    inside[index] = true;
+                    insideNights.merge(keys[index], nights[index], Integer::sum);
+                } else {
+                    crossingNights.merge(keys[index],
+                            nights(max(stay.start(), from), min(stay.end(), to), zone), Integer::sum);
+                }
+            }
+            String home = null;
+            int homeNights = 0;
+            int homeFirst = Integer.MAX_VALUE;
+            for (Map.Entry<String, TreeSet<Integer>> entry : members.entrySet()) {
+                String key = entry.getKey();
+                int placeNights = insideNights.getOrDefault(key, 0) + crossingNights.getOrDefault(key, 0);
+                int first = entry.getValue().first();
+                if (placeNights > 0 && (placeNights > homeNights || placeNights == homeNights && first < homeFirst)) {
+                    home = key;
+                    homeNights = placeNights;
+                    homeFirst = first;
+                }
+            }
+            return home == null ? null : place(home, stays.get(members.get(home).last()));
+        }
+
+        /** Leaves out a stay that turned out to be away, from now on. */
+        void markAway(int index) {
+            if (!inWindow[index]) {
+                return;
+            }
+            if (inside[index]) {
+                inside[index] = false;
+                insideNights.merge(keys[index], -nights[index], Integer::sum);
+            }
+            crossing.remove(index);
+            leave(index);
+        }
+
+        private void leave(int index) {
+            inWindow[index] = false;
+            TreeSet<Integer> placeMembers = members.get(keys[index]);
+            placeMembers.remove(index);
+            if (placeMembers.isEmpty()) {
+                members.remove(keys[index]);
+                insideNights.remove(keys[index]);
+            }
+        }
     }
 
     /**
@@ -209,7 +324,7 @@ final class ReplayJourneys {
                             .toList();
                     return new Destination(name, city, first.latitude(), first.longitude(),
                             placeStays.stream().mapToInt(stay -> nights(stay.start(), stay.end(), zone)).sum(),
-                            area.getFirst().start(), area.getLast().end());
+                            area.getFirst().start(), area.getLast().end(), placeKey(first));
                 })
                 .orElse(null);
     }

@@ -74,7 +74,8 @@ public class NotificationResource {
     @Path("/preferences")
     @Operation(summary = "Get notification preferences",
             description = "Returns the signed-in user's notification preferences: GPS health alerts (and how many "
-                    + "minutes without data count as silence), Rewind digest notifications, and release "
+                    + "minutes without data count as silence), Rewind digest notifications, weekly Memories "
+                    + "notifications, and release "
                     + "announcements.")
     public NotificationPreferencesDto getPreferences() {
         return preferencesService.get(currentUserService.getCurrentUserId());

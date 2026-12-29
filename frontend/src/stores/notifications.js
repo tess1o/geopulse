@@ -473,8 +473,8 @@ export const useNotificationsStore = defineStore('notifications', {
       for (const event of newEvents) {
         if (emitToasts) {
           this.emitToast({
-            summary: event.title || this.fallbackTitle(event),
-            detail: event.message || t('notifications.newNotification'),
+            summary: resolveNotificationDisplay(event).title || this.fallbackTitle(event),
+            detail: resolveNotificationDisplay(event).message || t('notifications.newNotification'),
             life: 7000,
             data: {
               action: 'open-notification',
@@ -628,8 +628,9 @@ export const useNotificationsStore = defineStore('notifications', {
       }
 
       try {
-        const notification = new Notification(event.title || this.fallbackTitle(event), {
-          body: event.message || t('notifications.newNotification'),
+        const display = resolveNotificationDisplay(event)
+        const notification = new Notification(display.title || this.fallbackTitle(event), {
+          body: display.message || t('notifications.newNotification'),
           tag: `notification-${event.id}`,
           renotify: false
         })

@@ -55,6 +55,22 @@
           </div>
         </section>
 
+        <section class="settings-group" aria-labelledby="memories-heading">
+          <div class="settings-group-header">
+            <h3 id="memories-heading">{{ t('profile.notifications.memories.heading') }}</h3>
+            <p>{{ t('profile.notifications.memories.description') }}</p>
+          </div>
+
+          <div class="settings-panel">
+            <SettingCard :title="t('profile.notifications.memories.notify.title')" :description="t('profile.notifications.memories.notify.description')" setting-id="memoriesEnabled">
+              <template #control>
+                <InputSwitch id="memories" v-model="form.memoriesEnabled" :disabled="readOnly" :aria-label="t('profile.notifications.memories.notify.title')" />
+              </template>
+            </SettingCard>
+            <ChannelSettings v-if="form.memoriesEnabled" v-model="form.memories" :label="t('profile.notifications.memories.channelLabel')" :read-only="readOnly" />
+          </div>
+        </section>
+
         <section class="settings-group" aria-labelledby="product-updates-heading">
           <div class="settings-group-header">
             <h3 id="product-updates-heading">{{ t('profile.notifications.productUpdates.heading') }}</h3>
@@ -93,7 +109,7 @@ const emit = defineEmits(['saved'])
 const saving = ref(false)
 const notificationsStore = useNotificationsStore()
 const channel = () => ({ inAppEnabled: true, appriseEnabled: false, routingMode: 'URLS', destination: '', appriseConfigKey: '', appriseTag: '' })
-const form = reactive({ gpsHealthEnabled: false, gpsSilenceMinutes: 60, gpsHealth: channel(), rewindEnabled: false, rewind: channel(), whatsNewEnabled: true })
+const form = reactive({ gpsHealthEnabled: false, gpsSilenceMinutes: 60, gpsHealth: channel(), rewindEnabled: false, rewind: channel(), memoriesEnabled: false, memories: channel(), whatsNewEnabled: true })
 
 const assign = (value = {}) => Object.assign(form, {
   gpsHealthEnabled: value.gpsHealthEnabled === true,
@@ -101,6 +117,8 @@ const assign = (value = {}) => Object.assign(form, {
   gpsHealth: { ...channel(), ...(value.gpsHealth || {}) },
   rewindEnabled: value.rewindEnabled === true,
   rewind: { ...channel(), ...(value.rewind || {}) },
+  memoriesEnabled: value.memoriesEnabled === true,
+  memories: { ...channel(), ...(value.memories || {}) },
   whatsNewEnabled: value.whatsNewEnabled !== false
 })
 

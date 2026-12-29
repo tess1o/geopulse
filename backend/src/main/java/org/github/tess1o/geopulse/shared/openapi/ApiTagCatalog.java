@@ -105,6 +105,10 @@ public final class ApiTagCatalog {
                     tag(ApiTags.DIGESTS, """
                             Monthly and yearly summaries ("Rewind") with highlights, milestones, comparisons with \
                             the previous period, heatmaps, and a PDF version."""),
+                    tag(ApiTags.MEMORIES, """
+                            A weekly edition of past moments: what happened this week in earlier years, first \
+                            recorded visits, trip and label anniversaries, and places to rediscover. Memories are \
+                            computed from the timeline when asked; only the rules hiding them are stored."""),
                     tag(ApiTags.JOURNEY_INSIGHTS, """
                             Long-term insights across all data: countries and cities visited, distance traveled, \
                             time patterns, weather, and earned achievements."""),
