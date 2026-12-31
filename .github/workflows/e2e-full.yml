@@ -60,18 +60,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: shard 1 of 4
+          - name: shard 1 of 6
             id: shard-1
-            args: --shard=1/4
-          - name: shard 2 of 4
+            args: --shard=1/6
+          - name: shard 2 of 6
             id: shard-2
-            args: --shard=2/4
-          - name: shard 3 of 4
+            args: --shard=2/6
+          - name: shard 3 of 6
             id: shard-3
-            args: --shard=3/4
-          - name: shard 4 of 4
+            args: --shard=3/6
+          - name: shard 4 of 6
             id: shard-4
-            args: --shard=4/4
+            args: --shard=4/6
+          - name: shard 5 of 6
+            id: shard-5
+            args: --shard=5/6
+          - name: shard 6 of 6
+            id: shard-6
+            args: --shard=6/6
           # OIDC specs switch global auth settings, so they get a backend of their own instead of
           # waiting for the other projects (their dependency) to finish on a shared one.
           - name: OIDC
@@ -122,6 +128,10 @@ jobs:
           if [ "${{ matrix.id }}" = "oidc" ]; then
             projects="${{ matrix.args }}"
           else
+            # Playwright gives every shard the same number of tests, but those of the timeline editor take much longer.
+            # These are the numbers of tests per shard that take about the same time (measured 2026-12-29). When one
+            # shard becomes much slower than the others, lower its number and raise the others.
+            export PWTEST_SHARD_WEIGHTS=188:215:174:37:139:167
             projects="--project=chromium --project=chromium-vector --project=chromium-timeline-vector --project=chromium-timeline-mobile ${{ matrix.args }}"
           fi
           npx playwright test $projects --reporter=blob,list
