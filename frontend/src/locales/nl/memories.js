@@ -26,7 +26,7 @@ export default {
         firstYearText: 'Herinneringen kijken minstens een jaar terug. Tot die tijd tonen Tijdlijn en Terugspoelen wat je hebt vastgelegd.',
         openTimeline: 'Tijdlijn openen',
         openRewind: 'Terugspoelen openen',
-        quietTitle: 'Deze week is er niets om op terug te blikken',
+        quietTitle: 'In eerdere jaren is deze week niets vastgelegd',
         quietText: 'De volgende editie verschijnt op {date}.',
         allHiddenTitle: 'Je verborgen herinneringen hebben deze week alles weggefilterd',
         allHiddenText: 'Je kunt ze altijd weer zichtbaar maken.',
@@ -41,17 +41,21 @@ export default {
             JOURNEY: 'Reis',
             LONG_TRIP: 'Lange rit',
             CITY_VISIT: 'Stadsbezoek',
+            PLACE_VISIT: 'Bezoek',
             NOTE: 'Notitie',
             NAMED_TRIP: 'Reisplan',
             LABEL: 'Label',
             FIRST_COUNTRY: 'Eerste vastgelegde bezoek',
             FIRST_CITY: 'Eerste vastgelegde bezoek',
-            PLACE: 'Herontdekken'
+            PLACE: 'Herontdekken',
+            WEEK: 'Week'
         },
         onThisDay: 'Vandaag {count} jaar geleden | Vandaag {count} jaar geleden',
         thisWeek: 'Deze week, {count} jaar geleden | Deze week, {count} jaar geleden',
         yearsAgo: '{count} jaar geleden | {count} jaar geleden',
         earlier: '{count} jaar eerder | {count} jaar eerder',
+        weekAgo: 'Je week een jaar geleden | Je week {count} jaar geleden',
+        weekEarlier: 'Je week een jaar eerder | Je week {count} jaar eerder',
         story: {
             nightsAway: 'Je was {count} nacht weg. | Je was {count} nachten weg.',
             atLeastNightsAway: 'Je was minstens {count} nacht weg. | Je was minstens {count} nachten weg.',
@@ -67,7 +71,12 @@ export default {
             firstCity: 'Je eerste vastgelegde dag in deze stad.',
             started: 'Begonnen op {date}.',
             rediscover: 'Je was hier op {count} dag tussen {from} en {to}. | Je was hier op {count} dagen tussen {from} en {to}.',
-            noVisitSince: 'Sindsdien geen bezoek vastgelegd.'
+            noVisitSince: 'Sindsdien geen bezoek vastgelegd.',
+            weekPlaces: 'Je bezocht {count} plek. | Je bezocht {count} plekken.',
+            weekAtHome: 'Buiten thuis is geen plek vastgelegd.',
+            weekLongestHours: 'Buiten je vaste plekken was je het langst hier: {place}, {day}, {count} uur. | Buiten je vaste plekken was je het langst hier: {place}, {day}, {count} uur.',
+            weekLongestMinutes: 'Buiten je vaste plekken was je het langst hier: {place}, {day}, {count} minuut. | Buiten je vaste plekken was je het langst hier: {place}, {day}, {count} minuten.',
+            weekFarthest: 'Tot {distance} van huis.'
         },
         modes: {
             WALK: 'te voet',

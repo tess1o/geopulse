@@ -59,6 +59,19 @@ describe('MemoryCard', () => {
     expect(wrapper.find('.memory-media-route').exists()).toBe(true)
   })
 
+  it('names a week by how long ago it was and draws no route to one place', () => {
+    const wrapper = mountCard({
+      lead: true,
+      card: { ...card, key: 'week:2025-12-14', subject: 'WEEK', yearsAgo: 1, headline: undefined, note: null, badges: [], facts: { placeCount: 2, distanceFromHomeKm: 4 } }
+    })
+
+    expect(wrapper.get('h3').text()).toBe('Your week a year ago')
+    expect(wrapper.find('.memory-when').exists()).toBe(false)
+    expect(wrapper.find('.memory-media').exists()).toBe(false)
+    expect(wrapper.get('.memory-kind i').classes()).toContain('pi-calendar')
+    expect(wrapper.find('[aria-label="More options for Your week a year ago"]').exists()).toBe(true)
+  })
+
   it('stays compact unless it leads, with its icon and an address line under a geocoded name', () => {
     const wrapper = mountCard({
       lead: false,

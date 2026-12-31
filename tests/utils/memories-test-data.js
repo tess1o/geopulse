@@ -46,7 +46,8 @@ export class MemoriesSeeder {
   /** A geocoded place the user made their own, one row for all its stays. */
   async geocoded(place) {
     const geocodingId = await TestSetupHelper.createGeocodingResult(this.dbManager, this.userId, {
-      coords: `POINT(${place.longitude} ${place.latitude})`, displayName: place.name, city: place.city, country: place.country
+      coords: `POINT(${place.longitude} ${place.latitude})`, displayName: place.name, city: place.city, country: place.country,
+      nameEdited: true
     });
     return {...place, geocodingId};
   }

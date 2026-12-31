@@ -92,10 +92,11 @@ test.describe('Memories', () => {
 
     test('brings back a favorite place not visited for a year, one week in four', async ({page, isolatedUsers, dbManager}) => {
       const {seed, memories} = await signIn(page, dbManager, isolatedUsers);
-      await seed.nights(await seed.favorite(HOME), '2021-01-01', '2021-04-30');
+      // Nothing is recorded in the weeks opened below, which would be told as weeks.
+      await seed.nights(await seed.favorite(HOME), '2021-01-15', '2021-04-30');
       const cafe = await seed.favorite({...HOME, name: 'Cafe Central', latitude: 50.4520, longitude: 30.5300});
       // Too few visits within 90 days to be a routine place.
-      await seed.stays(cafe, ['2021-01-09', '2021-01-23', '2021-02-06', '2021-02-20', '2021-03-06']
+      await seed.stays(cafe, ['2021-01-23', '2021-02-06', '2021-02-20', '2021-03-06', '2021-03-20']
         .map(day => ({start: `${day}T11:00:00Z`, hours: 2})));
 
       // Which of four weeks a place comes up in depends on the user and the place.
@@ -117,6 +118,28 @@ test.describe('Memories', () => {
       await card.getByRole('button', {name: 'View visits'}).click();
       await expect(page).toHaveURL(new RegExp(`/app/place-details/favorite/${cafe.favoriteId}$`));
       await expect(page.getByText('Cafe Central').first()).toBeVisible();
+    });
+
+    test('tells the whole week when nothing in it stands out, and hides it', async ({page, isolatedUsers, dbManager}) => {
+      const {seed, memories} = await signIn(page, dbManager, isolatedUsers);
+      await seed.homeInDecember([2022]);
+      const theatre = await seed.geocoded({...HOME, name: 'City Theatre', latitude: 50.4466, longitude: 30.5131});
+      await seed.stays(theatre, [{start: '2022-12-16T10:00:00Z', hours: 2}]);
+
+      await memories.open(EDITION);
+      await expect(memories.cards()).toHaveCount(1);
+      const card = memories.card('Your week 3 years earlier');
+      await expect(memories.in(card, 'kind')).toHaveText('Week');
+      await expect(memories.in(card, 'when')).toHaveCount(0);
+      await expect(memories.in(card, 'story')).toHaveText(
+        'You visited 1 place. Away from your usual places, you were longest at City Theatre: 2 hours on Friday. Up to 1 km from home.');
+
+      await memories.hide('Your week 3 years earlier', 'Hide this memory');
+      expect(await seed.hiddenRules()).toEqual([
+        {kind: 'MEMORY', subject_key: 'week:2022-12-14', label: '2022-12-14/2022-12-20', date_from: null, date_to: null}
+      ]);
+      await memories.reload();
+      await expect(memories.state()).toContainText('Your hidden memories filtered out this week');
     });
 
     test('dates a memory where the user was, not in the profile timezone', async ({page, isolatedUsers, dbManager}) => {
@@ -226,11 +249,11 @@ test.describe('Memories', () => {
       await expect(memories.state().getByRole('link', {name: 'Open Rewind'})).toHaveAttribute('href', '/app/rewind');
     });
 
-    test('says so in a week without memories', async ({page, isolatedUsers, dbManager}) => {
+    test('says so in a week in which nothing was ever recorded', async ({page, isolatedUsers, dbManager}) => {
       const {seed, memories} = await signIn(page, dbManager, isolatedUsers);
       await seed.note('Another season', `${addDays(yearsBefore(editionOf(todayUtc()).replace('-02-29', '-02-28'), 2), -100)}T12:00:00Z`);
       await memories.open();
-      await expect(memories.state()).toContainText('Nothing to look back on this week');
+      await expect(memories.state()).toContainText('Nothing was recorded this week in earlier years');
       await expect(memories.cards()).toHaveCount(0);
       await expect(page.getByRole('button', {name: 'Previous week'})).toBeVisible();
     });
@@ -243,7 +266,7 @@ test.describe('Memories', () => {
 
       await page.goto(`/app/memories?edition=${EDITION}`);
       await expect(memories.state()).toContainText('Memories could not be loaded');
-      await expect(page.getByText('Nothing to look back on')).toHaveCount(0);
+      await expect(page.getByText('Nothing was recorded')).toHaveCount(0);
 
       await page.unroute(editionRequest);
       await memories.loading(() => page.getByRole('button', {name: 'Try again'}).click());

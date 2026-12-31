@@ -26,7 +26,7 @@ export default {
         firstYearText: 'Erinnerungen blicken mindestens ein Jahr zurück. Bis dahin zeigen Zeitachse und Rückblick, was du aufgezeichnet hast.',
         openTimeline: 'Zeitachse öffnen',
         openRewind: 'Rückblick öffnen',
-        quietTitle: 'Diese Woche gibt es nichts zurückzublicken',
+        quietTitle: 'In früheren Jahren wurde in dieser Woche nichts aufgezeichnet',
         quietText: 'Die nächste Ausgabe erscheint am {date}.',
         allHiddenTitle: 'Deine ausgeblendeten Erinnerungen haben diese Woche alles herausgefiltert',
         allHiddenText: 'Du kannst sie jederzeit wieder einblenden.',
@@ -41,17 +41,21 @@ export default {
             JOURNEY: 'Reise',
             LONG_TRIP: 'Lange Fahrt',
             CITY_VISIT: 'Stadtbesuch',
+            PLACE_VISIT: 'Besuch',
             NOTE: 'Notiz',
             NAMED_TRIP: 'Reiseplan',
             LABEL: 'Label',
             FIRST_COUNTRY: 'Erster aufgezeichneter Besuch',
             FIRST_CITY: 'Erster aufgezeichneter Besuch',
-            PLACE: 'Wiederentdecken'
+            PLACE: 'Wiederentdecken',
+            WEEK: 'Woche'
         },
         onThisDay: 'Heute vor {count} Jahr | Heute vor {count} Jahren',
         thisWeek: 'Diese Woche vor {count} Jahr | Diese Woche vor {count} Jahren',
         yearsAgo: 'vor {count} Jahr | vor {count} Jahren',
         earlier: '{count} Jahr früher | {count} Jahre früher',
+        weekAgo: 'Deine Woche vor einem Jahr | Deine Woche vor {count} Jahren',
+        weekEarlier: 'Deine Woche ein Jahr früher | Deine Woche {count} Jahre früher',
         story: {
             nightsAway: 'Du warst {count} Nacht unterwegs. | Du warst {count} Nächte unterwegs.',
             atLeastNightsAway: 'Du warst mindestens {count} Nacht unterwegs. | Du warst mindestens {count} Nächte unterwegs.',
@@ -67,7 +71,12 @@ export default {
             firstCity: 'Dein erster aufgezeichneter Tag in dieser Stadt.',
             started: 'Begonnen am {date}.',
             rediscover: 'Du warst hier an {count} Tag zwischen {from} und {to}. | Du warst hier an {count} Tagen zwischen {from} und {to}.',
-            noVisitSince: 'Seitdem kein Besuch aufgezeichnet.'
+            noVisitSince: 'Seitdem kein Besuch aufgezeichnet.',
+            weekPlaces: 'Du warst an {count} Ort. | Du warst an {count} Orten.',
+            weekAtHome: 'Außer zu Hause wurde kein Ort aufgezeichnet.',
+            weekLongestHours: 'Abseits deiner üblichen Orte am längsten: {place}, {day}, {count} Stunde. | Abseits deiner üblichen Orte am längsten: {place}, {day}, {count} Stunden.',
+            weekLongestMinutes: 'Abseits deiner üblichen Orte am längsten: {place}, {day}, {count} Minute. | Abseits deiner üblichen Orte am längsten: {place}, {day}, {count} Minuten.',
+            weekFarthest: 'Bis zu {distance} von zu Hause.'
         },
         modes: {
             WALK: 'zu Fuß',

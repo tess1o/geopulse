@@ -1,15 +1,14 @@
 <template>
-  <article class="memory-card" :class="[`tone-${kind.tone}`, { 'is-lead': lead }]" :aria-labelledby="headlineId">
-    <div v-if="lead" class="memory-media" aria-hidden="true">
+  <article class="memory-card" :class="[`tone-${kind.tone}`, { 'is-lead': lead, 'has-media': hasMedia }]" :aria-labelledby="headlineId">
+    <div v-if="hasMedia" class="memory-media" aria-hidden="true">
       <span v-if="flagClass" class="memory-media-flag flag" :class="flagClass" />
-      <svg v-else-if="drawsRoute" class="memory-media-route" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid meet">
+      <svg v-else class="memory-media-route" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid meet">
         <path d="M70 88 Q 200 -6 330 50" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" />
         <circle cx="70" cy="88" r="6" class="route-home" />
         <circle cx="330" cy="50" r="9" fill="currentColor" />
         <circle cx="330" cy="50" r="18" fill="currentColor" opacity="0.18" />
         <text x="70" y="114" text-anchor="middle" class="route-label">{{ t('memories.card.home') }}</text>
       </svg>
-      <i v-else :class="kind.icon" class="memory-media-icon" />
     </div>
 
     <div class="memory-body">
@@ -28,7 +27,7 @@
           class="memory-more"
           aria-haspopup="true"
           :aria-controls="menuId"
-          :aria-label="t('memories.card.actions.more', { headline: card.headline })"
+          :aria-label="t('memories.card.actions.more', { headline })"
           @click="menu.toggle($event)"
         />
         <Menu :id="menuId" ref="menu" :model="menuItems" popup />
@@ -42,7 +41,7 @@
           role="img"
           :aria-label="t('memories.card.flag', { country: card.headline })"
         />
-        <h3 :id="headlineId" class="memory-headline">{{ card.headline }}</h3>
+        <h3 :id="headlineId" class="memory-headline">{{ headline }}</h3>
       </div>
       <p v-if="card.addressLine" class="memory-address">{{ card.addressLine }}</p>
 
@@ -56,7 +55,7 @@
       <MemoryPhotoStrip
         v-if="card.photoWindow"
         :window="card.photoWindow"
-        :headline="card.headline"
+        :headline="headline"
         :limit="lead ? 6 : 3"
         @open="emit('open-photos', $event)"
         @open-all="emit('open-all-photos', $event)"
@@ -95,6 +94,7 @@ import { getCountryFlagClass } from '@/utils/countryFlags'
 import {
   badgeLines,
   formatDateRange,
+  headlineOf,
   hideLabel,
   kindLabel,
   kindOf,
@@ -120,6 +120,7 @@ const headlineId = computed(() => `memory-${safeKey.value}`)
 const menuId = computed(() => `memory-menu-${safeKey.value}`)
 
 const kind = computed(() => kindOf(props.card))
+const headline = computed(() => headlineOf(props.card, { current: props.current }))
 const kindText = computed(() => kindLabel(props.card))
 const whenLine = computed(() => whenText(props.card, { current: props.current, today: props.today }))
 const datesText = computed(() => props.card.type === 'REDISCOVER'
@@ -132,7 +133,10 @@ const story = computed(() => storyLines(props.card, { locale: locale.value, unit
 const badges = computed(() => badgeLines(props.card))
 const action = computed(() => primaryAction(props.card))
 const flagClass = computed(() => props.card.subject === 'FIRST_COUNTRY' ? getCountryFlagClass(props.card.headline) : null)
-const drawsRoute = computed(() => props.card.facts?.distanceFromHomeKm > 0)
+/** A week went to several places, not one. */
+const drawsRoute = computed(() => props.card.subject !== 'WEEK' && props.card.facts?.distanceFromHomeKm > 0)
+/** Only a lead with something to draw has a picture on top; an icon alone would repeat the one beside the kind. */
+const hasMedia = computed(() => props.lead && Boolean(flagClass.value || drawsRoute.value))
 const badgeFlag = (badge) => badge.type === 'FIRST_COUNTRY' ? getCountryFlagClass(badge.name) : null
 
 const menuItems = computed(() => (props.card.hideTargets || []).map(target => ({
@@ -163,7 +167,7 @@ const menuItems = computed(() => (props.card.hideTargets || []).map(target => ({
   min-width: 0;
 }
 
-.memory-card.is-lead {
+.memory-card.has-media {
   border-top-width: 1px;
 }
 
@@ -192,10 +196,6 @@ const menuItems = computed(() => (props.card.hideTargets || []).map(target => ({
 .route-label {
   fill: var(--gp-text-secondary);
   font-size: 13px;
-}
-
-.memory-media-icon {
-  font-size: 3rem;
 }
 
 .memory-media-flag {

@@ -4,6 +4,7 @@ import {
   badgeLines,
   editionOf,
   formatDateRange,
+  headlineOf,
   hideLabel,
   isOnThisDay,
   kindLabel,
@@ -88,6 +89,33 @@ describe('memoryText', () => {
       .toEqual(['It started on Dec 16, 2022.', 'You spent 6 nights away.'])
     expect(storyLines({ subject: 'PLACE', facts: { visitDays: 8, firstVisit: '2025-03-02', lastVisit: '2025-06-20' } }, { locale: 'en' }))
       .toEqual(['You came here on 8 days between March 2025 and June 2025.', 'No visit recorded since then.'])
+  })
+
+  it('tells a week: its places, the longest visit, the way travelled and how far it went', () => {
+    const week = {
+      type: 'PAST_WEEK', subject: 'WEEK', yearsAgo: 1, localStart: '2025-12-14', localEnd: '2025-12-20',
+      facts: { placeCount: 9, distanceKm: 42, movementType: 'CAR', distanceFromHomeKm: 4, longestVisit: { name: 'City Theatre', durationMinutes: 104, date: '2025-12-14' } }
+    }
+    expect(headlineOf(week)).toBe('Your week a year ago')
+    expect(headlineOf({ ...week, yearsAgo: 3 }, { current: false })).toBe('Your week 3 years earlier')
+    expect(headlineOf(journey)).toBe('Lisbon')
+    expect(whenText(week, { current: true, today: '2026-12-15' })).toBe('')
+    expect(kindOf(week).icon).toBe('pi pi-calendar')
+    expect(storyLines(week, { locale: 'en' })).toEqual([
+      'You visited 9 places.',
+      'Away from your usual places, you were longest at City Theatre: 2 hours on Sunday.',
+      '42 km of travel recorded, mostly by car.',
+      'Up to 4 km from home.'
+    ])
+    expect(storyLines({ ...week, facts: { placeCount: 1, longestVisit: { name: 'Cafe', durationMinutes: 45, date: '2025-12-20' } } }, { locale: 'en' }))
+      .toEqual(['You visited 1 place.', 'Away from your usual places, you were longest at Cafe: 45 minutes on Saturday.'])
+    expect(storyLines({ ...week, facts: { placeCount: 0 } }, { locale: 'en' })).toEqual(['No places recorded other than home.'])
+  })
+
+  it('tells a visit to a place without a city like one to a city', () => {
+    const visit = { subject: 'PLACE_VISIT', facts: { durationMinutes: 266, distanceFromHomeKm: 13 } }
+    expect(storyLines(visit, { locale: 'en' })).toEqual(['You spent 4 hours here.', '13 km from home.'])
+    expect(kindLabel(visit)).toBe('Visit')
   })
 
   it('uses the Ukrainian plural forms', async () => {

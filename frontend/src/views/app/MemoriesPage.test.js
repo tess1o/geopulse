@@ -164,7 +164,7 @@ describe('MemoriesPage', () => {
     ['without any history', { historyStart: null, cards: [] }, 'Memories need recorded history'],
     ['in the first year', { historyStart: '2026-06-01', cards: [] }, 'Your first memories arrive on'],
     ['when everything was hidden', { hiddenCount: 2, cards: [] }, 'Your hidden memories filtered out this week'],
-    ['on a quiet week', { cards: [] }, 'Nothing to look back on this week']
+    ['on a quiet week', { cards: [] }, 'Nothing was recorded this week in earlier years']
   ])('explains an empty edition %s', async (_, overrides, text) => {
     const { wrapper } = await mountPage(edition(overrides))
 
@@ -182,7 +182,7 @@ describe('MemoriesPage', () => {
     })
     await flushPromises()
     expect(failed.text()).toContain('Memories could not be loaded')
-    expect(failed.text()).not.toContain('Nothing to look back on')
+    expect(failed.text()).not.toContain('Nothing was recorded')
 
   })
 

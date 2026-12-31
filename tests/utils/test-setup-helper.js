@@ -575,7 +575,7 @@ export class TestSetupHelper {
 
     const result = await dbManager.client.query(`
       INSERT INTO reverse_geocoding_location
-      (id, request_coordinates, result_coordinates, display_name, city, country, provider_name, user_id, created_at, last_accessed_at)
+      (id, request_coordinates, result_coordinates, display_name, city, country, provider_name, user_id, name_edited, created_at, last_accessed_at)
       VALUES (
         nextval('reverse_geocoding_location_seq'),
         ST_GeomFromText($1, 4326),
@@ -585,11 +585,12 @@ export class TestSetupHelper {
         $4,
         $5,
         $6,
+        $7,
         NOW(),
         NOW()
       )
       RETURNING id
-    `, [coords, displayName, city, country, providerName, userId]);
+    `, [coords, displayName, city, country, providerName, userId, geocoding.nameEdited ?? false]);
 
     return result.rows[0].id;
   }

@@ -82,22 +82,31 @@ const KINDS = {
   JOURNEY: { icon: 'pi pi-send', tone: 'journey' },
   LONG_TRIP: { icon: 'pi pi-directions', tone: 'journey' },
   CITY_VISIT: { icon: 'pi pi-map-marker', tone: 'city' },
+  PLACE_VISIT: { icon: 'pi pi-map-marker', tone: 'city' },
   NOTE: { icon: 'pi pi-pencil', tone: 'personal' },
   NAMED_TRIP: { icon: 'pi pi-briefcase', tone: 'personal' },
   LABEL: { icon: 'pi pi-tag', tone: 'personal' },
   FIRST_COUNTRY: { icon: 'pi pi-flag', tone: 'first' },
   FIRST_CITY: { icon: 'pi pi-flag', tone: 'first' },
-  PLACE: { icon: 'pi pi-compass', tone: 'rediscover' }
+  PLACE: { icon: 'pi pi-compass', tone: 'rediscover' },
+  WEEK: { icon: 'pi pi-calendar', tone: 'city' }
 }
 
 export const kindOf = (card) => KINDS[card?.subject] || { icon: 'pi pi-images', tone: 'journey' }
 
 export const kindLabel = (card) => t(`memories.card.kinds.${card.subject}`)
 
+/** What the memory is called. A whole week has no name of its own, so it is named by how long ago it was. */
+export const headlineOf = (card, { current = true } = {}) => {
+  if (card.subject !== 'WEEK') return card.headline
+  return t(current ? 'memories.card.weekAgo' : 'memories.card.weekEarlier', { count: card.yearsAgo }, card.yearsAgo)
+}
+
 /** When it was, relative to the edition: "On this day, 3 years ago", or "3 years earlier" in an older edition. */
 export const whenText = (card, { current, today }) => {
   const years = card.yearsAgo
-  if (card.type === 'REDISCOVER' || !years) return ''
+  // The headline of a week says it already.
+  if (card.type === 'REDISCOVER' || card.subject === 'WEEK' || !years) return ''
   if (!current) return t('memories.card.earlier', { count: years }, years)
   if (isOnThisDay(card, today)) return t('memories.card.onThisDay', { count: years }, years)
   return card.type === 'PAST_WEEK'
@@ -113,6 +122,13 @@ export const storyLines = (card, { locale, unit } = {}) => {
   const distance = (km) => formatDistanceForUnit(km * 1000, { unit, rounded: true })
   const mode = MODES.includes(facts.movementType) ? t(`memories.card.modes.${facts.movementType}`) : null
   const lines = []
+  const travelLine = () => {
+    if (facts.distanceKm > 0) {
+      lines.push(mode
+        ? t('memories.card.story.travelBy', { distance: distance(facts.distanceKm), mode })
+        : t('memories.card.story.travel', { distance: distance(facts.distanceKm) }))
+    }
+  }
   const journeyLines = () => {
     if (facts.nights > 0) {
       lines.push(facts.nightsAtLeast
@@ -121,11 +137,7 @@ export const storyLines = (card, { locale, unit } = {}) => {
     } else if (facts.nights === 0) {
       lines.push(t('memories.card.story.dayOut'))
     }
-    if (facts.distanceKm > 0) {
-      lines.push(mode
-        ? t('memories.card.story.travelBy', { distance: distance(facts.distanceKm), mode })
-        : t('memories.card.story.travel', { distance: distance(facts.distanceKm) }))
-    }
+    travelLine()
     if (facts.distanceFromHomeKm > 0) {
       lines.push(t('memories.card.story.fromHome', { distance: distance(facts.distanceFromHomeKm) }))
     }
@@ -139,7 +151,8 @@ export const storyLines = (card, { locale, unit } = {}) => {
       lines.push(t('memories.card.story.started', { date: formatCalendarDate(card.localStart, locale) }))
       journeyLines()
       break
-    case 'CITY_VISIT': {
+    case 'CITY_VISIT':
+    case 'PLACE_VISIT': {
       const minutes = facts.durationMinutes || 0
       if (minutes >= 60) {
         const hours = Math.round(minutes / 60)
@@ -149,6 +162,24 @@ export const storyLines = (card, { locale, unit } = {}) => {
       }
       if (facts.distanceFromHomeKm > 0) {
         lines.push(t('memories.card.story.fromHome', { distance: distance(facts.distanceFromHomeKm) }))
+      }
+      break
+    }
+    case 'WEEK': {
+      lines.push(facts.placeCount > 0
+        ? t('memories.card.story.weekPlaces', { count: facts.placeCount }, facts.placeCount)
+        : t('memories.card.story.weekAtHome'))
+      const visit = facts.longestVisit
+      if (visit) {
+        const day = formatCalendarDate(visit.date, locale, { weekday: 'long' })
+        const hours = Math.round(visit.durationMinutes / 60)
+        lines.push(visit.durationMinutes >= 60
+          ? t('memories.card.story.weekLongestHours', { place: visit.name, day, count: hours }, hours)
+          : t('memories.card.story.weekLongestMinutes', { place: visit.name, day, count: visit.durationMinutes }, visit.durationMinutes))
+      }
+      travelLine()
+      if (facts.distanceFromHomeKm > 0) {
+        lines.push(t('memories.card.story.weekFarthest', { distance: distance(facts.distanceFromHomeKm) }))
       }
       break
     }

@@ -23,7 +23,7 @@ export default {
         firstYearText: 'Memories look back at least one year. Until then, Timeline and Rewind show what you have recorded.',
         openTimeline: 'Open Timeline',
         openRewind: 'Open Rewind',
-        quietTitle: 'Nothing to look back on this week',
+        quietTitle: 'Nothing was recorded this week in earlier years',
         quietText: 'The next edition arrives on {date}.',
         allHiddenTitle: 'Your hidden memories filtered out this week',
         allHiddenText: 'You can unhide them at any time.',
@@ -38,17 +38,21 @@ export default {
             JOURNEY: 'Journey',
             LONG_TRIP: 'Long trip',
             CITY_VISIT: 'City visit',
+            PLACE_VISIT: 'Visit',
             NOTE: 'Note',
             NAMED_TRIP: 'Trip',
             LABEL: 'Label',
             FIRST_COUNTRY: 'First recorded visit',
             FIRST_CITY: 'First recorded visit',
-            PLACE: 'Rediscover'
+            PLACE: 'Rediscover',
+            WEEK: 'Week'
         },
         onThisDay: 'On this day, {count} year ago | On this day, {count} years ago',
         thisWeek: 'This week, {count} year ago | This week, {count} years ago',
         yearsAgo: '{count} year ago | {count} years ago',
         earlier: '{count} year earlier | {count} years earlier',
+        weekAgo: 'Your week a year ago | Your week {count} years ago',
+        weekEarlier: 'Your week a year earlier | Your week {count} years earlier',
         story: {
             nightsAway: 'You spent {count} night away. | You spent {count} nights away.',
             atLeastNightsAway: 'You spent at least {count} night away. | You spent at least {count} nights away.',
@@ -64,7 +68,12 @@ export default {
             firstCity: 'Your first recorded day in this city.',
             started: 'It started on {date}.',
             rediscover: 'You came here on {count} day between {from} and {to}. | You came here on {count} days between {from} and {to}.',
-            noVisitSince: 'No visit recorded since then.'
+            noVisitSince: 'No visit recorded since then.',
+            weekPlaces: 'You visited {count} place. | You visited {count} places.',
+            weekAtHome: 'No places recorded other than home.',
+            weekLongestHours: 'Away from your usual places, you were longest at {place}: {count} hour on {day}. | Away from your usual places, you were longest at {place}: {count} hours on {day}.',
+            weekLongestMinutes: 'Away from your usual places, you were longest at {place}: {count} minute on {day}. | Away from your usual places, you were longest at {place}: {count} minutes on {day}.',
+            weekFarthest: 'Up to {distance} from home.'
         },
         modes: {
             WALK: 'on foot',

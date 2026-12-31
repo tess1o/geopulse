@@ -26,7 +26,7 @@ export default {
         firstYearText: "回忆至少回顾一年前的时光。在此之前，可以在时间线和回顾中查看已记录的内容。",
         openTimeline: "打开时间线",
         openRewind: "打开回顾",
-        quietTitle: "本周没有可回顾的内容",
+        quietTitle: "往年的这一周没有任何记录",
         quietText: "下一期将在 {date} 推出。",
         allHiddenTitle: "本周的回忆都被你的隐藏规则过滤掉了",
         allHiddenText: "你可以随时取消隐藏。",
@@ -41,17 +41,21 @@ export default {
             JOURNEY: "旅程",
             LONG_TRIP: "长途出行",
             CITY_VISIT: "城市造访",
+            PLACE_VISIT: "到访",
             NOTE: "笔记",
             NAMED_TRIP: "行程",
             LABEL: "标签",
             FIRST_COUNTRY: "首次记录的到访",
             FIRST_CITY: "首次记录的到访",
-            PLACE: "重新发现"
+            PLACE: "重新发现",
+            WEEK: "一周"
         },
         onThisDay: "{count} 年前的今天",
         thisWeek: "{count} 年前的这一周",
         yearsAgo: "{count} 年前",
         earlier: "早 {count} 年",
+        weekAgo: "{count} 年前你的这一周",
+        weekEarlier: "早 {count} 年时你的这一周",
         story: {
             nightsAway: "你在外度过了 {count} 晚。",
             atLeastNightsAway: "你在外度过了至少 {count} 晚。",
@@ -67,7 +71,12 @@ export default {
             firstCity: "你在这座城市的第一个记录日。",
             started: "开始于 {date}。",
             rediscover: "你在 {from} 到 {to} 之间来过这里 {count} 天。",
-            noVisitSince: "此后没有记录到访。"
+            noVisitSince: "此后没有记录到访。",
+            weekPlaces: "你去了 {count} 个地方。",
+            weekAtHome: "除了家，没有记录其他地点。",
+            weekLongestHours: "除了常去的地方，停留最久的是 {place}（{day}），{count} 小时。",
+            weekLongestMinutes: "除了常去的地方，停留最久的是 {place}（{day}），{count} 分钟。",
+            weekFarthest: "离家最远 {distance}。"
         },
         modes: {
             WALK: "步行",
