@@ -25,6 +25,8 @@ public class ReverseGeocodingDataDto {
         private Double resultLatitude;
         private Double resultLongitude;
         private String displayName;
+        /** Whether the user gave it this name; absent in archives of older versions. */
+        private Boolean nameEdited;
         private String providerName;
         private Instant createdAt;
         private Instant lastAccessedAt;

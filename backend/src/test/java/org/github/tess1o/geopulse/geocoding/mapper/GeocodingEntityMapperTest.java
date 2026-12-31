@@ -551,6 +551,29 @@ class GeocodingEntityMapperTest {
         }
     }
     // ==================== Helper Methods ====================
+    // ==================== Who named the address ====================
+    @Test
+    @DisplayName("Only another name makes an address the user's own")
+    void testNameEdited() {
+        UUID userId = UUID.randomUUID();
+        when(entityManager.getReference(UserEntity.class, userId)).thenReturn(new UserEntity());
+        ReverseGeocodingLocationEntity original = createTestEntity();
+
+        ReverseGeocodingLocationEntity copy =
+                mapper.createUserCopyWithValues(userId, original, TEST_DISPLAY_NAME, "Brooklyn", TEST_COUNTRY);
+        assertFalse(copy.isNameEdited(), "a rule changed the city");
+        assertTrue(mapper.createUserCopyWithValues(userId, original, "Our square", TEST_CITY, TEST_COUNTRY)
+                .isNameEdited());
+
+        mapper.updateEntityWithValues(copy, "Our square", TEST_CITY, TEST_COUNTRY);
+        assertTrue(copy.isNameEdited());
+        mapper.updateEntityWithValues(copy, "Our square", "Queens", TEST_COUNTRY);
+        assertTrue(copy.isNameEdited(), "changing the city keeps the user's name");
+        mapper.updateEntityFromResult(copy, createTestResult());
+        assertFalse(copy.isNameEdited(), "the provider's name replaced it");
+        assertFalse(mapper.createUserCopy(userId, original, createTestResult()).isNameEdited());
+    }
+
     private ReverseGeocodingLocationEntity createTestEntity() {
         Point coords = GeoUtils.createPoint(TEST_LON, TEST_LAT);
         ReverseGeocodingLocationEntity entity = new ReverseGeocodingLocationEntity();

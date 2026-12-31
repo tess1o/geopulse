@@ -37,7 +37,8 @@ WORKDIR /app
 
 # Full backups need pg_dump/pg_restore matching the server major. Both majors are installed side by side
 # (/usr/libexec/postgresqlNN) so installations still on PostgreSQL 17 keep working after 18 became the default.
-RUN apk add --no-cache postgresql17-client postgresql18-client
+# curl is for the healthcheck in docker-compose.yml.
+RUN apk add --no-cache curl postgresql17-client postgresql18-client
 
 # Create directories and set permissions for arbitrary UIDs and GIDs
 # Supports both OpenShift pattern (any UID with GID 0) and standard docker-compose (any UID:GID)

@@ -116,7 +116,7 @@ class MemoriesEditionContractTest {
     }
 
     @Test
-    void aWeekOfHomeAndWorkIsNotAMemory() {
+    void aWeekOfHomeAndWorkIsToldAsAWeek() {
         signIn("Europe/Kyiv");
         var home = home();
         var office = place("Office", "Kyiv", "Ukraine", 50.4400, 30.5000);
@@ -129,7 +129,113 @@ class MemoriesEditionContractTest {
             }
         });
 
-        assertThat(edition(EDITION).getList("cards")).isEmpty();
+        JsonPath edition = edition(EDITION);
+
+        assertThat(edition.getList("cards")).hasSize(1);
+        assertThat(edition.<String, Object>getMap("cards[0]")).containsEntry("key", "week:2022-12-14")
+                .containsEntry("type", "PAST_WEEK").containsEntry("subject", "WEEK").containsEntry("yearsAgo", 3)
+                .containsEntry("localStart", "2022-12-14").containsEntry("localEnd", "2022-12-20")
+                .containsEntry("lead", true).doesNotContainKey("headline");
+        assertThat(edition.<String, Object>getMap("cards[0].facts")).containsEntry("placeCount", 1)
+                .containsEntry("places", List.of("Office")).doesNotContainKeys("longestVisit", "distanceKm");
+        assertThat(edition.<String, Object>getMap("cards[0].action")).containsEntry("type", "TIMELINE")
+                .containsEntry("start", "2022-12-14").containsEntry("end", "2022-12-20");
+        assertThat(edition.<String, Object>getMap("cards[0].photoWindow"))
+                .containsEntry("start", "2022-12-13T22:00:00Z").containsEntry("end", "2022-12-20T22:00:00Z");
+        assertThat(edition.getList("cards[0].hideTargets.subjectKey"))
+                .containsExactly("week:2022-12-14", "dates:2022-12-14/2022-12-20");
+    }
+
+    @Test
+    void aWeekTellsWhatWasUnusualInItWithoutHiddenPlaces() {
+        signIn("Europe/Kyiv");
+        var home = home();
+        var theatre = sharedPlace("Theatre (Main street 1)", "Kyiv", "Ukraine", 50.4466, 30.5131);
+        var street = sharedPlace("Second street 5", "Kyiv", "Ukraine", 50.42, 30.52);
+        transaction(() -> {
+            livesAt(home, date("2022-09-01"), date("2023-03-01"), day -> true);
+            stay(theatre, at(date("2022-12-16"), "10:00"), Duration.ofMinutes(104));
+            stay(street, at(date("2022-12-17"), "10:00"), Duration.ofHours(1));
+            trip(at(date("2022-12-17"), "09:00"), 12_000, "CAR", HOME_POINT, HOME_POINT);
+        });
+
+        JsonPath edition = edition(EDITION);
+
+        assertThat(edition.getList("cards.subject")).containsExactly("WEEK");
+        assertThat(edition.<String, Object>getMap("cards[0].facts")).containsEntry("placeCount", 2)
+                .containsEntry("distanceKm", 12).containsEntry("movementType", "CAR")
+                .containsEntry("distanceFromHomeKm", 3).containsEntry("longestVisit",
+                        Map.of("name", "Theatre", "durationMinutes", 104, "date", "2022-12-16"));
+        assertThat(edition.getList("cards[0].hideTargets.subjectKey")).contains("geo:" + theatre.getId());
+
+        // Without the hidden place the week tells of the other one, and no distance, which would tell of the way there.
+        hide("PLACE", "geo:" + theatre.getId(), null, null);
+        edition = edition(EDITION);
+        assertThat(edition.<String, Object>getMap("cards[0].facts")).containsEntry("placeCount", 1)
+                .doesNotContainKey("distanceKm");
+        assertThat(edition.getString("cards[0].facts.longestVisit.name")).isEqualTo("Second street 5");
+
+        hide("MEMORY", "week:2022-12-14", null, null);
+        edition = edition(EDITION);
+        assertThat(edition.getList("cards")).isEmpty();
+        assertThat(edition.getInt("hiddenCount")).isEqualTo(1);
+    }
+
+    @Test
+    void theLastYearWithSomethingRecordedTellsTheWeek() {
+        signIn("Europe/Kyiv");
+        var home = home();
+        transaction(() -> {
+            livesAt(home, date("2021-12-01"), date("2022-01-01"), day -> true);
+            livesAt(home, date("2022-09-01"), date("2023-03-01"), day -> true);
+            livesAt(home, date("2024-01-15"), date("2024-05-01"), day -> true);
+        });
+
+        assertThat(edition(EDITION).getInt("cards[0].yearsAgo")).isEqualTo(3);
+        assertThat(edition(EDITION).getInt("cards[0].facts.placeCount")).isZero();
+
+        hide("DATES", "dates:2022-12-15/2022-12-15", "2022-12-15", "2022-12-15");
+        assertThat(edition(EDITION).getInt("cards[0].yearsAgo")).isEqualTo(4);
+    }
+
+    @Test
+    void homeUnderAnotherNameIsNoOtherCity() {
+        signIn("Europe/Kyiv");
+        var home = home();
+        var beach = sharedPlace("Пляж", "Київ", "Україна", 50.4591, 30.5234);
+        transaction(() -> {
+            livesAt(home, date("2022-09-01"), date("2023-03-01"), day -> true);
+            stay(beach, at(date("2022-12-16"), "10:00"), Duration.ofHours(6));
+        });
+
+        JsonPath edition = edition(EDITION);
+
+        assertThat(edition.getList("cards.subject")).as("neither a city visit nor a first visit")
+                .containsExactly("WEEK");
+        assertThat(edition.getString("cards[0].facts.longestVisit.name")).isEqualTo("Пляж");
+    }
+
+    @Test
+    void hoursOutOfTownAreAMemoryWithoutACity() {
+        signIn("Europe/Kyiv");
+        var home = home();
+        var farm = sharedPlace("Agroland (Farm road)", null, "Ukraine", 50.5671, 30.5234);
+        transaction(() -> {
+            livesAt(home, date("2022-09-01"), date("2023-03-01"), day -> true);
+            stay(farm, at(date("2022-12-17"), "11:00"), Duration.ofMinutes(266));
+        });
+
+        JsonPath edition = edition(EDITION);
+
+        assertThat(edition.getList("cards")).hasSize(1);
+        assertThat(edition.<String, Object>getMap("cards[0]")).containsEntry("subject", "PLACE_VISIT")
+                .containsEntry("headline", "Agroland").containsEntry("addressLine", "Farm road")
+                .containsEntry("lead", true).containsEntry("localStart", "2022-12-17");
+        assertThat(edition.<String, Object>getMap("cards[0].facts")).containsEntry("durationMinutes", 266)
+                .containsEntry("distanceFromHomeKm", 13).doesNotContainKey("city");
+        assertThat(edition.getList("cards[0].hideTargets.subjectKey")).containsExactly(
+                "place:geocoding%3A" + farm.getId() + "@2022-12-17/2022-12-17", "geo:" + farm.getId(),
+                "country:Ukraine", "dates:2022-12-17/2022-12-17");
     }
 
     @Test
@@ -347,6 +453,12 @@ class MemoriesEditionContractTest {
             }
         });
 
+        assertThat(fourWeeks()).allSatisfy(edition ->
+                assertThat(edition.getList("cards.findAll { it.type == 'REDISCOVER' }")).isEmpty());
+
+        // An imported address belongs to the user, who has not named it.
+        transaction(() -> entityManager.find(ReverseGeocodingLocationEntity.class, officeCentre.getId())
+                .setUser(entityManager.getReference(UserEntity.class, user.getId())));
         assertThat(fourWeeks()).allSatisfy(edition ->
                 assertThat(edition.getList("cards.findAll { it.type == 'REDISCOVER' }")).isEmpty());
     }

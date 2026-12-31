@@ -68,6 +68,13 @@ public class ReverseGeocodingLocationEntity extends PanacheEntityBase {
     private String displayName;
 
     /**
+     * Whether the user gave this address its name. A copy alone does not say so: imports, city and country rules and
+     * a new answer of the provider make copies too.
+     */
+    @Column(name = "name_edited", nullable = false)
+    private boolean nameEdited;
+
+    /**
      * Source provider that generated this result
      */
     @Column(name = "provider_name", nullable = false, length = 50)

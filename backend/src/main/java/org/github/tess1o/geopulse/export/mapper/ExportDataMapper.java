@@ -259,6 +259,7 @@ public class ExportDataMapper {
                 ReverseGeocodingDataDto.ReverseGeocodingLocationDto.builder()
                         .id(location.getId())
                         .displayName(location.getDisplayName())
+                        .nameEdited(location.isNameEdited())
                         .providerName(location.getProviderName())
                         .createdAt(location.getCreatedAt())
                         .lastAccessedAt(location.getLastAccessedAt())

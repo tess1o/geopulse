@@ -7,6 +7,8 @@ import org.github.tess1o.geopulse.digest.service.ReplayJourneys.Place;
 import org.github.tess1o.geopulse.geocoding.dto.LocationTimezoneDTO;
 import org.github.tess1o.geopulse.geocoding.service.LocationTimezoneService;
 import org.github.tess1o.geopulse.memories.model.HiddenMemoryEntity;
+import org.github.tess1o.geopulse.memories.model.dto.MemoryCardDto;
+import org.github.tess1o.geopulse.memories.model.dto.MemoryCardDto.MemoryType;
 import org.github.tess1o.geopulse.memories.model.dto.MemoryEditionDto;
 import org.github.tess1o.geopulse.memories.repository.HiddenMemoryRepository;
 import org.github.tess1o.geopulse.memories.repository.MemorySourceRepository;
@@ -119,8 +121,20 @@ public class MemoriesService {
         rediscover(rotation, places, edition, profileZone).ifPresent(candidates::add);
 
         MemorySelector.Selection selection = MemorySelector.select(candidates, rules, profileZone);
-        return new MemoryEditionDto(edition.date(), current, edition.next().date(), historyStart, now,
-                selection.hiddenCount(), selection.cards());
+        if (selection.cards().stream().anyMatch(card -> card.type() != MemoryType.REDISCOVER)) {
+            return new MemoryEditionDto(edition.date(), current, edition.next().date(), historyStart, now,
+                    selection.hiddenCount(), selection.cards());
+        }
+        // Nothing of this week stands out, so the week itself is told; a place to rediscover is not about it.
+        MemoryWeek.Found found = new MemoryWeek(edition, profileZone, stays, trips, places, rules).find(offsets);
+        List<MemoryCardDto> cards = new ArrayList<>(selection.cards());
+        int hidden = selection.hiddenCount();
+        if (found.week() != null) {
+            cards.addFirst(MemorySelector.card(found.week(), profileZone));
+        } else if (found.hidden()) {
+            hidden = Math.max(1, hidden);
+        }
+        return new MemoryEditionDto(edition.date(), current, edition.next().date(), historyStart, now, hidden, cards);
     }
 
     private static MemoryEdition parse(String requested, MemoryEdition current) {

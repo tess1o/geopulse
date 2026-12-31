@@ -125,6 +125,7 @@ public class GeoPulsePlacesImporter {
                 entity.setResultCoordinates(resultCoordinates);
                 entity.setBoundingBox(boundingBox);
                 entity.setDisplayName(locationDto.getDisplayName());
+                entity.setNameEdited(Boolean.TRUE.equals(locationDto.getNameEdited()));
                 entity.setProviderName(locationDto.getProviderName());
                 entity.setCreatedAt(defaultInstant(locationDto.getCreatedAt()));
                 entity.setLastAccessedAt(defaultInstant(locationDto.getLastAccessedAt()));
@@ -166,7 +167,7 @@ public class GeoPulsePlacesImporter {
         int written = entityManager.createNativeQuery("""
                         INSERT INTO reverse_geocoding_location (
                             id, user_id, request_coordinates, result_coordinates, bounding_box,
-                            display_name, provider_name, created_at, last_accessed_at, city, country
+                            display_name, name_edited, provider_name, created_at, last_accessed_at, city, country
                         ) VALUES (
                             :id,
                             :userId,
@@ -198,6 +199,7 @@ public class GeoPulsePlacesImporter {
                                 )
                             END,
                             :displayName,
+                            :nameEdited,
                             :providerName,
                             :createdAt,
                             :lastAccessedAt,
@@ -209,6 +211,7 @@ public class GeoPulsePlacesImporter {
                             result_coordinates = EXCLUDED.result_coordinates,
                             bounding_box = EXCLUDED.bounding_box,
                             display_name = EXCLUDED.display_name,
+                            name_edited = EXCLUDED.name_edited,
                             provider_name = EXCLUDED.provider_name,
                             created_at = EXCLUDED.created_at,
                             last_accessed_at = EXCLUDED.last_accessed_at,
@@ -227,6 +230,7 @@ public class GeoPulsePlacesImporter {
                 .setParameter("northEastLongitude", locationDto.getBoundingBoxNorthEastLongitude())
                 .setParameter("northEastLatitude", locationDto.getBoundingBoxNorthEastLatitude())
                 .setParameter("displayName", locationDto.getDisplayName())
+                .setParameter("nameEdited", Boolean.TRUE.equals(locationDto.getNameEdited()))
                 .setParameter("providerName", locationDto.getProviderName())
                 .setParameter("createdAt", defaultInstant(locationDto.getCreatedAt()))
                 .setParameter("lastAccessedAt", defaultInstant(locationDto.getLastAccessedAt()))

@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.memories.service;
 
+import org.github.tess1o.geopulse.memories.model.dto.MemoryVisitDto;
+
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -23,7 +25,7 @@ final class MemoryCandidate {
     private static final Pattern NAME_WITH_ADDRESS = Pattern.compile("^(.+?) \\(([^()]+)\\)$");
 
     enum Kind {
-        NAMED_TRIP, LABEL, JOURNEY, CITY_VISIT, LONG_TRIP, NOTE, FIRST_COUNTRY, FIRST_CITY, REDISCOVER;
+        NAMED_TRIP, LABEL, JOURNEY, CITY_VISIT, LONG_TRIP, NOTE, FIRST_COUNTRY, FIRST_CITY, REDISCOVER, WEEK;
 
         /** Inferred from the timeline, with no id of its own that survives a rebuild. */
         boolean inferred() {
@@ -86,6 +88,9 @@ final class MemoryCandidate {
     Long labelId;
     String noteTitle;
     String noteSnippet;
+    /** WEEK: how many places other than home were visited, and the longest visit that was not routine. */
+    Integer placeCount;
+    MemoryVisitDto longestVisit;
     String placeType;
     Long placeId;
     /** Rank among journeys and other events: nights, then distance or duration. */

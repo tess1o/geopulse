@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.slf4j.Slf4j;
+import org.github.tess1o.geopulse.memories.model.dto.MemoryCardDto.MemorySubject;
 import org.github.tess1o.geopulse.memories.model.dto.MemoryEditionDto;
 import org.github.tess1o.geopulse.notifications.model.NotificationPreferences;
 import org.github.tess1o.geopulse.notifications.model.entity.NotificationSource;
@@ -109,7 +110,8 @@ public class MemoriesNotificationService {
         }
         MemoryEditionDto edition = memoriesService.build(candidate.userId(), candidate.zone(),
                 new MemoryEdition(candidate.edition()), true, now);
-        int count = edition.cards().size();
+        // The week itself, shown when nothing stands out, is no reason to notify every Sunday.
+        int count = (int) edition.cards().stream().filter(card -> card.subject() != MemorySubject.WEEK).count();
         if (count == 0) {
             emptyEditions.put(candidate.userId(), new Checked(candidate.edition(), now));
             return;

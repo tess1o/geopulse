@@ -14,6 +14,7 @@ import org.github.tess1o.geopulse.testsupport.TimelineSeeder;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -88,6 +89,21 @@ class MemoriesNotificationServiceTest {
 
         notifier.checkAll(kyiv("2025-12-14T10:15"));
         assertThat(notifications(user)).hasSize(1);
+    }
+
+    @Test
+    void aWeekWithoutAMemoryOfItsOwnIsShownButNotAnnounced() {
+        UserEntity user = userWithMemories(true);
+        QuarkusTransaction.requiringNew().run(() -> {
+            var home = seed.favorite(user, "Home", "Kyiv", "Ukraine", 50.4501, 30.5234);
+            for (int day = 1; day <= 28; day++) {
+                seed.stay(user, home, kyiv("2022-12-%02dT19:00".formatted(day)), Duration.ofHours(13).toSeconds());
+            }
+        });
+
+        notifier.checkAll(kyiv("2025-12-14T09:00"));
+
+        assertThat(notifications(user)).isEmpty();
     }
 
     @Test

@@ -33,7 +33,7 @@ public class MemorySourceRepository {
     /**
      * @param name         the user's own visit name, else the favorite's or the geocoded location's name
      * @param personalName whether the user chose that name: a visit name, a favorite, or a geocoded location they
-     *                     edited
+     *                     named
      */
     public record Stay(long id, Instant start, long durationSeconds, double latitude, double longitude, String name,
                        Long favoriteId, UUID historyId, Long geocodingId, String city, String country,
@@ -86,7 +86,7 @@ public class MemorySourceRepository {
     }
 
     /**
-     * Places the user made their own (a favorite, or a geocoded location they edited) visited on at least 5 local
+     * Places the user made their own (a favorite, or a geocoded location they named) visited on at least 5 local
      * dates, or for at least 12 hours over at least 2 dates, in at least 3 different weeks, whose last visit ended
      * before {@code endedBefore}. Dates and weeks are those of the stay starts
      * in {@code zone}.
@@ -122,7 +122,7 @@ public class MemorySourceRepository {
                         FROM places p
                         LEFT JOIN favorite_locations f ON f.id = p.favorite_id
                         LEFT JOIN reverse_geocoding_location g ON g.id = p.geocoding_id
-                        WHERE p.favorite_id IS NOT NULL OR g.user_id IS NOT NULL
+                        WHERE p.favorite_id IS NOT NULL OR g.name_edited
                         ORDER BY 1, 2""")
                 .setParameter("userId", userId)
                 .setParameter("zone", zone.getId())
@@ -153,7 +153,7 @@ public class MemorySourceRepository {
                 SELECT s.id, s.timestamp, s.stay_duration, ST_Y(s.location), ST_X(s.location),
                        COALESCE(NULLIF(TRIM(s.visit_name), ''), s.location_name),
                        f.id, f.history_id, g.id, COALESCE(f.city, g.city), COALESCE(f.country, g.country),
-                       NULLIF(TRIM(s.visit_name), '') IS NOT NULL OR f.id IS NOT NULL OR g.user_id IS NOT NULL
+                       NULLIF(TRIM(s.visit_name), '') IS NOT NULL OR f.id IS NOT NULL OR COALESCE(g.name_edited, FALSE)
                 FROM timeline_stays s
                 LEFT JOIN favorite_locations f ON f.id = s.favorite_id
                 LEFT JOIN reverse_geocoding_location g ON g.id = s.geocoding_id

@@ -21,11 +21,12 @@ public record MemoryCardDto(
         @Schema(description = "IANA timezone of the local dates.", examples = "Europe/Lisbon") String timezone,
         @Schema(description = "Whether the profile timezone was used because the location's was unknown.")
         boolean timezoneFallback,
-        @Schema(examples = "Lisbon") String headline,
+        @Schema(description = "What the memory is called; absent for a WEEK, which has no name.", examples = "Lisbon")
+        String headline,
         @Schema(description = "The address of a geocoded place, when its name came as \"Name (address)\".",
                 examples = "Rua Augusta 24") String addressLine,
         @Schema(description = "Whether the memory has enough of a story to be shown large when it comes first: a "
-                + "named trip or label, a note, a first visit, a journey with a night away, or a long city visit.")
+                + "named trip or label, a note, a first visit, a journey with a night away, a week, or a long visit.")
         boolean lead,
         MemoryFactsDto facts,
         MemoryNoteDto note,
@@ -40,6 +41,6 @@ public record MemoryCardDto(
     }
 
     public enum MemorySubject {
-        JOURNEY, CITY_VISIT, LONG_TRIP, NOTE, NAMED_TRIP, LABEL, FIRST_COUNTRY, FIRST_CITY, PLACE
+        JOURNEY, CITY_VISIT, PLACE_VISIT, LONG_TRIP, NOTE, NAMED_TRIP, LABEL, FIRST_COUNTRY, FIRST_CITY, PLACE, WEEK
     }
 }

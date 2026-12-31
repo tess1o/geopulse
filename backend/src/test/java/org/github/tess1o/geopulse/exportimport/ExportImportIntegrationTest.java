@@ -392,6 +392,7 @@ class ExportImportIntegrationTest {
         testGeocodingLocation.setRequestCoordinates(GeoUtils.createPoint(-122.4194, 37.7749));
         testGeocodingLocation.setResultCoordinates(GeoUtils.createPoint(-122.4194, 37.7749));
         testGeocodingLocation.setDisplayName("San Francisco, CA, USA");
+        testGeocodingLocation.setNameEdited(true);
         testGeocodingLocation.setProviderName("test-provider");
         testGeocodingLocation.setCreatedAt(BASE_TIME.minus(1, ChronoUnit.HOURS));
         testGeocodingLocation.setLastAccessedAt(BASE_TIME);
@@ -1064,6 +1065,7 @@ class ExportImportIntegrationTest {
                     25.0);
             assertNotNull(importedGeocodingLocation);
             assertEquals(originalData.geocodingDisplayName(), importedGeocodingLocation.getDisplayName());
+            assertTrue(importedGeocodingLocation.isNameEdited());
             assertEquals(originalData.geocodingCity(), importedGeocodingLocation.getCity());
             assertEquals(originalData.geocodingCountry(), importedGeocodingLocation.getCountry());
             assertEquals(testUser.getId(), importedGeocodingLocation.getUser().getId());

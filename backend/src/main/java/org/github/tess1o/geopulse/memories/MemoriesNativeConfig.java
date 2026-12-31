@@ -14,6 +14,7 @@ import org.github.tess1o.geopulse.memories.model.dto.MemoryHideTargetDto;
 import org.github.tess1o.geopulse.memories.model.dto.MemoryNoteDto;
 import org.github.tess1o.geopulse.memories.model.dto.MemoryPhotoWindowDto;
 import org.github.tess1o.geopulse.memories.model.dto.MemoryPhotosDto;
+import org.github.tess1o.geopulse.memories.model.dto.MemoryVisitDto;
 
 /** Every class of the memories package serialized to or from JSON, for the native image. */
 @RegisterForReflection(targets = {
@@ -31,6 +32,7 @@ import org.github.tess1o.geopulse.memories.model.dto.MemoryPhotosDto;
         MemoryCardDto.MemoryType.class,
         MemoryCardDto.MemorySubject.class,
         MemoryFactsDto.class,
+        MemoryVisitDto.class,
         MemoryNoteDto.class,
         MemoryBadgeDto.class,
         MemoryBadgeDto.Type.class,

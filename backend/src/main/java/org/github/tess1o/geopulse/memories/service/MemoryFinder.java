@@ -33,6 +33,11 @@ final class MemoryFinder {
 
     static final double AWAY_METERS = 50_000;
     static final Duration CITY_VISIT_MIN = Duration.ofHours(2);
+    /**
+     * This close to home is not another place to visit, whatever its city is called: providers and languages spell
+     * the same city differently.
+     */
+    static final double NEAR_HOME_METERS = 5_000;
     static final long LONG_TRIP_METERS = 100_000;
     static final int NAMED_PLACES = 3;
 
@@ -130,7 +135,8 @@ final class MemoryFinder {
     /** First recorded visits near the windows, unless they are of the home's city or country at the time. */
     void addFirstVisits(List<First> countries, List<First> cities) {
         for (First first : countries) {
-            if (inWindows(first.start()) && !Objects.equals(first.country(), homeStay(first.start(), Stay::country))) {
+            if (inWindows(first.start()) && !Objects.equals(first.country(), homeStay(first.start(), Stay::country))
+                    && !nearHome(first)) {
                 MemoryCandidate candidate = first(Kind.FIRST_COUNTRY, first);
                 candidate.headline = first.country();
                 candidate.memoryKey = "first-country:" + MemoryCandidate.encode(first.country());
@@ -141,7 +147,7 @@ final class MemoryFinder {
         for (First first : cities) {
             boolean homeCity = Objects.equals(first.country(), homeStay(first.start(), Stay::country))
                     && Objects.equals(first.city(), homeStay(first.start(), Stay::city));
-            if (inWindows(first.start()) && !homeCity) {
+            if (inWindows(first.start()) && !homeCity && !nearHome(first)) {
                 MemoryCandidate candidate = first(Kind.FIRST_CITY, first);
                 candidate.headline = first.city();
                 candidate.memoryKey = "first-city:" + MemoryCandidate.encode(first.country()) + ":"
@@ -188,26 +194,38 @@ final class MemoryFinder {
     }
 
     /**
-     * Runs of stays in one city that is not home, outside journeys, with two hours there that are not routine. A gap
-     * in tracking as long as one that splits journeys also splits a run: those were separate visits.
+     * Runs of stays in one city that is not home, or at one place without a known city, outside journeys, with two
+     * hours there that are neither routine nor near home. A gap in tracking as long as one that splits journeys also
+     * splits a run: those were separate visits.
      */
     private void addCityVisits() {
         List<Stay> run = new ArrayList<>();
         for (Stay stay : stays) {
             boolean inJourney = journeys.stream().anyMatch(journey -> journey.contains(stay.start()));
-            if (inJourney || stay.city() == null || stay.country() == null) {
+            if (inJourney) {
                 closeCityVisit(run);
                 continue;
             }
             boolean gap = !run.isEmpty()
                     && Duration.between(run.getLast().end(), stay.start()).compareTo(ReplayJourneys.MAX_TRACKING_GAP) > 0;
-            if (!run.isEmpty() && (gap || !(stay.city().equals(run.getFirst().city())
-                    && stay.country().equals(run.getFirst().country())))) {
+            if (!run.isEmpty() && (gap || !sameVisit(run.getFirst(), stay))) {
                 closeCityVisit(run);
             }
             run.add(stay);
         }
         closeCityVisit(run);
+    }
+
+    private static boolean hasCity(Stay stay) {
+        return stay.city() != null && stay.country() != null;
+    }
+
+    private static boolean sameVisit(Stay first, Stay next) {
+        if (hasCity(first) && hasCity(next)) {
+            return first.city().equals(next.city()) && first.country().equals(next.country());
+        }
+        return !hasCity(first) && !hasCity(next)
+                && PlaceContext.placeKey(first.place()).equals(PlaceContext.placeKey(next.place()));
     }
 
     private void closeCityVisit(List<Stay> run) {
@@ -220,24 +238,35 @@ final class MemoryFinder {
             run.clear();
             return;
         }
-        boolean homeCity = Objects.equals(first.city(), homeStay(first.start(), Stay::city))
-                && Objects.equals(first.country(), homeStay(first.start(), Stay::country));
+        Place home = places.homeAt(first.start());
+        // Without a city only the distance from home tells that the user was out.
+        boolean elsewhere = hasCity(first)
+                ? !(Objects.equals(first.city(), homeStay(first.start(), Stay::city))
+                        && Objects.equals(first.country(), homeStay(first.start(), Stay::country)))
+                : home != null && first.name() != null && !first.name().isBlank();
         long notRoutine = run.stream()
+                .filter(stay -> !near(home, stay.latitude(), stay.longitude()))
                 .filter(stay -> !places.isRoutineAt(PlaceContext.placeKey(stay.place()), stay.start()))
                 .mapToLong(Stay::durationSeconds).sum();
-        if (!homeCity && notRoutine >= CITY_VISIT_MIN.toSeconds()) {
+        if (elsewhere && notRoutine >= CITY_VISIT_MIN.toSeconds()) {
             MemoryCandidate candidate = new MemoryCandidate(Kind.CITY_VISIT, first.id(), first.start(), end);
-            candidate.headline = first.city();
             candidate.anchorLatitude = first.latitude();
             candidate.anchorLongitude = first.longitude();
-            candidate.setLocation(null, null, first.city(), first.country());
-            candidate.eventTarget = MemoryCandidate.cityKey(first.country(), first.city());
+            if (hasCity(first)) {
+                candidate.headline = first.city();
+                candidate.setLocation(null, null, first.city(), first.country());
+            } else {
+                String[] name = MemoryCandidate.splitName(first.name(), first.personalName());
+                candidate.headline = name[0];
+                candidate.addressLine = name[1];
+                candidate.setLocation(placeKey(first), first.name(), null, first.country());
+            }
+            candidate.eventTarget = eventTarget(candidate, PlaceContext.placeKey(first.place()));
             candidate.durationSeconds = run.stream().mapToLong(Stay::durationSeconds).sum();
             candidate.focusTime = first.start();
             candidate.weight = candidate.durationSeconds;
             candidate.notRoutineSeconds = notRoutine;
             candidate.places = namedPlaces(run, candidate.headline);
-            Place home = places.homeAt(first.start());
             if (home != null) {
                 candidate.distanceFromHomeMeters = Math.round(GeoUtils.haversine(home.latitude(), home.longitude(),
                         first.latitude(), first.longitude()));
@@ -285,7 +314,7 @@ final class MemoryFinder {
      * Up to {@link #NAMED_PLACES} places of {@code stays} with a name of their own (a name the user chose, or a
      * provider name that is more than an address), by time spent there, leaving out the headline itself.
      */
-    private static List<String> namedPlaces(List<Stay> stays, String headline) {
+    static List<String> namedPlaces(List<Stay> stays, String headline) {
         Map<String, Long> seconds = new LinkedHashMap<>();
         for (Stay stay : stays) {
             if (MemoryCandidate.namesAPlace(stay.name(), stay.personalName())) {
@@ -302,7 +331,7 @@ final class MemoryFinder {
                 .toList();
     }
 
-    private static void describeMovement(MemoryCandidate journey, List<Trip> trips) {
+    static void describeMovement(MemoryCandidate journey, List<Trip> trips) {
         journey.distanceMeters = trips.stream().mapToLong(Trip::distanceMeters).sum();
         Map<String, Long> byType = new HashMap<>();
         trips.stream().filter(trip -> trip.movementType() != null)
@@ -337,10 +366,23 @@ final class MemoryFinder {
 
     /** Sets where a candidate was, from one of its stays. */
     private static void locate(MemoryCandidate candidate, Stay stay) {
-        String placeKey = stay.historyId() != null ? "favhist:" + stay.historyId()
+        candidate.setLocation(placeKey(stay), stay.name(), stay.city(), stay.country());
+    }
+
+    /** The PLACE hide subject of a stay; null when its place is unknown. */
+    static String placeKey(Stay stay) {
+        return stay.historyId() != null ? "favhist:" + stay.historyId()
                 : stay.favoriteId() != null ? "favorite:" + stay.favoriteId()
                 : stay.geocodingId() != null ? "geo:" + stay.geocodingId() : null;
-        candidate.setLocation(placeKey, stay.name(), stay.city(), stay.country());
+    }
+
+    private static boolean near(Place home, double latitude, double longitude) {
+        return home != null && GeoUtils.haversine(home.latitude(), home.longitude(), latitude, longitude)
+                <= NEAR_HOME_METERS;
+    }
+
+    private boolean nearHome(First first) {
+        return near(places.homeAt(first.start()), first.latitude(), first.longitude());
     }
 
     private static String eventTarget(MemoryCandidate candidate, String destinationKey) {

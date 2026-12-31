@@ -145,7 +145,8 @@ Primary actions:
 |---|---|
 | No recorded history | Memories need recorded history; links to import data and to tracking setup |
 | Less than one year of history | Anniversaries start one year after the first recorded day (the date is shown); links to Timeline and Rewind |
-| Nothing notable this week | A calm message, the next edition date, and the Previous week link |
+| Nothing notable this week | Not an empty state: the week itself is told (section 5.5) |
+| Nothing recorded in this week of any earlier year | A calm message, the next edition date, and the Previous week link |
 | Everything was hidden | "Your hidden memories filtered out this week", with a link to the hidden list |
 | Request failed | Error with retry, never presented as "no memories" |
 
@@ -197,7 +198,10 @@ Events:
    destination, nights away, farthest distance, and the main movement types and distances of its trips. A journey cut
    off by the end of the loaded context is shown as "at least N nights"; it is never presented as complete.
 2. **City visit**: consecutive stays in one `(country, city)` that is not the home city at that time, at least 2 hours
-   in total over stays that are not routine places (section 6.1), overlapping the week.
+   in total over stays that are neither routine places (section 6.1) nor within 5 km of home, overlapping the week. The
+   distance decides next to the name because providers and languages spell one city differently ("Ternopil, Ukraine",
+   "Тернопіль, Україна"). Consecutive stays at one place without a known city count the same way, as a `PLACE_VISIT`
+   named after the place.
 3. **Noted moment**: a note whose local date matches. A note is notable on its own, also at home or at work: the user
    wrote it. A note without a location has no place and uses the profile timezone.
 4. **Long trip**: a single timeline trip of at least 100 km whose local start date matches and that does not run
@@ -218,7 +222,7 @@ Rules:
 
 - Wording is "first recorded visit", with the hint "in your recorded history"; the data only shows the earliest
   tracked stay. Gaps from piecemeal imports are a documented limitation, not handled by extra rules.
-- Skip the city and country of the home at that date (section 6.1).
+- Skip the city and country of the home at that date (section 6.1), and any first visit within 5 km of that home.
 - The first city and first country of one journey become one card ("first recorded visit to Japan" headline, Tokyo as
   the arrival city), or badges on that journey's card when the journey is also in the edition (section 7).
 - Stays without geography do not count.
@@ -271,6 +275,20 @@ One rediscover card per edition at most. No delivery history is stored, so repea
 changes, and a single eligible place recurs every week until hidden.
 
 Wording: "Last recorded visit: March 2025", "23 days with a visit". Never "you haven't been back".
+
+### 5.5 The week itself
+
+An edition without a memory of its own (no card but a rediscover one) starts with one `WEEK` card: the edition's seven
+dates, in the profile timezone, in the most recent earlier year with a stay or trip in them. It tells the number of
+places other than home, the distance and main movement type of the trips, the farthest distance from home, up to three
+named places, and the longest visit of at least 30 minutes to a place that was not routine. It has no headline; the
+client words it ("Your week a year ago").
+
+- Hiding: its MEMORY key is `week:<first date>`. Stays at a hidden place, city or country are left out, and then also
+  the distance, which would tell of the way there. A DATES or EVENT rule touching the week leaves out that year, and so
+  does a week of which only home is left; the year before is tried next. When nothing is left because of the rules,
+  `hiddenCount` is at least 1, so the page says that everything was hidden.
+- It never triggers a notification: every week has one.
 
 ## 6. Places, homes and time zones
 
@@ -680,3 +698,15 @@ Presentation
 
 Measured after the changes (`MemoriesPerformanceTest`): 10 statements per edition, first 738 ms, warm median 340 ms,
 warm p95 411 ms.
+
+## 17. Revision 5: no empty weeks (2026-12-31)
+
+On the owner's data 23 of 35 editions were empty, and most cards of a second instance were wrong.
+
+- The week itself is told when nothing in it stands out (section 5.5, owner decision: mandatory instead of the empty
+  state).
+- Home is also recognised by distance, and visits to places without a city count (sections 5.1 and 5.2).
+- "Made their own" means that the user **named** the address: `reverse_geocoding_location.name_edited`. A `user_id` did
+  not say so, because imports, city and country rules and a new answer of the provider make copies too. Archives carry
+  the flag as `nameEdited`; without it an imported address is not the user's own. The migration marks existing copies
+  whose shared original, from the same provider, has another name.

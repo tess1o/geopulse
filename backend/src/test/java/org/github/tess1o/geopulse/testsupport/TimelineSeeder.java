@@ -66,12 +66,13 @@ public class TimelineSeeder {
         return favorite;
     }
 
-    /** A reverse-geocoding result owned by {@code user}, so other users' searches never see it. */
+    /** A reverse-geocoding result {@code user} named, so other users' searches never see it. */
     @Transactional
     public ReverseGeocodingLocationEntity geocoding(UserEntity user, String displayName, String city, String country,
                                                     double lat, double lon) {
         ReverseGeocodingLocationEntity location = new ReverseGeocodingLocationEntity();
         location.setUser(user);
+        location.setNameEdited(true);
         location.setDisplayName(displayName);
         location.setCity(city);
         location.setCountry(country);

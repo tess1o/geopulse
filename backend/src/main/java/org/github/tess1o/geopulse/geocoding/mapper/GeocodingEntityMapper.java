@@ -9,6 +9,7 @@ import org.github.tess1o.geopulse.geocoding.model.common.SimpleFormattableResult
 import org.github.tess1o.geopulse.user.model.UserEntity;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -119,6 +120,7 @@ public class GeocodingEntityMapper {
         userCopy.setProviderName(original.getProviderName());
 
         // Set modified values
+        userCopy.setNameEdited(!Objects.equals(original.getDisplayName(), displayName));
         userCopy.setDisplayName(displayName);
         userCopy.setCity(city);
         userCopy.setCountry(country);
@@ -142,6 +144,7 @@ public class GeocodingEntityMapper {
         entity.setResultCoordinates(result.getResultCoordinates());
         entity.setBoundingBox(result.getBoundingBox());
         entity.setDisplayName(result.getFormattedDisplayName());
+        entity.setNameEdited(false);
         entity.setProviderName(result.getProviderName());
         entity.setCity(result.getCity());
         entity.setCountry(result.getCountry());
@@ -161,6 +164,7 @@ public class GeocodingEntityMapper {
             return;
         }
 
+        entity.setNameEdited(entity.isNameEdited() || !Objects.equals(entity.getDisplayName(), displayName));
         entity.setDisplayName(displayName);
         entity.setCity(city);
         entity.setCountry(country);

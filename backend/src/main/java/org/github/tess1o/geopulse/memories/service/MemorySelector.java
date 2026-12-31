@@ -38,7 +38,7 @@ final class MemorySelector {
 
     /** Headline precedence: the earlier kind names the card. */
     private static final List<Kind> HEADLINE_ORDER = List.of(Kind.NAMED_TRIP, Kind.LABEL, Kind.JOURNEY,
-            Kind.CITY_VISIT, Kind.LONG_TRIP, Kind.NOTE, Kind.FIRST_COUNTRY, Kind.FIRST_CITY, Kind.REDISCOVER);
+            Kind.CITY_VISIT, Kind.LONG_TRIP, Kind.NOTE, Kind.FIRST_COUNTRY, Kind.FIRST_CITY, Kind.REDISCOVER, Kind.WEEK);
 
     private MemorySelector() {
     }
@@ -199,13 +199,18 @@ final class MemorySelector {
             case JOURNEY -> 3;
             case FIRST_CITY -> 4;
             case CITY_VISIT, LONG_TRIP -> 5;
-            case REDISCOVER -> 6;
+            case REDISCOVER, WEEK -> 6;
         }).min().orElse(6);
     }
 
     /** The part whose facts describe the cluster: its journey when it has one, else its head. */
     private static MemoryCandidate weight(Cluster cluster) {
         return cluster.parts.stream().filter(part -> part.kind == Kind.JOURNEY).findFirst().orElse(cluster.head);
+    }
+
+    /** The card of a memory that takes no part in clustering and ranking. */
+    static MemoryCardDto card(MemoryCandidate candidate, ZoneId profileZone) {
+        return card(new Cluster(candidate), profileZone);
     }
 
     private static MemoryCardDto card(Cluster cluster, ZoneId profileZone) {
@@ -221,7 +226,7 @@ final class MemorySelector {
                 .map(part -> new MemoryBadgeDto(part.kind == Kind.FIRST_COUNTRY
                         ? MemoryBadgeDto.Type.FIRST_COUNTRY : MemoryBadgeDto.Type.FIRST_CITY, part.headline))
                 .toList();
-        return new MemoryCardDto(key(cluster), type(head, driver), MemorySubject.valueOf(subject(head.kind)),
+        return new MemoryCardDto(key(cluster), type(head, driver), subject(head),
                 driver.yearsAgo, driver.startsInWeek, dated.localStart, dated.localEnd,
                 dated.zone == null ? profileZone.getId() : dated.zone.getId(), dated.zoneFallback, head.headline,
                 head.addressLine, lead(cluster), facts(head, described), note, badges.isEmpty() ? null : badges, photoWindow(head),
@@ -238,8 +243,12 @@ final class MemorySelector {
         };
     }
 
-    private static String subject(Kind kind) {
-        return kind == Kind.REDISCOVER ? "PLACE" : kind.name();
+    private static MemorySubject subject(MemoryCandidate head) {
+        return switch (head.kind) {
+            case REDISCOVER -> MemorySubject.PLACE;
+            case CITY_VISIT -> head.city == null ? MemorySubject.PLACE_VISIT : MemorySubject.CITY_VISIT;
+            default -> MemorySubject.valueOf(head.kind.name());
+        };
     }
 
     private static MemoryFactsDto facts(MemoryCandidate head, MemoryCandidate described) {
@@ -250,12 +259,13 @@ final class MemorySelector {
         List<String> places = described.places.isEmpty() ? null : described.places;
         return new MemoryFactsDto(described.nights, described.nights == null ? null : described.nightsAtLeast,
                 distanceKm, fromHomeKm, places, described.movementType, minutes, head.visitDays, head.firstVisit,
-                head.lastVisit, head.city, head.country);
+                head.lastVisit, head.city, head.country, head.placeCount, head.longestVisit);
     }
 
     /**
      * Whether a cluster has enough of a story to be the large first card: something the user named or wrote, a
-     * first visit, a journey with a night away, or a city visit with {@link #LEAD_CITY_VISIT} not at routine places.
+     * first visit, a journey with a night away, a whole week, or a city visit with {@link #LEAD_CITY_VISIT} not at
+     * routine places.
      * A place to rediscover or a lone long trip never is.
      */
     static boolean lead(Cluster cluster) {
@@ -263,7 +273,7 @@ final class MemorySelector {
             return false;
         }
         return cluster.parts.stream().anyMatch(part -> switch (part.kind) {
-            case NAMED_TRIP, LABEL, NOTE, FIRST_COUNTRY, FIRST_CITY -> true;
+            case NAMED_TRIP, LABEL, NOTE, FIRST_COUNTRY, FIRST_CITY, WEEK -> true;
             case JOURNEY -> part.nights != null && part.nights > 0;
             case CITY_VISIT -> part.notRoutineSeconds >= LEAD_CITY_VISIT.toSeconds();
             default -> false;
@@ -303,7 +313,8 @@ final class MemorySelector {
                 : cluster.parts.stream().filter(part -> part.kind.inferred() && part.localStart != null)
                 .findFirst().orElse(null);
         if (head.memoryKey != null) {
-            targets.add(new MemoryHideTargetDto(HiddenMemoryKind.MEMORY, head.memoryKey, head.headline, null, null));
+            String label = head.kind == Kind.WEEK ? head.localStart + "/" + head.localEnd : head.headline;
+            targets.add(new MemoryHideTargetDto(HiddenMemoryKind.MEMORY, head.memoryKey, label, null, null));
         } else if (inferred != null && inferred.eventTarget != null) {
             String range = inferred.localStart + "/" + inferred.localEnd;
             targets.add(new MemoryHideTargetDto(HiddenMemoryKind.EVENT, inferred.eventTarget + "@" + range,
