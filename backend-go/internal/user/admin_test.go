@@ -25,7 +25,7 @@ func (f fixture) points(u *testkit.User, n int) {
 func TestAdministratorsListAccounts(t *testing.T) {
 	f := start(t)
 	admin, anna := f.Admin("root"), f.User("anna")
-	f.User("Ben_50%")
+	f.User("ben_50%") // small letters: whether capitals come first depends on the collation of the database
 	f.points(anna, 3)
 	f.Exec(`INSERT INTO user_oidc_connections (user_id, provider_name, external_user_id, linked_at) VALUES ($1, 'google', 'x', now())`, anna.ID)
 	emails := func(query string) (all []string) {
@@ -37,7 +37,7 @@ func TestAdministratorsListAccounts(t *testing.T) {
 		return append(all, fmt.Sprint(page["totalElements"], page["totalPages"]))
 	}
 	for query, want := range map[string][]string{
-		"sortBy=email&sortDirection=asc":                {"Ben_50%", "anna", "root", "3 1"},
+		"sortBy=email&sortDirection=asc":                {"anna", "ben_50%", "root", "3 1"},
 		"sortBy=active&size=2&page=1":                   {"", "3 2"},
 		"search=ANN":                                    {"anna", "1 1"},
 		"search=nobody":                                 {"0 0"},
