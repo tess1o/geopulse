@@ -120,7 +120,9 @@ jobs:
         run: |
           cd tests
           npm ci
-          npx playwright install --with-deps chromium
+          # Without --with-deps: the runner has the libraries of Chrome, and the rest is fonts from a package mirror that
+          # sometimes takes minutes. The tests run headless, which needs only the shell.
+          npx playwright install --only-shell chromium
 
       - name: Run E2E tests
         run: |
@@ -129,9 +131,9 @@ jobs:
             projects="${{ matrix.args }}"
           else
             # Playwright gives every shard the same number of tests, but those of the timeline editor take much longer.
-            # These are the numbers of tests per shard that take about the same time (measured 2026-12-29). When one
+            # These are the numbers of tests per shard that take about the same time (measured 2026-12-31 with Java and Go). When one
             # shard becomes much slower than the others, lower its number and raise the others.
-            export PWTEST_SHARD_WEIGHTS=188:215:174:37:139:167
+            export PWTEST_SHARD_WEIGHTS=203:239:145:31:168:135
             projects="--project=chromium --project=chromium-vector --project=chromium-timeline-vector --project=chromium-timeline-mobile ${{ matrix.args }}"
           fi
           npx playwright test $projects --reporter=blob,list
