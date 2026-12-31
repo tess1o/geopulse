@@ -11,6 +11,16 @@ on:
           - dev
           - prod
 
+      backend:
+        description: "Backend image"
+        required: true
+        type: choice
+        default: java-native
+        options:
+          - java-native
+          - java-jvm
+          - go
+
       version:
         description: "Production version, e.g. 1.37.2"
         required: false
@@ -49,6 +59,7 @@ jobs:
       - name: Validate input
         env:
           ENVIRONMENT: ${{ inputs.environment }}
+          BACKEND: ${{ inputs.backend }}
           VERSION: ${{ inputs.version }}
         run: |
           if [ "$ENVIRONMENT" = "prod" ] && [ -z "$VERSION" ]; then
@@ -56,22 +67,41 @@ jobs:
             exit 1
           fi
 
+          # The end of the image tag, see dev-build.yml and release.yml
+          case "$BACKEND" in
+            java-native) SUFFIX="native" ;;
+            java-jvm)    SUFFIX="jvm" ;;
+            go)          SUFFIX="go" ;;
+            *)
+              echo "Unknown backend: $BACKEND"
+              exit 1
+              ;;
+          esac
+          echo "BACKEND_SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
+
+          # Before anything changes on the server: releases up to 2.6.1 have no Go image
+          if [ "$ENVIRONMENT" = "prod" ]; then
+            docker buildx imagetools inspect "ghcr.io/tess1o/geopulse-backend:$VERSION-$SUFFIX"
+          fi
+
       - name: Deploy
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           VERSION: ${{ inputs.version }}
+        # VERSION is last because it can be empty, and ssh drops empty arguments
         run: |
           ssh "$VPS_USER@$VPS_HOST" \
-            bash -s -- "$ENVIRONMENT" "$VERSION" <<'EOF'
+            bash -s -- "$ENVIRONMENT" "$BACKEND_SUFFIX" "$VERSION" <<'EOF'
           set -euo pipefail
 
           ENVIRONMENT="${1:-}"
-          VERSION="${2:-}"
+          BACKEND_SUFFIX="${2:-}"
+          VERSION="${3:-}"
           
           case "$ENVIRONMENT" in
             dev)
               REMOTE_PATH="/srv/projects/dev/geopulse-dev"
-              COMPOSE_FILE=""
+              COMPOSE_FILE="docker-compose.yml"
               ;;
 
             prod)
@@ -93,6 +123,15 @@ jobs:
           echo "Deploying GeoPulse $ENVIRONMENT..."
 
           cd "$REMOTE_PATH"
+
+          echo "Setting the backend image..."
+
+          sed -i -E \
+            "s,^( *image: *(ghcr.io/)?tess1o/geopulse-backend:.*)-(native-compat|native|jvm|go) *$,\1-$BACKEND_SUFFIX," \
+            "$COMPOSE_FILE"
+
+          # Fails when the line does not look as expected
+          grep -E "^ *image: *(ghcr.io/)?tess1o/geopulse-backend:.*-$BACKEND_SUFFIX$" "$COMPOSE_FILE"
 
           if [ "$ENVIRONMENT" = "prod" ]; then
             echo "Updating GEOPULSE_VERSION..."
