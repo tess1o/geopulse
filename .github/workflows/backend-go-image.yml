@@ -1,0 +1,83 @@
+name: Go Backend Image
+
+# Builds the image of the Go backend for amd64 and arm64 and pushes it under the given tags.
+# Called by other workflows. The permissions are those of the caller; tags on ghcr.io need "packages: write".
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: >-
+          What the backend says its version is. For a release the plain number (2.7.0): with a suffix it never reports updates.
+          Without it, the last release and the commit: 2.6.1-dev.1a2b3c4-go
+        default: ''
+        type: string
+      tags:
+        description: 'Full image names, one per line'
+        required: true
+        type: string
+
+jobs:
+  image:
+    name: Build and Push
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Determine the version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          release=$(sed -n 's/^GEOPULSE_VERSION=//p' .env.example)
+          echo "version=${VERSION:-$release-dev.${GITHUB_SHA::7}-go}" | tee -a "$GITHUB_OUTPUT"
+
+      # Go compiles for both platforms on this machine. Only installing the packages of the arm64 image is emulated.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GitHub Container Registry
+        if: contains(inputs.tags, 'ghcr.io/')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # One image for all CPUs: Go needs no "compat" build for old ones or the Raspberry Pi (backend-go/README.md).
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: backend-go
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+          tags: ${{ inputs.tags }}
+          cache-from: type=gha,scope=backend-go
+          cache-to: type=gha,mode=max,scope=backend-go
+
+      # BuildKit leaves out the variant v8, which the other release images have for the Raspberry Pi 4.
+      - name: Annotate the arm64 manifest
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          set -euo pipefail
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            docker buildx imagetools inspect "$tag" --raw > index.json
+            jq '.manifests[] | select(.platform.architecture == "amd64")' index.json > amd64.json
+            jq '.manifests[] | select(.platform.architecture == "arm64") | .platform.variant = "v8"' index.json > arm64.json
+            docker buildx imagetools create -t "$tag" -f amd64.json -f arm64.json
+          done <<< "$TAGS"

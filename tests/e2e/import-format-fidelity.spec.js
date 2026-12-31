@@ -1,6 +1,7 @@
 import {test, expect} from '../fixtures/isolated-fixture.js';
 import {readFile} from 'node:fs/promises';
 import {api, createActor, pointRows, unwrap} from '../utils/ingestion-contracts.js';
+import {TestConfig} from '../config/test-config.js';
 import {GeocodingFactory} from '../utils/geocoding-factory.js';
 import {TestSetupHelper} from '../utils/test-setup-helper.js';
 
@@ -157,7 +158,7 @@ async function assertRoundTrip(fixtures, format, telemetry = null, knownNativeTe
   if (knownNativeTelemetryBug) {
     const withoutTelemetry = (points) => points.map(({telemetry, ...point}) => point);
     expect(withoutTelemetry(importedPoints)).toEqual(withoutTelemetry(expected));
-    test.fail(true, 'RawGpsDataDto/ExportDataMapper omit GPS telemetry from native archives');
+    test.fail(!TestConfig.IS_GO_BACKEND, 'RawGpsDataDto/ExportDataMapper omit GPS telemetry from native archives');
   }
   expect(importedPoints).toEqual(expected);
 }
@@ -172,7 +173,7 @@ test('OwnTracks round trip preserves non-null telemetry', async ({page, request,
   await assertRoundTrip({page, request, isolatedUsers, dbManager}, 'owntracks', {motion: 'walking', charging: false});
 });
 
-// Backend bug: RawGpsDataDto/ExportDataMapper omit telemetry; remove test.fail once native archives preserve it.
+// Bug of the Java backend: RawGpsDataDto/ExportDataMapper omit telemetry; remove test.fail once native archives preserve it.
 test('GeoPulse round trip preserves non-null telemetry', async ({page, request, isolatedUsers, dbManager}) => {
   await assertRoundTrip({page, request, isolatedUsers, dbManager}, 'geopulse', {motion: 'walking', charging: false}, true);
 });

@@ -1,0 +1,1021 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "queryTimeline",
+   "description": "Gets complete timeline with all stays and trips in chronological order. Use when listing specific events or detailed activity. Stay and trip ids can be passed to explainTimelineEvent.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getVisitedLocations",
+   "description": "Lists all places stayed at with timestamps. Use ONLY for listing specific places, NOT for counting. For counts use getStayStats.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getTripMovements",
+   "description": "Lists all individual trips with details. Use ONLY for listing specific trips, NOT for totals or distances. For aggregations use getTripStats.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getStayStats",
+   "description": "Calculates aggregated stay statistics: total time, visit counts, number of unique cities/locations/countries. Use for counting cities, comparing time spent, and statistical analysis grouped by location, city, country, day, week, or month.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "groupBy": {
+      "type": "string",
+      "description": "Group by: LOCATION_NAME, CITY, COUNTRY, DAY, WEEK, or MONTH",
+      "enum": [
+       "LOCATION_NAME",
+       "CITY",
+       "COUNTRY",
+       "DAY",
+       "WEEK",
+       "MONTH"
+      ]
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate",
+     "groupBy"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getTripStats",
+   "description": "Calculates aggregated trip statistics: total distance, duration, trip counts by transportation mode. Use for comparing walking vs driving, analyzing travel patterns grouped by movement type, origin, destination, day, week, or month.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "groupBy": {
+      "type": "string",
+      "description": "Group by: MOVEMENT_TYPE, ORIGIN_LOCATION_NAME, DESTINATION_LOCATION_NAME, DAY, WEEK, or MONTH",
+      "enum": [
+       "MOVEMENT_TYPE",
+       "ORIGIN_LOCATION_NAME",
+       "DESTINATION_LOCATION_NAME",
+       "DAY",
+       "WEEK",
+       "MONTH"
+      ]
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate",
+     "groupBy"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getRoutePatterns",
+   "description": "Analyzes route patterns: most common routes, unique route count, average/longest trip. Use for route frequency and travel diversity. NOT for transport modes or location visits.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD)"
+     },
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "targetScope": {
+      "type": "string",
+      "description": "Optional target scope. SELF (default) queries your timeline. FRIEND queries a friend's timeline.",
+      "enum": [
+       "SELF",
+       "FRIEND"
+      ]
+     },
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name). Required for FRIEND scope unless exactly one friend has shared timeline access."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listAccessibleTimelineFriends",
+   "description": "Lists friends who granted timeline access. Use this before FRIEND-scoped timeline queries to pick a valid email/full name.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listAccessibleLiveFriends",
+   "description": "Lists friends who granted live location access. Use this before asking where a friend is right now.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getFriendLiveLocation",
+   "description": "Gets the latest known live location for one friend, including timestamp, recency fields (secondsAgo/liveNow/stale), and coordinates. If targetUser is omitted and exactly one friend shared live location, that friend is selected automatically.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "targetUser": {
+      "type": "string",
+      "description": "Optional friend identifier (email or full name)."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getTodayDate",
+   "description": "Returns today's date with year. Call this first when user mentions relative dates like 'this month', 'last week', 'yesterday', or 'this year'.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getCurrentStatus",
+   "description": "Gets what the user is doing right now (STAY, TRIP, DATA_GAP, UNKNOWN or NO_DATA) with the current place or trip, the latest GPS point and today's totals.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "searchVisitedPlaces",
+   "description": "Searches visited places, cities and countries by name. Use it to resolve a name to the type and id that getPlaceDetails and getPlaceVisits need, or to the exact city/country name.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Name to search for, at least 2 characters."
+     },
+     "type": {
+      "type": "string",
+      "description": "Only PLACE, CITY or COUNTRY results. Defaults to all.",
+      "enum": [
+       "PLACE",
+       "CITY",
+       "COUNTRY"
+      ]
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getPlaceDetails",
+   "description": "Gets a place with its visit statistics: total visits, visits this week/month/year, total and average time spent, first and last visit.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "description": "Place category from searchVisitedPlaces.",
+      "enum": [
+       "favorite",
+       "geocoding"
+      ]
+     },
+     "id": {
+      "type": "integer",
+      "description": "Place id from searchVisitedPlaces."
+     }
+    },
+    "required": [
+     "type",
+     "id"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getPlaceVisits",
+   "description": "Lists the individual stays at a place, one page at a time, newest first by default.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "description": "Place category from searchVisitedPlaces.",
+      "enum": [
+       "favorite",
+       "geocoding"
+      ]
+     },
+     "id": {
+      "type": "integer",
+      "description": "Place id from searchVisitedPlaces."
+     },
+     "page": {
+      "type": "integer",
+      "description": "Page number starting at 0. Defaults to 0."
+     },
+     "size": {
+      "type": "integer",
+      "description": "Page size, up to 100. Defaults to 20."
+     },
+     "sortBy": {
+      "type": "string",
+      "description": "Defaults to TIMESTAMP.",
+      "enum": [
+       "TIMESTAMP",
+       "STAYDURATION"
+      ]
+     },
+     "sortDirection": {
+      "type": "string",
+      "description": "Defaults to DESC.",
+      "enum": [
+       "ASC",
+       "DESC"
+      ]
+     }
+    },
+    "required": [
+     "type",
+     "id"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listVisitedCities",
+   "description": "Lists every city the user has stayed in with visit counts and time spent, most time first. Covers all history.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "description": "Maximum cities to return, up to 500. Defaults to 100."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listVisitedCountries",
+   "description": "Lists every country the user has stayed in with visit counts, time spent and number of cities, most time first. Covers all history.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "description": "Maximum countries to return, up to 500. Defaults to 100."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getCityDetails",
+   "description": "Gets statistics for a city across all history: visits, time spent, first and last visit, and its most visited places.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Exact city name as returned by listVisitedCities or searchVisitedPlaces."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getCountryDetails",
+   "description": "Gets statistics for a country across all history: visits, time spent, first and last visit, its cities and most visited places.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Exact country name as returned by listVisitedCountries or searchVisitedPlaces."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listFavoritePlaces",
+   "description": "Lists the user's favorite places (points) and areas, such as Home or Work, with their ids, coordinates, city and country. A place that changed over time has several versions sharing a historyId, each with the period it applies to (validFrom inclusive, validUntil exclusive, absent when unbounded) and its status now (ACTIVE, PAST or SCHEDULED); visits are named after the version that applied when they started.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getPeriodDigest",
+   "description": "Gets the digest of a calendar month or year in the user's timezone: key metrics, comparison with the previous period, highlights, top places and milestones. Prefer it for month or year summaries.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "year": {
+      "type": "integer",
+      "description": "Year, 2000 to 2100."
+     },
+     "month": {
+      "type": "integer",
+      "description": "Month 1 to 12. Omit for the whole year."
+     }
+    },
+    "required": [
+     "year"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getStatistics",
+   "description": "Gets movement statistics for any date range: total distance, time moving, daily average distance, average speed, unique places, most active day, top places and frequent routes.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD), inclusive"
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getJourneyInsights",
+   "description": "Gets lifetime insights from all of the user's data: countries and cities, time patterns, distance traveled, weather and achievements.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getCoverageSummary",
+   "description": "Gets how much area the user has explored: number of grid cells visited and covered area in km². Only works when coverage is enabled for the user.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "gridMeters": {
+      "type": "integer",
+      "description": "Grid cell size in meters: 20, 50, 250, 1000, 5000, 20000 or 40000. Defaults to 50."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "searchTimeline",
+   "description": "Finds days in the authenticated user's timeline by what happened. Search text in place names, visit names, notes and labels. Filter by place, stay duration, trip type, trip distance and duration, labels, notes, weather and photos. Resolve place names with searchVisitedPlaces and labels with listTimelineLabels first to get IDs. Dates use the user's profile timezone. There is no HIKE type. Use WALK with a minimum distance. Use queryTimeline, searchNotes, searchPhotos or getWeather for details.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "object",
+      "description": "All filters are optional and combine with AND per day. An empty object lists days with timeline data.",
+      "properties": {
+       "hasNote": {
+        "description": "True for days with local notes, false for days without local notes.",
+        "type": "boolean"
+       },
+       "photos": {
+        "type": "object",
+        "description": "Requires the user's Immich integration.",
+        "properties": {
+         "text": {
+          "description": "Approximate smart search over the user's Immich photos (1–200 characters).",
+          "type": "string"
+         },
+         "hasPhotos": {
+          "description": "True for days with the user's own photos, false for days without. Do not combine false with text.",
+          "type": "boolean"
+         }
+        },
+        "additionalProperties": false
+       },
+       "fromDate": {
+        "description": "Start date (YYYY-MM-DD), inclusive.",
+        "type": "string"
+       },
+       "text": {
+        "description": "Literal case-insensitive substring in places, visits, notes or labels (1–200 characters).",
+        "type": "string"
+       },
+       "weather": {
+        "type": "object",
+        "description": "Weather recorded that day. Temperature bounds must hold on one sample.",
+        "properties": {
+         "conditions": {
+          "items": {
+           "description": "Weather condition.",
+           "type": "string",
+           "enum": [
+            "SUNNY",
+            "PARTLY_CLOUDY",
+            "CLOUDY",
+            "RAIN",
+            "SNOW"
+           ]
+          },
+          "description": "Match any of these. RAIN and SNOW: one sample recorded it, within the temperature bounds. SUNNY, PARTLY_CLOUDY, CLOUDY: most of the day's daylight samples had that sky.",
+          "type": "array"
+         },
+         "minTempC": {
+          "description": "Minimum temperature in Celsius.",
+          "type": "number"
+         },
+         "maxTempC": {
+          "description": "Maximum temperature in Celsius.",
+          "type": "number"
+         }
+        },
+        "additionalProperties": false
+       },
+       "stay": {
+        "type": "object",
+        "description": "Stay requirements apply to the same stay as the place filter when both are used.",
+        "properties": {
+         "minDurationSeconds": {
+          "description": "Minimum stay duration in seconds.",
+          "type": "integer"
+         }
+        },
+        "additionalProperties": false
+       },
+       "version": {
+        "description": "Query version. Defaults to 1.",
+        "type": "integer",
+        "enum": [
+         1
+        ]
+       },
+       "labelIds": {
+        "items": {
+         "description": "ID from listTimelineLabels.",
+         "type": "integer"
+        },
+        "description": "Match any of these timeline label IDs.",
+        "type": "array"
+       },
+       "toDate": {
+        "description": "End date (YYYY-MM-DD), inclusive.",
+        "type": "string"
+       },
+       "places": {
+        "items": {
+         "type": "object",
+         "description": "One place filter.",
+         "properties": {
+          "id": {
+           "description": "Required for FAVORITE and GEOCODING.",
+           "type": "integer"
+          },
+          "type": {
+           "description": "Place type.",
+           "type": "string",
+           "enum": [
+            "FAVORITE",
+            "GEOCODING",
+            "CITY",
+            "COUNTRY"
+           ]
+          },
+          "country": {
+           "description": "Optional country to disambiguate a CITY.",
+           "type": "string"
+          },
+          "name": {
+           "description": "Exact name required for CITY and COUNTRY.",
+           "type": "string"
+          }
+         },
+         "additionalProperties": false,
+         "required": [
+          "type"
+         ]
+        },
+        "description": "Match a stay at any of these places.",
+        "type": "array"
+       },
+       "trip": {
+        "type": "object",
+        "description": "All constraints must match the same trip.",
+        "properties": {
+         "types": {
+          "items": {
+           "description": "Trip type.",
+           "type": "string",
+           "enum": [
+            "WALK",
+            "BICYCLE",
+            "RUNNING",
+            "CAR",
+            "MOTORCYCLE",
+            "PUBLIC_TRANSPORT",
+            "TRAIN",
+            "FLIGHT",
+            "BOAT",
+            "UNKNOWN"
+           ]
+          },
+          "description": "Match any of these trip types. For hikes, use WALK and a minimum distance.",
+          "type": "array"
+         },
+         "minDurationSeconds": {
+          "description": "Minimum trip duration in seconds.",
+          "type": "integer"
+         },
+         "minDistanceMeters": {
+          "description": "Minimum trip distance in meters.",
+          "type": "integer"
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false
+     },
+     "cursor": {
+      "description": "Use nextCursor or retryCursor with the same query.",
+      "type": "string"
+     },
+     "limit": {
+      "default": 10,
+      "type": "integer",
+      "maximum": 20,
+      "description": "Maximum days to return per call.",
+      "minimum": 1
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listTrips",
+   "description": "Lists the user's planned trips (owned or shared with them) with dates, status and notes.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "description": "Only trips with this status. Defaults to all.",
+      "enum": [
+       "UNPLANNED",
+       "UPCOMING",
+       "ACTIVE",
+       "COMPLETED",
+       "CANCELLED"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getTripDetails",
+   "description": "Gets a planned trip with its totals (plan items visited, stays, distance, time moving) and its plan items in order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "tripId": {
+      "type": "integer",
+      "description": "Trip id from listTrips."
+     }
+    },
+    "required": [
+     "tripId"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listTimelineLabels",
+   "description": "Lists the user's named timeline periods (for example 'Japan 2025') with start and end times. Use it to turn a named period into a date range.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Only labels overlapping this start date (YYYY-MM-DD). Use with endDate."
+     },
+     "endDate": {
+      "type": "string",
+      "description": "Only labels overlapping this end date (YYYY-MM-DD). Use with startDate."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "searchNotes",
+   "description": "Searches the user's notes, from GeoPulse and the connected Memos server, by date range and optionally near a location.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD). Defaults to the earliest data."
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD), inclusive. Defaults to today."
+     },
+     "latitude": {
+      "type": "number",
+      "description": "Latitude of a search center. Use with longitude and radiusMeters."
+     },
+     "longitude": {
+      "type": "number",
+      "description": "Longitude of a search center."
+     },
+     "radiusMeters": {
+      "type": "number",
+      "description": "Search radius in meters."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Maximum notes, up to 200. Defaults to 50."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "searchPhotos",
+   "description": "Searches the user's Immich photo library for photos taken in a date range, optionally near a location or in a city or country. Returns photo metadata only. Requires the Immich integration.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD), inclusive"
+     },
+     "latitude": {
+      "type": "number",
+      "description": "Latitude of a search center. Use with longitude and radiusMeters."
+     },
+     "longitude": {
+      "type": "number",
+      "description": "Longitude of a search center."
+     },
+     "radiusMeters": {
+      "type": "number",
+      "description": "Search radius in meters."
+     },
+     "city": {
+      "type": "string",
+      "description": "Only photos Immich places in this city."
+     },
+     "country": {
+      "type": "string",
+      "description": "Only photos Immich places in this country."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Maximum photos, up to 200. Defaults to 50."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getWeather",
+   "description": "Gets the weather recorded along the user's GPS data in a date range, optionally near a location: temperature, precipitation, wind, cloud cover. Requires the weather integration.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)"
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD), inclusive"
+     },
+     "latitude": {
+      "type": "number",
+      "description": "Latitude of a search center. Use with longitude and radiusKm."
+     },
+     "longitude": {
+      "type": "number",
+      "description": "Longitude of a search center."
+     },
+     "radiusKm": {
+      "type": "number",
+      "description": "Search radius in kilometers."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Maximum samples, up to 500, spread evenly over the range. Defaults to 100."
+     }
+    },
+    "required": [
+     "startDate",
+     "endDate"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "listGeofenceEvents",
+   "description": "Lists geofence enter/leave events from the user's geofence rules, newest first.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "description": "Start date (YYYY-MM-DD)."
+     },
+     "endDate": {
+      "type": "string",
+      "description": "End date (YYYY-MM-DD), inclusive."
+     },
+     "eventType": {
+      "type": "string",
+      "description": "Only ENTER or LEAVE events.",
+      "enum": [
+       "ENTER",
+       "LEAVE"
+      ]
+     },
+     "unreadOnly": {
+      "type": "boolean",
+      "description": "Only events not marked as seen. Defaults to false."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Maximum events, up to 200. Defaults to 25."
+     }
+    }
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "explainTimelineEvent",
+   "description": "Explains why the timeline engine created a stay, trip or data gap as it is: recorded reasons, the deciding GPS points, points left out for accuracy, and relevant settings.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "description": "Event kind.",
+      "enum": [
+       "STAY",
+       "TRIP",
+       "DATA_GAP"
+      ]
+     },
+     "id": {
+      "type": "integer",
+      "description": "Event id, as returned by queryTimeline, getVisitedLocations or getTripMovements."
+     }
+    },
+    "required": [
+     "kind",
+     "id"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "getGpsStatus",
+   "description": "Checks whether GPS data is still arriving: when the latest point was recorded and received, its age, source and device, and the total number of points.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ }
+]

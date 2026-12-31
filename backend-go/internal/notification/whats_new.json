@@ -1,0 +1,307 @@
+[
+  {
+    "version": "2.6.1",
+    "title": "GeoPulse 2.6.1",
+    "highlights": [
+      "Fixes five security issues in API token scopes, data import, OIDC account linking and the Immich, Memos and AI integrations. Upgrading is recommended for all installations",
+      "API tokens are limited to their scopes on every request. A token with limited scopes can no longer create a token with full access",
+      "GeoPulse exports no longer include friends and sharing permissions, and imports skip them. After moving to a new server, add friends again and choose what to share",
+      "When you link a new sign-in provider by verifying with one you already use, you must sign in with the same account at that provider",
+      "Immich, Memos and AI server addresses that point to cloud metadata endpoints are refused. Servers on your LAN, in Docker or on localhost still work",
+      "Coverage Explorer draws coverage as map tiles and shows every explored cell in view. Choose Less, Auto or More detail instead of a fixed grid size",
+      "Large GPS imports finish much faster when other users already have data. With Boat trips on, GPS uploads and timeline generation no longer wait for the background water check",
+      "Imported stays at the same spot now share one place instead of each getting its own, so visit counts and place search are correct without regenerating the timeline",
+      "Rewind's monthly heatmap now loads quickly for months with many GPS points and no longer slows down the database",
+      "Immich album filters now work with Immich 3.x and 4.x in share links and photo imports. Album filters need Immich 1.135 or later",
+      "Fixed Rewind PDF export on the native backend image, including embedded Immich photos",
+      "The account linking prompt appears again when an OIDC sign-in matches the email of an existing account"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.6.1"
+  },
+  {
+    "version": "2.6.0",
+    "title": "GeoPulse 2.6.0",
+    "highlights": [
+      "Favorites can now have different names, locations and boundaries over time. Manage past and scheduled periods, and choose whether a timeline rename applies to one visit, from that visit onward, or to all visits in the selected period",
+      "Timeline & Map adds a summary, activity filters, and search by place or movement type",
+      "New Cinematic Rewind brings your trips and destinations to life on an animated map, with optional Immich photos. Open Menu → Rewind, choose a month or year, and press play",
+      "Fill untracked days with stays from your own geotagged Immich photos. Choose albums and dates, preview the stays, and remove imported stays separately from tracked GPS data",
+      "Coverage now builds month by month. Turn it off to stop a build and turn it back on to resume. Existing coverage rebuilds once after the upgrade, and GPS imports can finish while coverage updates in the background",
+      "Geocoding supports a SOCKS5 proxy for built-in and custom providers. Fixed background reverse geocoding when a custom provider is configured",
+      "Admins can preview and purge unused shared geocoding entries while keeping private customizations and entries still used by stays or timeline corrections",
+      "Public links now honor the share's date range and album for Immich photos. Shared geocoding results are limited to users whose timeline uses them, and account emails are matched case-insensitively",
+      "Friends who can see only your live location now get just your recent trail on the Friends map. Your earlier GPS history stays visible only to friends you share your timeline with",
+      "The AI Assistant requires an explicit model selection, supports optional reasoning effort, and shows clearer errors when a model is missing or unavailable",
+      "Restored uploaded avatars after upgrades from 1.x"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.6.0"
+  },
+  {
+    "version": "2.5.1",
+    "title": "GeoPulse 2.5.1",
+    "highlights": [
+      "Fixed a 2.5.0 upgrade failure where coverage data for users that no longer exist could stop the backend from starting"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.5.1"
+  },
+  {
+    "version": "2.5.0",
+    "title": "GeoPulse 2.5.0",
+    "highlights": [
+      "GeoPulse is now available in Simplified Chinese, alongside English, Ukrainian, German and Dutch",
+      "Lower memory use during timeline generation and while idle, with fewer background database queries",
+      "Statistics, heatmaps and other map queries are faster now that GeoPulse turns off PostgreSQL JIT compilation on its own connections",
+      "Faster coverage processing and Coverage Explorer map loading. In Auto grid mode, views with too many cells switch to a coarser grid instead of showing partial coverage",
+      "Improved Timeline Jobs page with processing steps, timings, memory usage, correction results and diagnostics you can copy for support",
+      "Favorite additions, removals and area changes now reliably update your timeline; name-only bulk edits avoid unnecessary regeneration",
+      "Overlapping favorite areas now consistently use the smallest area containing the location",
+      "Fixed repeated timeline regeneration when GPS points arrive during a rebuild, and made correction updates safer when jobs overlap",
+      "Corrected stay locations near the International Date Line, with faster and more accurate nearest-city and timezone lookups, including Immich location matching",
+      "OIDC sign-in now supports private certificate authorities through a custom PEM certificate file",
+      "Admin account deletion now runs in the background with progress and retry controls, avoiding long waits for large accounts",
+      "New FAQ shortcuts on the Help page and guidance for memory tuning and troubleshooting",
+      "OwnTracks and GPSLogger requests with an empty body are now accepted and ignored instead of failing with a server error"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.5.0"
+  },
+  {
+    "version": "2.4.0",
+    "title": "GeoPulse 2.4.0",
+    "highlights": [
+      "Improved timeline editing: rebuild intervals, edit trip routes, name one-off places, and manage chained corrections with clearer undo/redo history",
+      "New GPS time picker: use recorded points to choose activity times, locations and route points",
+      "Faster correction previews and updates by rebuilding only the affected period when possible",
+      "Clearer backup controls, separate password setup, temporary downloads, and better progress reporting",
+      "Statistics and charts now follow your profile timezone",
+      "Fixed favorites replacement imports, including removed and resized areas. Replacement mode replaces all favorites when included",
+      "Pan and pinch to zoom while drawing favorite polygons",
+      "Fixed Dawarich tracking without altitude and corrected GPS accuracy handling"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.4.0"
+  },
+  {
+    "version": "2.3.0",
+    "title": "GeoPulse 2.3.0",
+    "highlights": [
+      "Favorite areas can now have any shape, instead of being limited to rectangles",
+      "Bulk mode in Favorites now includes deletions, so additions, edits and removals can be reviewed and saved together with one timeline regeneration",
+      "GeoPulse is now available in Dutch, alongside English, Ukrainian and German",
+      "Fixed oversized geocoding cache areas assigning the same place name to unrelated locations. The upgrade also clears previously cached oversized areas",
+      "Add a stop now accepts valid stays close to a trip's start or end, preserving short trip segments on either side",
+      "Zero-duration transitions are now identified as unrecorded movement with unknown duration and estimated distance. You can change their transport type, set times or dismiss them",
+      "Add Missing Activity now lets you inspect individual GPS samples within a group, match timestamps to map positions and use their exact times, including seconds",
+      "Insert a trip into a forced stay, including a stay converted from an old data gap, while keeping the remaining time at the original place. Undo restores the original stay",
+      "Merge trips successively or merge compatible events after correcting stay times. Earlier corrections are preserved, and conflicts are reported during review",
+      "Fixed Rename location everywhere for manually added stays linked to a saved place. Unlinked stays now explain why a global rename is unavailable, and place renames are retained when timeline edits replay",
+      "Corrected the Dawarich Server URL shown in Location Sources to /api/dawarich and clarified connection checks in the setup guide"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.3.0"
+  },
+  {
+    "version": "2.2.1",
+    "title": "GeoPulse 2.2.1",
+    "highlights": [
+      "Fixed an upgrade failure in 2.2.0 where a manual transport-type correction with an empty time range could stop the database migration and leave the backend restarting",
+      "The upgrade now repairs these corrections automatically: the trip duration is restored where possible, and corrections that can no longer be applied are skipped",
+      "Saved corrections with an unknown transport type or a blank visit label no longer interrupt timeline rebuilding"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.2.1"
+  },
+  {
+    "version": "2.2.0",
+    "title": "GeoPulse 2.2.0",
+    "highlights": [
+      "GeoPulse is now available in German, alongside English and Ukrainian",
+      "Faster timeline loading and lower memory use during timeline generation, with improvements for large GPS histories, map paths, map matching and statistics",
+      "Expanded timeline editing: change visit locations, visit labels, times and transport types; split visits, add missed stops, merge compatible visits or trips, and remove incorrect events. Review structural changes before saving",
+      "New Add missing activity flow on Timeline & Map and in Trip Workspace: fill missing time with one or more visits or trips, choose places on the map, and enter times or use recorded GPS timestamps. Recorded GPS data stays unchanged",
+      "Choose the correct place from a provider's results when reconciling a single location in Geocoding Management. Review address details and distance from the recorded coordinates before saving",
+      "New \"Show Unknown Activity\" setting in Profile -> Timeline Display: hide gap cards and dates without recorded visits or trips without changing your timeline data",
+      "Walking trips are less likely to be mistaken for running when GPS position jumps inflate the calculated distance",
+      "Memos now automatically detects the supported API path, improving compatibility across Memos versions",
+      "Fixed Admin settings backup restore when the application log level is inherited from deployment settings"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.2.0"
+  },
+  {
+    "version": "2.1.1",
+    "title": "GeoPulse 2.1.1",
+    "highlights": [
+      "Color paths by day: on multi-day ranges each day can get its own path color, matching the dots on the timeline day headers. Turn it on with the calendar button on the map or in Profile -> Appearance, with four palettes to choose from",
+      "Show only one day on the map from a timeline day header; the other days fade out until you choose \"Show all days\"",
+      "Maps now show a distance scale bar in kilometers or miles. It can be turned off in Profile -> Appearance",
+      "New MCP tab in Connected Apps with the server URL, one-click read-only token, and ready-to-copy setup for Claude Desktop, Claude Code and other clients",
+      "Boat trips with sparse GPS points near the shore are no longer misclassified as land trips",
+      "Manual trip type corrections are now matched by time after a timeline regeneration, so they are kept even when the trip starts or ends at a slightly different point. The GEOPULSE_TIMELINE_TRIP_MOVEMENT_OVERRIDE_* settings were removed",
+      "Fixed timeline regeneration campaigns that could stay unfinished after a backend restart and hold back the real-time timeline. The Admin page now also shows running and retrying users",
+      "Dark mode fixes on City, Country, Technical Data and Timeline Job pages"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.1.1"
+  },
+  {
+    "version": "2.1.0",
+    "title": "GeoPulse 2.1.0",
+    "highlights": [
+      "Timeline explanations: every stay, trip and data gap has a \"Why?\" view with its GPS points on a map and the steps that decided where it starts and ends",
+      "Local days when you travel: with \"Local time at each place\", the Timeline now splits days at local midnight wherever you were, including trips across time zones",
+      "MCP server and AI Assistant: 22 new read-only tools for your current status, visited places, digests and statistics, planned trips, notes, photos, weather, geofence events and timeline explanations",
+      "GPS Data page: edit several points, review the pending changes and apply them together with one timeline regeneration",
+      "More accurate stays and trips: stops recorded with only a few GPS points are recognized, stays inside a favorite area are no longer split, and short bursts of bad speed readings are ignored",
+      "Flights: optional minimum distance, peak speed threshold down to 150 km/h for light aircraft, and opt-in altitude-based detection for gliders and balloons",
+      "Boat trips are detected more reliably when the tracker mixes in inaccurate network fixes",
+      "The stay speed threshold is now a real km/h value. Existing settings are converted automatically; a customized GEOPULSE_TIMELINE_STAYPOINT_VELOCITY_THRESHOLD must be multiplied by 3.6",
+      "Removed the Minimum Accuracy Ratio stay setting, which never took effect",
+      "Data Export / Import: drag and drop files, leave the page while a job runs, and get a notification when your export is ready or your import has finished",
+      "New tooling makes it easier to contribute a translation",
+      "Reworked debug export for bug reports: describe the problem, include your current timeline, and see on import whether the timeline was reproduced"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.1.0"
+  },
+  {
+    "version": "2.0.0",
+    "title": "GeoPulse 2.0.0",
+    "highlights": [
+      "REST API fully reimplemented under /api/v1 with consistent endpoints, request/response schemas and structured error responses",
+      "Localization support: GeoPulse is now available in English and Ukrainian, with more languages to come",
+      "Refreshed UI across almost every page, backed by a global CSS and theming cleanup with consistent dark mode",
+      "New account menu behind your avatar in the top bar: profile, timeline preferences, theme, language and logout now live there, and the side menu is shorter",
+      "Timeline map: 3D map support and customizable map appearance, including path and highlighted path colors",
+      "New Timeline time zone setting: show times in your profile timezone or in the local time at each place you visited",
+      "Trip Plans: place discovery with photos, per-stop travel mode with routed legs, and a reworked Trip Workspace",
+      "Added Public Transport trip type and the option to disable map matching for specific trip types",
+      "New notifications for new releases, missing GPS data, ready Rewinds and backups",
+      "Shared links: auto-refresh and auto-follow, Immich photos with album restriction",
+      "New GeoPulse integration for Home Assistant: forwards your trackers to GeoPulse and brings your current stay or trip, today's totals, friends and geofence events into Home Assistant",
+      "API tokens now have scopes (read, write, GPS ingest, export, import) with presets for common uses. Existing tokens keep full access",
+      "Location Sources cards show when data was last received and why the last point was skipped",
+      "Period Tags are renamed to Timeline Labels",
+      "Sign-in sessions are now stored on the server: signing out, changing your password or disabling a user ends sessions right away. Everyone signs in once after the upgrade",
+      "OIDC single logout: signing out of your identity provider (for example Authentik or Keycloak) also signs you out of GeoPulse, and signing out of GeoPulse can sign you out of the provider",
+      "Better observability: structured JSON logs, request IDs and log level changes from the Admin panel",
+      "Upgraded to Quarkus 3.40 LTS, with many internal fixes and improvements",
+      "Upgraded nginx, Vite and many frontend libraries to latest stable versions",
+      "Added optional upgrade to Postgres 18"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v2.0.0"
+  },
+  {
+    "version": "1.39.0",
+    "title": "GeoPulse 1.39.0",
+    "highlights": [
+      "Added MCP server support for read-only access to timelines, stays, trips, route statistics, and shared friend data",
+      "Added manual trip splitting to insert a missed stay and retain it during timeline regeneration",
+      "Added Panoramax street-level imagery integration for timeline maps",
+      "Collapsed map controls into a \"More...\" menu on mobile devices",
+      "Fixed map matching for ongoing trips",
+      "Updated documentation for MCP, Panoramax, and manual trip splitting"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.39.0"
+  },
+  {
+    "version": "1.38.1",
+    "title": "GeoPulse 1.38.1",
+    "highlights": [
+      "Fixed regression from release 1.38.0 related to Reverse Geocoding reconciliation UI"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.38.1"
+  },
+  {
+    "version": "1.38.0",
+    "title": "GeoPulse 1.38.0",
+    "highlights": [
+      "Added Map Matching functionality with Valhalla integration",
+      "Added System Backup and Restore from Admin UI",
+      "Shared live or timeline page can be fully embedded to other websites",
+      "Allow to add Custom Reverse Geocoding providers with Nominatim or Photon compatible API",
+      "Fixed MultiPoint GeoJSON support to match Colota implementation"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.38.0"
+  },
+  {
+    "version": "1.37.1",
+    "title": "GeoPulse 1.37.1",
+    "highlights": [
+      "Added separate distance and temperature unit preferences",
+      "Added GeoJSON MultiPoint import support",
+      "Improved Timeline context menus on mobile",
+      "Added Helm configuration for backend deployment strategy",
+      "Fixed TinyAuth/OIDC login and account-linking behavior"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.37.1"
+  },
+  {
+    "version": "1.37.0",
+    "title": "GeoPulse 1.37.0",
+    "highlights": [
+      "Added \"Show GPS Points\" context menu on Stays and Trips",
+      "Added \"Was I here?\" context menu on Timeline map to find all visits to any place on the map",
+      "Added Pirate Weather provider",
+      "Optimized Weather internal implementation",
+      "Improved Immich Photo Viewer and Gallery",
+      "Fixed highlighted trip popup to respect metric units",
+      "Updated Unraid documentation"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.37.0"
+  },
+  {
+    "version": "1.36.3",
+    "title": "GeoPulse 1.36.3",
+    "highlights": [
+      "Added support for DEMO mode. Stay tuned, public demo instance will be provided soon",
+      "UI improvements on mobile devices",
+      "Added option to use encryption secret for OwnTracks messages so GeoPulse can decrtypt the messages encypted by OwnTracks",
+      "Increased max allowed speed for bicycles from 50 to 80 km/h"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.36.3"
+  },
+  {
+    "version": "1.36.2",
+    "title": "GeoPulse 1.36.2",
+    "highlights": [
+      "Fixed Memos integration for latest Memos instances - breaking change by Memos",
+      "Fixed Immich UI saving issue",
+      "Fixed stale UI cache issues after deployment",
+      "Added instructions for unRAID",
+      "Improved Weather integration to reduce CPU usage",
+      "Adjusted OwnTracks export and import formats to support ocat tool",
+      "Added long press (right click alternative) on mobile on Timeline cards",
+      "Documentation improvements"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.36.2"
+  },
+  {
+    "version": "1.36.1",
+    "title": "GeoPulse 1.36.1",
+    "highlights": [
+      "Emergency fix for GPS integration REST endpoints returning 404 in 1.36.0 Docker and native deployments",
+      "Restored OwnTracks, Colota, GPS Logger, Traccar, Home Assistant, and Overland ingestion endpoints"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.36.1"
+  },
+  {
+    "version": "1.36.0",
+    "title": "GeoPulse 1.36.0",
+    "highlights": [
+      "Added Weather integration with Timeline, map, Journey Insights, badges, admin status, and Open-Meteo configuration",
+      "Ongoing weather is captured by default; historical weather requires GEOPULSE_WEATHER_BACKFILL_ENABLED=true or Admin panel opt-in",
+      "Added Notes integration with GeoPulse notes and Memos sync on Timeline, maps, place details, and shared timelines",
+      "Set up Memos from Menu -> Profile -> Notes with server URL, API key, default save destination, visibility, cache, and tag filters",
+      "Kubernetes Helm deployments now support Gateway API HTTPRoute, extra environment variables, and extra volume mounts",
+      "Improved large exports, coverage processing, and water-aware timeline regeneration performance",
+      "Fixed map zoom and navigation edge cases, Trip Workspace interactions, City/Country visit links, and Immich US country matching",
+      "Other UI and performance improvements"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.36.0"
+  },
+  {
+    "version": "1.35.1",
+    "title": "GeoPulse 1.35.1",
+    "highlights": [
+      "Added Pull To Refresh functionality to PWA on GPS Data page",
+      "Raw GPS points map layer now respects GPS accuracy settings",
+      "Added separate transaction timeout for Import process, so very long import sessions will not fail due to timeout",
+      "Various UI fixes on GPS Data page"
+    ],
+    "releaseUrl": "https://github.com/tess1o/geopulse/releases/tag/v1.35.1"
+  }
+]

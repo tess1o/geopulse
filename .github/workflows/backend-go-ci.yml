@@ -1,0 +1,110 @@
+name: Go Backend CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'backend-go/**'
+      - '!backend-go/**.md'
+      - '.github/workflows/backend-go-ci.yml'
+  # Until the Go backend has a pull request of its own
+  push:
+    branches:
+      - tess1o/go-backend
+    paths:
+      - 'backend-go/**'
+      - '!backend-go/**.md'
+      - '.github/workflows/backend-go-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend-go
+
+jobs:
+  build:
+    name: Build and Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
+
+      - name: Check formatting and run go vet
+        run: make check-code
+
+      # Without GOAMD64 and GOARM64 Go builds for every 64-bit CPU, also old ones and the Raspberry Pi 3 and 4.
+      - name: Build for linux/amd64
+        run: make build GOOS=linux GOARCH=amd64
+
+      - name: Build for linux/arm64
+        run: make build GOOS=linux GOARCH=arm64
+
+      - name: Check the map of ported Java tests
+        run: make check-map
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
+
+      # The tests of backups skip themselves without pg_dump and pg_restore of this version.
+      - name: Install the PostgreSQL 18 client
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
+
+      # They start PostgreSQL and an MQTT broker in Docker themselves.
+      - name: Run all tests
+        run: make test
+
+  drop-in:
+    name: Drop-in Replacement
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend-go
+          load: true
+          tags: geopulse-backend-go:ci
+          cache-from: type=gha,scope=backend-go
+
+      # docker-compose.yml of the users with the released Java image, then with only the image changed
+      - name: Replace the released Java image
+        run: parity/dropin.sh geopulse-backend-go:ci

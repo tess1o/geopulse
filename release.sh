@@ -47,6 +47,14 @@ if ! grep -Eq "\"version\"[[:space:]]*:[[:space:]]*\"$NEW_VERSION\"" "$WHATS_NEW
 fi
 
 echo -e "${GREEN}✅ Found release notes entry for $NEW_VERSION${NC}"
+
+# Users can change between the Java and the Go backend of a release only if both have the same database migrations
+if ! diff -r backend/src/main/resources/db/migration backend-go/internal/migrate/sql; then
+  echo -e "${RED}❌ Error: The database migrations of the Java and the Go backend differ${NC}"
+  echo "Run 'make -C backend-go migrations', port what the Go code needs for them, and run its tests."
+  exit 1
+fi
+echo -e "${GREEN}✅ The Java and the Go backend have the same database migrations${NC}"
 echo ""
 
 # Check for uncommitted changes
@@ -72,6 +80,8 @@ fi
 # Step 2: Update version
 echo -e "${GREEN}📝 Step 2/5: Updating version files...${NC}"
 ./update_version.sh "$NEW_VERSION"
+# The Go backend gets its version when it is built, but has its own copy of the release notes
+make --no-print-directory -C backend-go whats-new
 echo ""
 
 # Step 3: Generate OpenAPI specs

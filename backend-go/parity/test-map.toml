@@ -1,0 +1,3370 @@
+# Java test classes and the Go tests that prove the same. Kept by parity/test-map.py, which explains the fields.
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.BackupDownloadFilesTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/journal_test.go", "internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.BackupEnvelopeTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/envelope_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.NativeBackupIntegrationTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go", "internal/backup/gaps_test.go", "internal/backup/cutover_test.go", "parity/backup.py", "parity/backup_versions.py"]
+reason = "Java's check of the two renames only shows that PostgreSQL rolls back a transaction; Go renames both in one."
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.PgToolsTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/envelope_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.RestoreJournalTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/journal_test.go", "internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.backup.RestoreStateTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/journal_test.go", "internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.deletion.UserDeletionIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/admin_test.go", "internal/user/deletion_test.go", "internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.deletion.UserDeletionUpgradeIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/migrate/upgrade_test.go", "internal/migrate/migrate_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminFullBackupResourceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go", "internal/backup/journal_test.go", "internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminOidcProviderResourceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/oidc/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminSettingsBackupResourceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/portable_test.go", "internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminSettingsBackupRoundTripIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminSettingsResourceLogLevelTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/settings/admin_test.go", "internal/system/system_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminSettingsResourceMapMatchingRepairTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.AdminSettingsResourcePanoramaxTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/system/system_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.rest.BackupRestoreGuardFilterTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go", "internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBackupStorageServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/journal_test.go", "internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBootstrapAdminEmailIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go", "internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBootstrapFirstUserDisabledIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBootstrapFirstUserEnabledIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go", "internal/oidc/oidc_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBootstrapServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminBootstrapStartupSingleExistingUserIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminFullBackupServiceDownloadTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go", "internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminFullBackupServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminPasswordRecoveryServiceTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/user/recovery_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AdminSettingsBackupServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/portable_test.go", "internal/backup/gaps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.AuditLogServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/settings/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.BackupMaintenanceServiceLockTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go", "internal/backup/journal_test.go", "internal/backup/cutover_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.FullRestoreCoordinatorTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/backup/backup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.GeocodingValidationServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/settings/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.LogLevelServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/system/system_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.OidcProviderConfigurationServiceTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/oidc/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.SystemSettingsCacheIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "ported"
+go = ["internal/settings/settings_test.go", "internal/settings/admin_test.go"]
+reason = "A change is one statement in Go, so it has no transaction to roll back."
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.SystemSettingsServiceAsyncContextIntegrationTest"
+module = "admin"
+kind = "integration"
+status = "skipped"
+reason = "Whether settings can be read outside a request is a question of Quarkus."
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.SystemSettingsServiceCacheTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/settings/settings_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.admin.service.SystemSettingsServiceGeocodingEnvFallbackTest"
+module = "admin"
+kind = "unit"
+status = "ported"
+go = ["internal/settings/admin_test.go", "internal/settings/settings_test.go"]
+reason = "Java also reads these settings from properties with other names, which do not exist in Go."
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.AIProviderCompatibilityIntegrationTest"
+module = "ai"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AIChatServiceTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AIContextToolsTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go", "internal/assistant/timeline_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AIFriendLiveToolsTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AIInsightsToolsTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AIPlacesToolsTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.AITimelineTargetResolverTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.service.UserAISettingsServiceTest"
+module = "ai"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.ai.tools.ToolRegistryTest"
+module = "ai"
+kind = "unit"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go", "parity/assistant.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mcp.McpAuthenticationTest"
+module = "ai"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mcp.McpReadToolsTest"
+module = "ai"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mcp.McpToolDataTest"
+module = "ai"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.ApiTokenAuthenticationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.ApiTokenScopeTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.AuthenticationErrorContractTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/web/web_test.go", "internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.AuthorizationIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/favorite/favorite_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.CsrfProtectionContractTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/web/web_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.DemoAuthenticationDisabledIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.DemoAuthenticationEnabledIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.RegistrationErrorContractTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.oidc.OidcAccountLinkingIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/oidc/oidc_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.oidc.OidcLogoutIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/oidc/oidc_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.oidc.http.OidcHttpClientTlsTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/oidc/oidc_test.go", "internal/settings/settings_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.oidc.service.OidcAutoLinkAccountsTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/oidc/oidc_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.oidc.service.OidcCleanupServiceTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/oidc/oidc_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.rest.AuthenticationResourceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.rest.MobileAuthenticationResourceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.rest.MobileSessionExchangeResourceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.service.AuthenticationServiceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.service.CookieServiceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/config/config_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.service.DemoModeServiceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.service.MobileDeepLinkServiceTest"
+module = "auth"
+kind = "unit"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.auth.session.UserSessionIntegrationTest"
+module = "auth"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go", "internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.jobs.CoverageCalculationJobTest"
+module = "coverage"
+kind = "unit"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.model.CoverageTileRangeTest"
+module = "coverage"
+kind = "unit"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.repository.CoverageMarkingIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.repository.CoveragePendingUsersIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.repository.CoverageQueryPlanIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/reading_test.go", "internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.repository.CoverageTilesIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go", "parity/coverage.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.rest.CoverageContractTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go", "parity/coverage.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.rest.CoverageResourceTest"
+module = "coverage"
+kind = "unit"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.service.CoverageProcessingServiceTest"
+module = "coverage"
+kind = "unit"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.service.CoverageRunIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.service.CoverageServiceTest"
+module = "coverage"
+kind = "unit"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.service.CoverageStopIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.coverage.service.CoverageSummaryIntegrationTest"
+module = "coverage"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.db.ConnectionSessionSettingsIntegrationTest"
+module = "db"
+kind = "integration"
+status = "ported"
+go = ["internal/system/version_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.rest.DigestReplayContractTest"
+module = "digest"
+kind = "integration"
+status = "ported"
+go = ["internal/digest/replay_test.go", "parity/digest.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.DigestPdfServiceTest"
+module = "digest"
+kind = "unit"
+status = "ported"
+go = ["internal/digest/pdf_test.go", "internal/digest/pictures_test.go", "internal/digest/photos_test.go", "parity/digest.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.DigestReplayServiceTest"
+module = "digest"
+kind = "unit"
+status = "ported"
+go = ["internal/digest/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.DigestServiceIntegrationTest"
+module = "digest"
+kind = "integration"
+status = "ported"
+go = ["internal/digest/digest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.PlaceContextTest"
+module = "digest"
+kind = "unit"
+status = "ported"
+go = ["internal/journey/context_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.ReplayHomeWindowTest"
+module = "digest"
+kind = "unit"
+status = "ported"
+go = ["internal/journey/journey_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.digest.service.ReplayJourneysTest"
+module = "digest"
+kind = "unit"
+status = "ported"
+go = ["internal/journey/journey_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.favorites.rest.FavoritesResourceContractTest"
+module = "favorites"
+kind = "integration"
+status = "ported"
+go = ["internal/favorite/favorite_test.go", "internal/favorite/bulk_test.go", "internal/generation/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.favorites.service.FavoriteBatchMatchingTest"
+module = "favorites"
+kind = "unit"
+status = "skipped"
+go = ["internal/generation/places_test.go"]
+reason = "Counts lookups of a cache in front of the database. Go matches all stays in one statement; places_test.go proves that each gets the version that applied."
+
+[[class]]
+java = "org.github.tess1o.geopulse.favorites.service.FavoriteHistoryConcurrencyIntegrationTest"
+module = "favorites"
+kind = "integration"
+status = "ported"
+go = ["internal/favorite/history_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.FavoriteHistoryIntegrationTest"
+module = "favorites"
+kind = "integration"
+status = "ported"
+go = ["internal/favorite/history_test.go", "internal/generation/places_test.go", "internal/place/regions_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.FavoritePolygonIntegrationTest"
+module = "favorites"
+kind = "integration"
+status = "ported"
+go = ["internal/favorite/favorite_test.go", "internal/imports/debug_test.go"]
+reason = "Reading points in pages of 1, 7 and 64 is not tried: the size of a page is fixed in Go."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.FavoriteReplacementIntegrationTest"
+module = "favorites"
+kind = "integration"
+status = "ported"
+go = ["internal/favorite/history_test.go", "internal/generation/places_test.go", "internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.friends.repository.FriendshipRepositoryIntegrationTest"
+module = "friends"
+kind = "integration"
+status = "ported"
+go = ["internal/friend/friend_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.friends.repository.FriendshipRepositoryTimestampTest"
+module = "friends"
+kind = "unit"
+status = "skipped"
+reason = "It tests how Java converts the time types of its database driver."
+
+[[class]]
+java = "org.github.tess1o.geopulse.friends.rest.FriendResourceContractTest"
+module = "friends"
+kind = "integration"
+status = "ported"
+go = ["internal/friend/friend_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.GeocodingCacheTransactionRollbackTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.SimplifiedGeocodingUnitTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.adapter.GeoapifyResponseAdapterTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.adapter.GeocodingCandidateAdaptersTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.adapter.PhotonResponseAdapterTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.client.CustomHeadersRequestFilterTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/socks_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.client.GeocodingRestClientFactoryTest"
+module = "geocoding"
+kind = "unit"
+status = "skipped"
+reason = "Java makes a client for each request and must close it; Go has one for all. That wrong proxy settings send nothing is proven in internal/geocode/socks_test.go."
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.config.GeocodingConfigurationServiceTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.mapper.GeocodingEntityMapperTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.mapper.ReverseGeocodingDTOMapperTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.proxy.GeocodingProxySettingsTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/proxy_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.proxy.GeocodingSocksProxyIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/socks_test.go", "internal/geocode/proxy_test.go", "internal/settings/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.repository.CustomGeocodingProviderRepositoryTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.repository.GeonamesCityRepositoryTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geonames/nearest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.repository.ReverseGeocodingLocationRepositoryTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go", "internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.rest.AdminCustomGeocodingProviderContractTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.rest.AdminCustomGeocodingProviderResourceTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.rest.AdminGeocodingCacheResourceIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.rest.GeocodingCrossUserAccessIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.rest.ReverseGeocodingContractTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go", "internal/geocode/management_test.go", "parity/geocoding.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.CacheGeocodingBatchServiceTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.CacheGeocodingServiceBugTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go", "internal/geocode/management_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.CustomGeocodingProviderServiceTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/admin_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.CustomProviderBackgroundGeocodingIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingBoundingBoxGuardIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/management_test.go", "internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingCandidateSelectionTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/management_test.go", "internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingCopyOnWriteHandlerIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingCopyOnWriteHandlerTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingFaultToleranceConfigurationTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/edits_test.go", "internal/geocode/management_test.go", "internal/geocode/circuit_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeocodingServiceTransactionBoundaryIntegrationTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeonamesCityLineParserTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geonames/parser_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeonamesCountryImportServiceTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geonames/import_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.GeonamesCountryLineParserTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geonames/parser_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.ReverseGeocodingBulkReconciliationTransactionBugTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.ReverseGeocodingManagementServiceRetryTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/edits_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.ReverseGeocodingManagementServiceTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go", "internal/geocode/management_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.ReverseGeocodingResolutionTransactionBoundaryTest"
+module = "geocoding"
+kind = "integration"
+status = "skipped"
+reason = "How Java splits its transactions. In Go the copy with the names of the rules is made in the transaction of the rebuild, so both stay or none; see TestNormalizedAddresses in internal/generation/addresses_test.go."
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.TimelineGeocodingSyncServiceTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go", "internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.UserLocationNormalizationServiceTest"
+module = "geocoding"
+kind = "integration"
+status = "ported"
+go = ["internal/geocode/edits_test.go", "internal/geocode/management_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.external.ChibiGeoGeocodingServiceTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/search_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.external.PhotonGeocodingServiceLanguageGuardTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geocoding.service.external.ReverseGeocodingRequestsTest"
+module = "geocoding"
+kind = "unit"
+status = "ported"
+go = ["internal/geocode/provider_test.go", "internal/geocode/socks_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.rest.GeofenceEventsResourceIntegrationTest"
+module = "geofencing"
+kind = "integration"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.DefaultNotificationTemplateServiceTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceCooldownConcurrencyIntegrationTest"
+module = "geofencing"
+kind = "integration"
+status = "ported"
+go = ["internal/geofence/geofence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceEvaluationServiceDateFormatTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceEventCleanupServiceTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceEventServiceTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceInAppProjectionIntegrationTest"
+module = "geofencing"
+kind = "integration"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceLatePointIntegrationTest"
+module = "geofencing"
+kind = "integration"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceRuleServiceTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.GeofenceTemplateRendererTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.service.NotificationTemplateServiceTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.geofencing.util.NotificationDestinationParserTest"
+module = "geofencing"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.GpsIngestResourceContractTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.GpsIntegrationRouteTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.LegacyIngestionRewriterTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.geojson.StreamingGeoJsonParserTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/parsers_test.go", "internal/imports/formats_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.gpx.StreamingGpxParserTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/parsers_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.homeassistant.HomeAssistantApiTokenIngestTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go", "internal/gpssource/gpssource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.owntracks.OwnTracksResourceTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.owntracks.StreamingOwnTracksParserTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/parsers_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.owntracks.mqtt.OwnTracksMqttIngestTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/mqtt_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.owntracks.service.OwnTracksPayloadDecryptionServiceTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.owntracks.service.OwnTracksPayloadEncryptionIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.traccar.TraccarResourceTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.traccar.model.TraccarPositionTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/moment_test.go", "internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.mapper.GpsPointMapperDawarichTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.repository.GpsPointIntervalQueryPlanIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/plan_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.repository.GpsPointOverviewQueriesIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/system/overview_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.repository.GpsPointRepositoryExportStreamingTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.rest.GpsPointCoverageIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/coverage/coverage_test.go", "parity/coverage.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.rest.GpsPointResourceMobilePointTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/gps/points_test.go", "internal/ingest/ingest_test.go", "internal/coverage/coverage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.rest.GpsPointResourcePositionIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/gps/points_test.go", "internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsPointDuplicateDetectionServiceDisabledTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsPointDuplicateDetectionServiceTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsPointFilteringIntegrationTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsPointServiceRawMapPointsTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsPointServiceStatusTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.GpsStatusIntegrationTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.auth.GpsBasicCredentialsValidatorTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gps.service.filter.GpsDataFilteringServiceTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gpssource.GpsSourceIngestStatusTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gpssource.mapper.GpsSourceConfigMapperTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/gpssource/gpssource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gpssource.rest.GpsSourceConfigContractTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/gpssource/gpssource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gpssource.service.GpsSourceServiceTelemetryTest"
+module = "gps"
+kind = "integration"
+status = "ported"
+go = ["internal/gpssource/gpssource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.gpssource.service.GpsSourceServiceTraccarUniquenessTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/gpssource/gpssource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.home.rest.HomeContentResourceTest"
+module = "home"
+kind = "unit"
+status = "ported"
+go = ["internal/home/home_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.home.service.HomeContentServiceTest"
+module = "home"
+kind = "unit"
+status = "ported"
+go = ["internal/home/home_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.ImmichCurrentApiIntegrationTest"
+module = "immich"
+kind = "integration"
+status = "ported"
+go = ["internal/immich/immich_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.ImmichOutboundRequestIntegrationTest"
+module = "immich"
+kind = "integration"
+status = "ported"
+go = ["internal/immich/immich_test.go", "internal/immich/client_test.go", "internal/outbound/outbound_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.client.ImmichClientContractTest"
+module = "immich"
+kind = "unit"
+status = "ported"
+go = ["internal/immich/client_test.go", "internal/immich/immich_test.go", "internal/search/photos_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.service.ImmichServiceTest"
+module = "immich"
+kind = "unit"
+status = "ported"
+go = ["internal/immich/immich_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.timelineimport.ImmichPhotoStayPlannerTest"
+module = "immich"
+kind = "unit"
+status = "ported"
+go = ["internal/immich/stays_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.immich.timelineimport.ImmichTimelineImportIntegrationTest"
+module = "immich"
+kind = "integration"
+status = "ported"
+go = ["internal/immich/immich_test.go", "internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.rest.ExportContractTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/export/contract_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.service.CsvExportServiceTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/export/contract_test.go", "internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.service.GeoJsonExportServiceTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/export/contract_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.service.GpxExportServiceTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/export/contract_test.go", "internal/export/export_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.service.OwnTracksExportServiceTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/export/contract_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.export.service.StreamingExportServiceTest"
+module = "import-export"
+kind = "unit"
+status = "ported"
+go = ["internal/export/contract_test.go", "internal/export/export_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.exportimport.ExportImportIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/columns_test.go", "internal/imports/imports_test.go", "internal/imports/debug_test.go", "internal/export/export_test.go"]
+reason = "Its two tests of the option snapshotRestore are left out: nothing but tests sets it in the Java backend."
+
+[[class]]
+java = "org.github.tess1o.geopulse.exportimport.OwnTracksExportImportIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/imports_test.go", "internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.exportimport.OwnTracksExportImportUnitTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go", "internal/imports/parsers_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.exportimport.TimelineEditsExportImportIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/transfer_test.go", "internal/correction/protection_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.FriendImportRemovalIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/archive_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GeoJsonImportStrategyTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go", "internal/imports/parsers_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GeoPulseFavoritesImportIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/archive_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GeoPulseImportClearModeFailureTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/archive_test.go", "internal/imports/imports_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GeoPulseImportDataCorruptionTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GeoPulseImportFailureTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/archive_test.go", "internal/imports/imports_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GoogleTimelineImportStrategyTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go", "internal/imports/formats_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GpxImportStrategyTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go", "internal/imports/parsers_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.GpxZipImportStrategyTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportCrossFormatAndStreamingTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportDuplicateDetectionComprehensiveTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportFunctionalityTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportTimelineGenerationFailureTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportTimelineJobTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go", "internal/imports/archive_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.ImportTransactionTimeoutConfigurationTest"
+module = "import-export"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/columns_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.LegacyVelocityThresholdImportTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/archive_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.OwnTracksImportPlaceReuseIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.SnapshotRestoreOwnershipIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "skipped"
+reason = "About the option snapshotRestore, which nothing in the Java backend sets: only its own tests do. Go always makes the timeline anew and saves addresses as those of the importing user."
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.StreamingImportBatchFailurePropagationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.StreamingImportPersistenceFailureTransactionBoundaryTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.rest.ImportContractTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go", "internal/imports/imports_test.go", "internal/imports/debug_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.service.GpsPointDeduplicationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.service.ImportCoverageIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.service.ImportJobServiceCoverageTest"
+module = "import-export"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.importdata.service.TimelineEditImportProtectionIntegrationTest"
+module = "import-export"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/protection_test.go", "internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.JourneyInsightServiceIntegrationTest"
+module = "insight"
+kind = "integration"
+status = "ported"
+go = ["internal/insight/insight_test.go", "parity/insights.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.WeatherInsightServiceTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.BadgeTimestampIntegrationTest"
+module = "insight"
+kind = "integration"
+status = "ported"
+go = ["internal/insight/insight_test.go", "parity/insights.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.FirstMonthBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.FirstStepsBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.LongHaulerBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.MovementTypeTripCountBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.SingleTripDistanceBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.TimeOfDayBadgeCalculatorTimestampTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.insight.service.badge.WeatherBadgeCalculatorTest"
+module = "insight"
+kind = "unit"
+status = "ported"
+go = ["internal/insight/insight_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.integration.service.ExternalIntegrationHealthServiceTest"
+module = "integration"
+kind = "unit"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.maintenance.GeoPulseMainTest"
+module = "maintenance"
+kind = "unit"
+status = "ported"
+go = ["cmd/geopulse/admin_test.go", "internal/user/recovery_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.MapMatchingRegeneratedHistoryIntegrationTest"
+module = "mapmatching"
+kind = "integration"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.MapMatchingTimelineChangeObserverTransactionTest"
+module = "mapmatching"
+kind = "integration"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.model.MapMatchingBackfillProgressTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/match_test.go", "internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.repository.MapMatchingReconciliationRepositoryIntegrationTest"
+module = "mapmatching"
+kind = "integration"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.repository.TimelineTripPathMatchRepositoryResetIntegrationTest"
+module = "mapmatching"
+kind = "integration"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.repository.TimelineTripPathMatchRepositoryTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingConfigurationTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingHashServiceTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/match_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingProfileResolverTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/match_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingServiceChunkingTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/match_test.go", "internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingServiceFailureHandlingTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.MapMatchingWorkerStatusTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.mapmatching.service.ValhallaMapMatchingProviderTest"
+module = "mapmatching"
+kind = "unit"
+status = "ported"
+go = ["internal/mapmatch/mapmatch_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.rest.HiddenMemoriesResourceContractTest"
+module = "memories"
+kind = "integration"
+status = "ported"
+go = ["internal/memories/memories_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.rest.MemoriesEditionContractTest"
+module = "memories"
+kind = "integration"
+status = "ported"
+go = ["internal/memories/cards_test.go", "internal/memories/memories_test.go", "parity/memories.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.service.MemoriesNotificationServiceTest"
+module = "memories"
+kind = "integration"
+status = "ported"
+go = ["internal/memories/memories_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.service.MemoriesPerformanceTest"
+module = "memories"
+kind = "integration"
+status = "ported"
+go = ["internal/memories/memories_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.service.MemoryEditionTest"
+module = "memories"
+kind = "unit"
+status = "ported"
+go = ["internal/memories/edition_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.memories.service.MemorySelectorTest"
+module = "memories"
+kind = "unit"
+status = "ported"
+go = ["internal/memories/selector_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.client.MemosClientHttpTest"
+module = "notes"
+kind = "integration"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.client.MemosClientTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.MemosNoteServiceTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.MemosPreferencesServiceTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.MemosSearchCacheTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.TimelineNoteCandidateWindowTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.TimelineNoteLocationServiceTest"
+module = "notes"
+kind = "unit"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notes.service.TimelineNoteSearchIntegrationTest"
+module = "notes"
+kind = "integration"
+status = "ported"
+go = ["internal/note/note_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.model.NotificationPreferencesTest"
+module = "notifications"
+kind = "unit"
+status = "skipped"
+reason = "Java serialization for Hibernate; Go has neither."
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.rest.NotificationResourceIntegrationTest"
+module = "notifications"
+kind = "integration"
+status = "ported"
+go = ["internal/notification/notification_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.BackupHealthMonitoringServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/notification/notification_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.DataJobNotificationServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/export/contract_test.go", "internal/export/size_test.go", "internal/imports/jobs_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.GeofenceNotificationProjectionServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/geofence/geofence_test.go", "parity/geofences.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.GpsHealthMonitoringServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/notification/notification_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.UserNotificationCleanupServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/notification/notification_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.UserNotificationServiceTest"
+module = "notifications"
+kind = "unit"
+status = "ported"
+go = ["internal/notification/notification_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.notifications.service.UserNotificationServicesIntegrationTest"
+module = "notifications"
+kind = "integration"
+status = "ported"
+go = ["internal/notification/notification_test.go", "internal/geofence/geofence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.poi.client.wikidata.WikidataPoiClientTest"
+module = "poi"
+kind = "unit"
+status = "ported"
+go = ["internal/poi/poi_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.poi.service.PoiConfigurationServiceTest"
+module = "poi"
+kind = "unit"
+status = "ported"
+go = ["internal/poi/poi_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.poi.service.PoiDiscoveryServiceTest"
+module = "poi"
+kind = "unit"
+status = "ported"
+go = ["internal/poi/poi_test.go", "internal/poi/area_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.search.TimelineSearchIntegrationTest"
+module = "search"
+kind = "integration"
+status = "ported"
+go = ["internal/search/search_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.search.repository.TimelineSearchPerformanceIntegrationTest"
+module = "search"
+kind = "integration"
+status = "skipped"
+reason = "A tool that prints query plans of a large timeline, and only runs with the property geopulse.search.explain."
+
+[[class]]
+java = "org.github.tess1o.geopulse.search.service.TimelineSearchCursorIntegrationTest"
+module = "search"
+kind = "integration"
+status = "ported"
+go = ["internal/search/search_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.search.service.TimelineSearchPhotoIntegrationTest"
+module = "search"
+kind = "integration"
+status = "ported"
+go = ["internal/search/photos_test.go", "internal/search/immich_test.go", "internal/search/search_test.go", "internal/immich/client_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.service.GpsPointServiceTest"
+module = "service"
+kind = "integration"
+status = "ported"
+go = ["internal/ingest/ingest_test.go", "internal/gps/points_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.service.MovementTimelineMergerImplTest"
+module = "service"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/classify_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.service.SimpleValidationTest"
+module = "service"
+kind = "unit"
+status = "skipped"
+reason = "Java classes that implement an interface, and their constructors."
+
+[[class]]
+java = "org.github.tess1o.geopulse.service.TimelineTripClassificationTest"
+module = "service"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/classify_test.go", "internal/generation/water_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.service.UserServiceTest"
+module = "service"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go", "internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.sharing.model.SharedMapAppearanceTest"
+module = "sharing"
+kind = "unit"
+status = "ported"
+go = ["internal/share/share_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.sharing.rest.SharedLinkResourceContractTest"
+module = "sharing"
+kind = "integration"
+status = "ported"
+go = ["internal/share/share_test.go", "parity/shares.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.sharing.service.SharedLinkServiceLiveLocationTest"
+module = "sharing"
+kind = "unit"
+status = "ported"
+go = ["internal/share/share_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.statistics.StatisticsResourceTest"
+module = "statistics"
+kind = "unit"
+status = "ported"
+go = ["internal/statistics/statistics_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.statistics.StatisticsServiceImplTest"
+module = "statistics"
+kind = "unit"
+status = "ported"
+go = ["internal/statistics/statistics_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.statistics.repository.StatisticsRepositoryTest"
+module = "statistics"
+kind = "integration"
+status = "ported"
+go = ["internal/statistics/statistics_test.go", "internal/digest/digest_test.go", "parity/statistics.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.statistics.resource.StatisticsContractTest"
+module = "statistics"
+kind = "integration"
+status = "ported"
+go = ["internal/statistics/statistics_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.statistics.service.RoutesAnalysisServiceTest"
+module = "statistics"
+kind = "unit"
+status = "skipped"
+reason = "nothing in the Java backend uses RoutesAnalysisService; the routes of the statistics are calculated in SQL and tested in internal/statistics"
+
+[[class]]
+java = "org.github.tess1o.geopulse.testsupport.TestIdsTest"
+module = "testsupport"
+kind = "unit"
+status = "skipped"
+reason = "The unique names of the Java tests. Each Go test has its own database."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.service.LocationPointResolverCacheLookupIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+reason = "Two of its tests are about the time limit of the lookups in Java, which divides a list that takes too long. Go has no such limit."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.service.LocationPointResolverCacheTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.service.LocationPointResolverNormalizationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go", "internal/geocode/management_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.service.LocationPointResolverProgressTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/addresses_test.go", "internal/generation/job_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.config.TimelineConfigurationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.config.TimelineConfigurationPropertiesTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.ActivityCorrectionServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/correction/rules_test.go", "internal/correction/chain_test.go", "internal/generation/matching_test.go", "parity/moved.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.ManualRouteGeometryTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/matching_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineCorrectionFoldInvariantTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/matching_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditApplierDetailEditsTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "Compares a shortcut of the Java code with the way without it. Go has only one way."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditApplierScaleTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/trips_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditApplierTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/fold_test.go", "internal/generation/matching_test.go", "internal/correction/places_test.go", "internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditMatchingTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/matching_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditNativeConfigTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "Registers classes for reflection in the native image, which Go does not need."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditServiceMemoryTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "Is about not copying Java objects when there are no corrections."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineEditServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/matching_test.go", "internal/correction/window_test.go", "internal/correction/rules_test.go", "internal/correction/reconstruction_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.edits.TimelineMaterializationBoundaryTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "Checks which Java files write the timeline. In Go only the stores have SQL, which architecture_test.go checks."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.DataGapDetectionEngineTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go", "internal/generation/gap_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.DataGapRuleRegistryTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "The rules are a list in Go, whose order is written in the code."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.FavoritePolygonTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go", "internal/favorite/favorite_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.GapStayInferenceServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.StreamingTimelineProcessorTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go", "internal/generation/water_test.go", "internal/generation/progress_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.TimelineEventFinalizationEndpointSnapScaleTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/trips_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.TimelineEventFinalizationEndpointSnapTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/trips_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.TimelineEventFinalizationServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go", "internal/generation/places_test.go", "internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.TripStopHeuristicsServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/detect_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.engine.datagap.rules.StationaryBoundaryStayGapRuleTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/gap_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.DataGapContinuityTripIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.GpsStreamPaginationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.LocationTimezoneIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/geonames/zones_test.go", "internal/timeline/travel_test.go", "internal/geonames/geonames_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.LocationTimezoneTravelIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timeline/travel_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.StreamingTimelineIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.integration.TimelineLoggingIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "skipped"
+reason = "Counts lines in the log of the Java engine. Go writes one line for a rebuild, and none for single events."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.iterator.StreamingGpsIteratorTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.model.TimelineRebuildRequestTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/lifecycle_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.model.domain.TimelineReasonTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/event_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.model.domain.UserStateTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/geo/geo_test.go", "internal/generation/detect_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.model.domain.WaterTransitionTrackerTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/water_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ActivityCorrectionIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go", "internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.AntimeridianStayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.BoatDetectionReplayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/water/setup_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.CorrectionPerformanceHarnessTest"
+module = "timeline"
+kind = "integration"
+status = "skipped"
+reason = "A measurement that somebody starts by hand. HANDOFF.md has those of Go."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.CorrectionPreviewScopeIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/window_test.go", "internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.CorrectionRebuildQueryCountIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "skipped"
+reason = "Counts the statements Hibernate sends. In Go each is written out, and most work on all events at once."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.CorrectionWindowLockIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/window_test.go"]
+reason = "Go does not wait for another rebuild: a correction gets 409, and the regular job leaves its work to the next run."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.CorrectionWindowRebuildIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/window_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.DebugExportRoundTripIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/imports/debug_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.DeletedPlaceInManualStaysIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.EmptyRegenerationKeepsManualStaysIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.EveryPassMatchesFullRebuildIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/replay_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.GapConversionNoteIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.GeocodingRetryIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.GpsGlitchAtStayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ImportedLegacyNestedSplitIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ImportedTimelineEditsIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ManualMovementTypeRegenerationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ManualPlaceNamingIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ManualStayRestartIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ManualStaysRealtimeIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.NestedTripSplitIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.OverlappingFavoritesIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.RealDayReplayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/replay_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.RebuildRequestLifecycleIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/lifecycle_test.go", "internal/campaign/campaign_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.RebuildTriggersIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/gps/points_test.go", "internal/favorite/bulk_test.go", "internal/ingest/ingest_test.go", "internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.RenamedPlaceInManualStaysIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/places_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.SharedTimelineCorrectionsIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/chain_test.go", "internal/share/share_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.SparseStopReplayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/replay_test.go", "internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.SplitTripMovementTypeIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.StayIntervalReconstructionIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/chain_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.StayMergingIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.SyntheticDaysReplayIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/replay_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineBatchInvarianceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/scenario_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineCorrectionIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineCorrectionMigrationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/migration_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineCorrectionRegressionIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineCorrectionRuleIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineCorrectionUpgradeIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/migrate/upgrade_test.go", "internal/correction/migration_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineEditChainIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/chain_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineEditLifecycleIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go", "internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineEditMatchingIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/matching_test.go", "parity/moved.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineExplanationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/addresses_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineReconstructionIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/reconstruction_test.go", "internal/correction/chain_test.go", "internal/correction/rules_test.go", "internal/correction/transfer_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineReplayHarnessIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "skipped"
+reason = "Tests the Java test harness itself. Its counterpart delivers all points through the API."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineSafetyNetIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/safetynet_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.TimelineStageMetricsIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/lifecycle_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.UndoInBackgroundIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/window_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.UnifiedTimelineEditRebuildIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/rules_test.go", "internal/correction/places_test.go", "internal/correction/matching_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.VisitMatchingWithoutRebuildIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/plan_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ZeroDurationAnchorMigrationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/migrate/upgrade_test.go", "internal/correction/migration_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rebuild.ZeroDurationTimelineEditIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/chain_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.repository.TimelineStayRepositoryTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timeline/read_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.CurrentStatusResourceTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timeline/explanation_test.go", "internal/timeline/read_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.LocationAnalyticsContractTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/place/regions_test.go", "internal/place/place_test.go", "parity/places.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.PlaceDetailsContractTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/place/place_test.go", "parity/places.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.StreamingTimelineContractTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/job_test.go", "internal/timeline/read_test.go", "parity/timeline.py", "parity/jobs.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.TimelineCorrectionResourceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/resource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.TimelineEditResourceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/correction/resource_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.rest.TimelineEventExplanationIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timeline/explanation_test.go", "internal/timeline/read_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.AsyncTimelineGenerationServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/lifecycle_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.LocationAnalyticsServiceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/place/regions_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.PlaceDetailsServiceDistanceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/place/place_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.PlaceDetailsServiceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/place/place_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.StreamingPersistenceManagerIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "skipped"
+reason = "Compares two ways to save events in Java. What Go saves is compared with Java (parity/jobs.py) and with rebuilds; a rebuild is one transaction."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.StreamingPersistenceManagerTest"
+module = "timeline"
+kind = "unit"
+status = "skipped"
+reason = "Checks the size of JDBC batches. Go uses COPY."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.StreamingStreamingTimelineAggregatorTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/generation/replay_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.StreamingTimelineGenerationServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/lifecycle_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineJobProgressServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/progress_test.go", "internal/generation/job_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineLocationLookupServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/timeline/explanation_test.go", "internal/timeline/read_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineLocationTimezoneEnricherTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/timeline/timeline_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineMemoryDiagnosticsTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/memory/usage_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineReadProjectionTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/timeline/travel_test.go", "internal/timeline/read_test.go", "internal/correction/chain_test.go", "internal/gps/gps_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineRegenerationCampaignServiceTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/campaign/campaign_test.go", "parity/campaigns.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.TimelineRegenerationCampaignStuckUserIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/campaign/campaign_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.WalkingGpsReliabilityTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/stats_test.go", "internal/generation/explain_test.go", "internal/generation/lifecycle_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.boat.BoatSetupServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/water/setup_test.go", "parity/jobs.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.explanation.TimelineExplanationPointClassifierTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/timeline/explanation_test.go", "internal/timeline/read_test.go", "internal/timeline/timeline_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.BoatWaterEvidenceGlobalDefaultIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/water/evidence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.BoatWaterEvidenceIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/water/evidence_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.BoatWaterEvidenceLockingIntegrationTest"
+module = "timeline"
+kind = "integration"
+status = "ported"
+go = ["internal/water/evidence_test.go"]
+reason = "Java also rebuilds a timeline in the transaction of an import. Go commits the points first, so no reader has points of its own transaction."
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.GpsStatisticsCalculatorTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/stats_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.StreamingSingleTripAlgorithmTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/trips_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.TripAltitudeStatisticsCalculatorTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/stats_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.streaming.service.trips.TripWaterClassificationServiceTest"
+module = "timeline"
+kind = "unit"
+status = "ported"
+go = ["internal/generation/water_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.timelinelabels.rest.TimelineLabelResourceContractTest"
+module = "timelinelabels"
+kind = "integration"
+status = "ported"
+go = ["internal/label/label_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.timelinelabels.service.TimelineLabelServiceTest"
+module = "timelinelabels"
+kind = "unit"
+status = "ported"
+go = ["internal/label/label_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.rest.PlanSearchResourceTest"
+module = "trips"
+kind = "unit"
+status = "ported"
+go = ["internal/place/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.rest.TripCollaborationResourceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/trip_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.rest.TripVisitMatchingResourceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripPlanItemServiceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripPlanRouteServiceTest"
+module = "trips"
+kind = "unit"
+status = "ported"
+go = ["internal/trip/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripPlanSearchServiceTest"
+module = "trips"
+kind = "unit"
+status = "ported"
+go = ["internal/place/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripServiceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/trip_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripSummaryServiceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/trip_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripVisitAutoMatchServiceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/plan_test.go", "parity/trips.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.trips.service.TripWorkspaceDataServiceIntegrationTest"
+module = "trips"
+kind = "integration"
+status = "ported"
+go = ["internal/trip/trip_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.CustomAvatarPathUpgradeIntegrationTest"
+module = "user"
+kind = "integration"
+status = "skipped"
+reason = "It tests one SQL file, which Go shares with Java; migrate_test.go checks that the copies are the same."
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.mapper.TimelineConfigImportParityTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/imports/archive_test.go", "internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.mapper.TimelinePreferencesMapperTest"
+module = "user"
+kind = "unit"
+status = "skipped"
+reason = "It tests the mapping between three Java classes; Go has one type."
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.mapper.TimelinePreferencesMapperUnitTest"
+module = "user"
+kind = "unit"
+status = "skipped"
+reason = "It tests the mapping between three Java classes; Go has one type."
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.model.SupportedLanguagesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.model.TimelineDisplayPreferencesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.model.UpdateProfileRequestLanguageTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.model.UpdateTimelinePreferencesRequestTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.model.UserUiPreferencesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.rest.AccountDeletionIntegrationTest"
+module = "user"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go", "internal/auth/auth_test.go", "internal/user/deletion_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.rest.UserResourceTimelineDisplayPreferencesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.service.PreferencePatchesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.service.TimelinePreferencesUpdaterTest"
+module = "user"
+kind = "integration"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.service.UserEmailCaseInsensitivityIntegrationTest"
+module = "user"
+kind = "integration"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.user.service.UserServiceMapMatchingDisplayPreferencesTest"
+module = "user"
+kind = "unit"
+status = "ported"
+go = ["internal/user/user_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.version.service.VersionStatusServiceTest"
+module = "version"
+kind = "unit"
+status = "ported"
+go = ["internal/system/version_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.repository.WeatherBackfillRepositoryIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "ported"
+go = ["internal/weather/weather_test.go", "parity/weather.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.repository.WeatherDailyRequestUsageRepositoryIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.repository.WeatherQueueMetricsRepositoryIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "skipped"
+reason = "Is about transactions of Hibernate on other threads."
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.repository.WeatherSampleRepositoryTest"
+module = "weather"
+kind = "unit"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherIntegrationHealthNotificationEventIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherPipelineWorkerTest"
+module = "weather"
+kind = "unit"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherSamplesIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "ported"
+go = ["internal/weather/weather_test.go", "parity/weather.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherSamplingPolicyTest"
+module = "weather"
+kind = "unit"
+status = "ported"
+go = ["internal/weather/sampling_test.go", "parity/weather.py"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherServiceAsyncContextIntegrationTest"
+module = "weather"
+kind = "integration"
+status = "skipped"
+reason = "Is about the request context of Quarkus on other threads."
+
+[[class]]
+java = "org.github.tess1o.geopulse.weather.service.WeatherServiceFailureHandlingTest"
+module = "weather"
+kind = "unit"
+status = "ported"
+go = ["internal/weather/weather_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.AccessLoggingIntegrationTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/web/log_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.ApiViolationCodeTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/problem/check_test.go", "internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.GeoPulseProblemPostProcessorTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/web/log_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.LegacySystemPathRewriterTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/system/system_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.MatchedRoutePathTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/system/system_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.ProblemLoggingIntegrationTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/web/log_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.RequestCorrelationHandlerTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "The thread-local log context of Java. Go passes the id of a request on; log_test.go proves that each has its own."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.RequestCorrelationIntegrationTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/web/log_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.api.ValidationProblemContractTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/auth/auth_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.configuration.ConfigFieldRegistryTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.configuration.ConfigFieldTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go", "internal/config/config_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.configuration.PropertyBasedConfigLoaderTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/timelineconfig/timelineconfig_test.go", "internal/config/config_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.exportimport.SequenceResetServiceIntegrationTest"
+module = "web"
+kind = "integration"
+status = "skipped"
+reason = "Go never saves a row with the ID of an archive, so there is no sequence to be moved. TestAnArchiveKeepsEveryColumn and TestAnArchiveMovesToAnotherAccount import next to the rows that have the original IDs."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.graalvm.MqttServiceLoadingTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "How GraalVM loads classes of the Java MQTT client."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.graalvm.ReflectionRegistrationFixturesTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "Reflection of GraalVM."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.graalvm.ReflectionRegistrationTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "Reflection of GraalVM."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.http.IntegrationOutboundRequestIntegrationTest"
+module = "web"
+kind = "integration"
+status = "ported"
+go = ["internal/assistant/assistant_test.go", "internal/assistant/tools_test.go", "internal/note/note_test.go", "internal/outbound/outbound_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.http.OutboundUrlPolicyTest"
+module = "web"
+kind = "unit"
+status = "ported"
+go = ["internal/outbound/outbound_test.go"]
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.service.TimestampUtilsTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "It tests how Java converts the time types of its database driver. version_test.go proves that every connection works in UTC."
+
+[[class]]
+java = "org.github.tess1o.geopulse.shared.warmup.TimelineWarmupServiceTest"
+module = "web"
+kind = "unit"
+status = "skipped"
+reason = "Java loads its classes at the start with some queries. The user does not want that in Go (parity/env-ignored.txt)."

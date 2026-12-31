@@ -325,6 +325,20 @@ jobs:
           cache-from: type=gha,scope=native-compat-arm64
           cache-to: type=gha,mode=max,scope=native-compat-arm64
 
+  # Build Backend Go (multi-arch), the drop-in replacement for the native image.
+  # No other job needs this one, so the release of the Java backend does not depend on it.
+  build-backend-go:
+    needs: [prepare]
+    uses: ./.github/workflows/backend-go-image.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      tags: |
+        tess1o/geopulse-backend:${{ needs.prepare.outputs.version }}-go
+        tess1o/geopulse-backend:latest-go
+        ghcr.io/tess1o/geopulse-backend:${{ needs.prepare.outputs.version }}-go
+        ghcr.io/tess1o/geopulse-backend:latest-go
+    secrets: inherit
+
   # Build Frontend (multi-arch)
   build-frontend:
     needs: [prepare]

@@ -225,6 +225,44 @@ backend-pmd:
 	@echo "Running PMD checks"
 	./mvnw -pl backend compile pmd:check
 
+# Go backend (backend-go/Makefile has more)
+# Binary in backend-go/bin/geopulse. Other platform: make backend-go-build GOOS=linux GOARCH=arm64
+.PHONY: backend-go-build
+backend-go-build:
+	@echo "Building the Go backend"
+	$(MAKE) --no-print-directory -C backend-go build VERSION=$(VERSION)-go
+
+# Docker image of the Go backend for this machine; it is not pushed. Another platform:
+# make backend-go-image GO_PLATFORM=linux/amd64 GO_IMAGE=geopulse-backend-go:amd64
+GO_IMAGE ?= geopulse-backend-go:latest
+GO_PLATFORM ?=
+.PHONY: backend-go-image
+backend-go-image:
+	@echo "Building the image of the Go backend: $(GO_IMAGE)"
+	docker buildx build --load $(if $(GO_PLATFORM),--platform $(GO_PLATFORM)) --build-arg VERSION=$(VERSION)-go -t $(GO_IMAGE) backend-go
+
+# All tests of the Go backend; needs Docker
+.PHONY: backend-go-test
+backend-go-test:
+	@echo "Running all tests of the Go backend"
+	$(MAKE) --no-print-directory -C backend-go test
+
+# Go tests that need neither Docker nor a database
+.PHONY: backend-go-test-unit
+backend-go-test-unit:
+	@echo "Running Go backend unit tests"
+	$(MAKE) --no-print-directory -C backend-go test-unit
+
+# One package, or some of its tests: make backend-go-test-one PKG=favorite TEST=Split
+.PHONY: backend-go-test-one
+backend-go-test-one:
+	$(MAKE) --no-print-directory -C backend-go test-one PKG="$(PKG)" TEST="$(TEST)"
+
+# Formatting, go vet, all tests and the map of ported Java tests
+.PHONY: backend-go-check
+backend-go-check:
+	$(MAKE) --no-print-directory -C backend-go check
+
 # Frontend unit tests (vitest, single run)
 # Filter by file name: make frontend-test TEST=timelineStore
 .PHONY: frontend-test
@@ -294,6 +332,14 @@ backend-test-integration-tz-matrix:
 
 # Variables for E2E testing
 E2E_COMPOSE_FILE := tests/docker-compose.e2e.yml
+# Which backend the environment runs: java (default) or go. Needed for the targets that start or build something, not for
+# the tests, which ask the backend: make e2e-start E2E_BACKEND=go && make test-e2e
+E2E_BACKEND ?= java
+$(if $(filter java go,$(E2E_BACKEND)),,$(error E2E_BACKEND must be java or go, not "$(E2E_BACKEND)"))
+E2E_COMPOSE := docker-compose -f $(E2E_COMPOSE_FILE) $(if $(filter go,$(E2E_BACKEND)),-f tests/docker-compose.e2e.go.yml)
+# The Go image takes seconds to build, so starting always uses the current code. The Java image is only built when it is
+# missing, or with e2e-rebuild-backend.
+E2E_BUILD := $(if $(filter go,$(E2E_BACKEND)),$(E2E_COMPOSE) build geopulse-backend-e2e,@true)
 # chromium-oidc runs after the other two (it switches global auth settings); see tests/playwright.config.js
 E2E_PLAYWRIGHT_PROJECTS ?= --project=chromium --project=chromium-vector --project=chromium-oidc
 # test-e2e runs the OIDC project as a second step, so it still runs when an earlier spec fails (as a Playwright
@@ -306,40 +352,42 @@ E2E_SERVICES := geopulse-postgres-e2e geopulse-backend-e2e geopulse-ui-e2e geopu
 .PHONY: e2e-start
 e2e-start:
 	@echo "🚀 Starting E2E test environment..."
-	@echo "  Backend: http://localhost:8081"
+	@echo "  Backend ($(E2E_BACKEND)): http://localhost:8081"
 	@echo "  Frontend: http://localhost:5556"
 	@echo "  Database: localhost:5433"
 	@echo "  Fake Immich/Memos: geopulse-demo-integrations-e2e:2283/5230 (Docker network only)"
 	@echo "  Fake OIDC provider: http://localhost:9400 (geopulse-demo-integrations-e2e:9400)"
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d $(E2E_SERVICES)
+	$(E2E_BUILD)
+	$(E2E_COMPOSE) up -d $(E2E_SERVICES)
 	@echo "✅ E2E environment started"
 
 # Stop E2E test environment (down removes every service in the compose file, demo-integrations included)
 .PHONY: e2e-stop
 e2e-stop:
 	@echo "🛑 Stopping E2E test environment..."
-	docker-compose -f $(E2E_COMPOSE_FILE) down
+	$(E2E_COMPOSE) down
 	@echo "✅ E2E environment stopped"
 
 # Restart E2E test environment
 .PHONY: e2e-restart
 e2e-restart:
 	@echo "🔄 Restarting E2E test environment..."
-	docker-compose -f $(E2E_COMPOSE_FILE) down
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d $(E2E_SERVICES)
+	$(E2E_BUILD)
+	$(E2E_COMPOSE) down
+	$(E2E_COMPOSE) up -d $(E2E_SERVICES)
 	@echo "✅ E2E environment restarted"
 
 # Show E2E environment status
 .PHONY: e2e-status
 e2e-status:
 	@echo "📊 E2E Environment Status:"
-	@docker-compose -f $(E2E_COMPOSE_FILE) ps
+	@$(E2E_COMPOSE) ps
 
 # Show E2E environment logs
 .PHONY: e2e-logs
 e2e-logs:
 	@echo "📋 E2E Environment Logs:"
-	docker-compose -f $(E2E_COMPOSE_FILE) logs -f
+	$(E2E_COMPOSE) logs -f
 
 # Run E2E tests (requires environment to be running)
 .PHONY: test-e2e
@@ -392,30 +440,30 @@ test-e2e-full:
 .PHONY: e2e-rebuild-backend
 e2e-rebuild-backend:
 	@echo "🔧 Rebuilding E2E backend..."
-	docker-compose -f $(E2E_COMPOSE_FILE) build geopulse-backend-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) stop geopulse-backend-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) rm -f geopulse-backend-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d geopulse-backend-e2e
+	$(E2E_COMPOSE) build geopulse-backend-e2e
+	$(E2E_COMPOSE) stop geopulse-backend-e2e
+	$(E2E_COMPOSE) rm -f geopulse-backend-e2e
+	$(E2E_COMPOSE) up -d geopulse-backend-e2e
 	@echo "✅ E2E backend rebuilt and restarted"
 
 # Rebuild E2E frontend and restart
 .PHONY: e2e-rebuild-frontend
 e2e-rebuild-frontend:
 	@echo "🔧 Rebuilding E2E frontend..."
-	docker-compose -f $(E2E_COMPOSE_FILE) build geopulse-ui-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) stop geopulse-ui-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) rm -f geopulse-ui-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d geopulse-ui-e2e
+	$(E2E_COMPOSE) build geopulse-ui-e2e
+	$(E2E_COMPOSE) stop geopulse-ui-e2e
+	$(E2E_COMPOSE) rm -f geopulse-ui-e2e
+	$(E2E_COMPOSE) up -d geopulse-ui-e2e
 	@echo "✅ E2E frontend rebuilt and restarted"
 
 # Rebuild E2E demo integrations (fake Immich/Memos/OIDC) and restart
 .PHONY: e2e-rebuild-integrations
 e2e-rebuild-integrations:
 	@echo "🔧 Rebuilding E2E demo integrations..."
-	docker-compose -f $(E2E_COMPOSE_FILE) build geopulse-demo-integrations-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) stop geopulse-demo-integrations-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) rm -f geopulse-demo-integrations-e2e
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d geopulse-demo-integrations-e2e
+	$(E2E_COMPOSE) build geopulse-demo-integrations-e2e
+	$(E2E_COMPOSE) stop geopulse-demo-integrations-e2e
+	$(E2E_COMPOSE) rm -f geopulse-demo-integrations-e2e
+	$(E2E_COMPOSE) up -d geopulse-demo-integrations-e2e
 	@echo "✅ E2E demo integrations rebuilt and restarted"
 
 # Rebuild all E2E images and start the whole E2E environment
@@ -425,15 +473,15 @@ e2e-rebuild-all:
 	$(MAKE) e2e-rebuild-backend
 	$(MAKE) e2e-rebuild-frontend
 	$(MAKE) e2e-rebuild-integrations
-	docker-compose -f $(E2E_COMPOSE_FILE) up -d $(E2E_SERVICES)
+	$(E2E_COMPOSE) up -d $(E2E_SERVICES)
 	@echo "✅ All E2E containers rebuilt"
 
 # Clean E2E environment (remove containers and volumes)
 .PHONY: e2e-clean
 e2e-clean:
 	@echo "🧹 Cleaning E2E environment..."
-	docker-compose -f $(E2E_COMPOSE_FILE) down -v
-	docker-compose -f $(E2E_COMPOSE_FILE) rm -f
+	$(E2E_COMPOSE) down -v
+	$(E2E_COMPOSE) rm -f
 	@echo "✅ E2E environment cleaned"
 
 # E2E health check

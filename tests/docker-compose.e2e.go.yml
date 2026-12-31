@@ -1,0 +1,16 @@
+# On top of docker-compose.e2e.yml: the same environment with the Go backend instead of the Java one.
+#   make e2e-start E2E_BACKEND=go
+# or: docker compose -f tests/docker-compose.e2e.yml -f tests/docker-compose.e2e.go.yml up -d ...
+services:
+  geopulse-backend-e2e:
+    # A name of its own, so that starting one backend never uses the image of the other.
+    image: geopulse-backend-go:e2e
+    build: &go
+      context: ../backend-go
+      dockerfile: Dockerfile
+      args:
+        VERSION: dev-go  # setup/global-setup.js knows by the ending which backend runs
+
+  geopulse-backend-demo-e2e:
+    image: geopulse-backend-go:e2e
+    build: *go

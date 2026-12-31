@@ -1,0 +1,3 @@
+GEOPULSE_WARMUP_ENABLED fills caches of the Java backend, which Go does not have (the user, 2026-12-30)
+GEOPULSE_WARMUP_MAX_ITEMS the same
+GEOPULSE_WARMUP_SAMPLE_DAYS the same

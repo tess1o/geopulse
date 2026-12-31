@@ -1,0 +1,102 @@
+# On top of tests/docker-compose.e2e.yml, started by parity/e2e.sh: the browser tests with the Go backend.
+#
+# geopulse-backend-e2e becomes a router: it sends what routes.conf lists to the Go backend, and the rest to the Java one.
+# Both work on the same database. Java updates its schema and runs the regular jobs. Nothing is published on the host, so
+# this stack does not get in the way of another one.
+services:
+  geopulse-keygen-e2e:
+    container_name: !reset null
+    volumes: !override
+      - keys:/keys
+      - ../generate-keys.sh:/generate-keys.sh:ro
+
+  geopulse-postgres-e2e:
+    container_name: !reset null
+    ports: !reset []
+
+  geopulse-mosquitto-e2e:
+    container_name: !reset null
+    ports: !reset []
+
+  java:
+    image: ${JAVA_IMAGE:-gp-go-java:memory-weeks}
+    env_file: [.env.e2e]
+    environment: &address
+      GEOPULSE_OIDC_CALLBACK_BASE_URL: http://geopulse-ui-e2e # where the browser of the tests finds the pages
+      GEOPULSE_MQTT_ENABLED: "false" # Go listens; both have the same name at the broker, which allows only one
+    volumes: [keys:/app/keys]
+    depends_on:
+      geopulse-keygen-e2e: {condition: service_completed_successfully}
+      geopulse-postgres-e2e: {condition: service_healthy}
+      geopulse-mosquitto-e2e: {condition: service_healthy}
+    healthcheck: &health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8080/api/v1/system/health]
+      interval: 2s
+      retries: 60
+
+  go:
+    build:
+      context: ${GO_DIR:?start this with parity/e2e.sh}
+    env_file: [.env.e2e]
+    environment:
+      <<: *address
+      QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
+      GEOPULSE_MQTT_ENABLED: "true"
+      GEOPULSE_SETTINGS_CACHE_TTL: "0" # Java changes settings in the same database
+      GEOPULSE_SCHEDULER_ENABLED: "false" # Java runs the regular jobs on it
+    volumes: [keys:/app/keys:ro]
+    depends_on:
+      java: {condition: service_healthy}
+
+  geopulse-backend-e2e:
+    container_name: !reset null
+    image: nginx:1.31-alpine3.24
+    build: !reset null
+    ports: !reset []
+    env_file: !reset []
+    extra_hosts: !reset []
+    volumes: !override
+      - ${GO_DIR}/parity/e2e/router.conf:/etc/nginx/nginx.conf:ro
+      - ${ROUTES}:/etc/nginx/routes.conf:ro
+    depends_on: !override
+      go: {condition: service_started}
+
+  geopulse-ui-e2e:
+    container_name: !reset null
+    ports: !reset []
+
+  geopulse-demo-integrations-e2e:
+    container_name: !reset null
+    ports: !reset []
+
+  playwright-tests:
+    container_name: !reset null
+    networks: {default: {aliases: [playwright-tests]}}
+    build:
+      dockerfile: !reset null
+      dockerfile_inline: | # only the browser tests: the directory also has performance dumps
+        FROM mcr.microsoft.com/playwright:v1.64.0-noble
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci
+        COPY playwright.config.js tests/
+        COPY config/ tests/config/
+        COPY e2e/ tests/e2e/
+        COPY fixtures/ tests/fixtures/
+        COPY pages/ tests/pages/
+        COPY setup/ tests/setup/
+        COPY utils/ tests/utils/
+    working_dir: /app/tests
+    environment:
+      API_BASE_URL: http://geopulse-ui-e2e # the same host as the pages, because of the cookies
+      BASE_URL: http://geopulse-ui-e2e
+      DATABASE_HOST: geopulse-postgres-e2e
+      DATABASE_PORT: "5432"
+      PLAYWRIGHT_HTML_OPEN: never
+      PLAYWRIGHT_HTML_OUTPUT_DIR: /reports/html
+    volumes: !override
+      - ${REPORTS}:/reports
+      - ${GO_DIR}/parity/e2e/playwright.config.mjs:/app/tests/playwright.go.config.mjs:ro
+
+volumes:
+  keys:

@@ -125,7 +125,7 @@ test.describe('Statistics contracts', () => {
     expect(charts.UNKNOWN).toBeUndefined();
   });
 
-  // Known bug: getMostActiveDay joins every stay of the day onto every trip of that day before summing, so the day's
+  // Known bug of the Java backend: getMostActiveDay joins every stay of the day onto every trip of that day before summing, so the day's
   // distance and travel time are multiplied by its number of stays (Tuesday has 2 stays: 48 km and 8400 s). Expected
   // to fail until StatisticsRepository.getMostActiveDay sums trips before joining stays; remove test.fail then.
   test('the most active day reports that day\'s own trip totals', async ({page, isolatedUsers, dbManager}) => {
@@ -138,7 +138,7 @@ test.describe('Statistics contracts', () => {
     const stats = await getStatistics(page, `?from=${RANGE.from}&to=${RANGE.to}`);
     expect(stats.mostActiveDay).toMatchObject({date: '06/03', day: 'Tuesday', locationsVisited: 2});
     // Everything above must pass; only the totals below are the known failure.
-    test.fail(true, 'getMostActiveDay multiplies trip totals by the number of stays on that day');
+    test.fail(!TestConfig.IS_GO_BACKEND, 'getMostActiveDay multiplies trip totals by the number of stays on that day');
     expect(stats.mostActiveDay).toEqual({
       date: '06/03', day: 'Tuesday', distanceTraveled: 24, travelTime: 4200, locationsVisited: 2});
   });

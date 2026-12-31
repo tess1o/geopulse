@@ -3,6 +3,11 @@ export class TestConfig {
     return process.env.API_BASE_URL || 'http://localhost:8081';
   }
 
+  /** Whether the Go backend runs, which does not have some known bugs of the Java backend. Set by setup/global-setup.js. */
+  static get IS_GO_BACKEND() {
+    return process.env.E2E_BACKEND === 'go';
+  }
+
   static get WEB_BASE_URL() {
     return process.env.WEB_BASE_URL || 'http://localhost:3000';
   }

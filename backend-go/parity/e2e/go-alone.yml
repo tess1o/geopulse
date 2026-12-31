@@ -1,0 +1,24 @@
+# For parity/e2e.sh --all-go, on top of docker-compose.yml: Java does not run at all. Go makes the schema, runs the regular jobs and keeps settings in its cache, as in an installation.
+services:
+  java:
+    profiles: [never]
+  go:
+    networks: {default: {aliases: [java]}} # the router does not start without that name; no request goes there
+    environment:
+      QUARKUS_FLYWAY_MIGRATE_AT_START: "true"
+      GEOPULSE_SETTINGS_CACHE_TTL: !reset null
+      GEOPULSE_SCHEDULER_ENABLED: "true" # docker-compose.yml switches them off
+    depends_on: !override
+      geopulse-keygen-e2e: {condition: service_completed_successfully}
+      geopulse-postgres-e2e: {condition: service_healthy}
+      geopulse-mosquitto-e2e: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8080/api/v1/system/health]
+      interval: 2s
+      retries: 60
+  geopulse-backend-e2e:
+    depends_on: !override
+      go: {condition: service_healthy}
+  playwright-tests:
+    environment:
+      E2E_BACKEND: go # some tests expect known bugs of Java
