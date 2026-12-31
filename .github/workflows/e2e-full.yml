@@ -5,6 +5,10 @@ name: Full E2E
 on:
   workflow_call:
     inputs:
+      backend:
+        description: java (native) or go
+        type: string
+        default: java
       retention-days:
         description: Days to keep the reports and test results
         type: number
@@ -13,8 +17,9 @@ on:
 env:
   # Fixes the names compose gives the built images, so the shards can load them by name.
   COMPOSE_PROJECT_NAME: geopulse-e2e
-  E2E_COMPOSE_FILE: tests/docker-compose.e2e.yml
-  E2E_BUILT_IMAGES: geopulse-e2e-geopulse-backend-e2e geopulse-e2e-geopulse-ui-e2e geopulse-e2e-geopulse-demo-integrations-e2e
+  # Read by docker compose itself
+  COMPOSE_FILE: tests/docker-compose.e2e.yml${{ inputs.backend == 'go' && ':tests/docker-compose.e2e.go.yml' || '' }}
+  E2E_BUILT_IMAGES: ${{ inputs.backend == 'go' && 'geopulse-backend-go:e2e' || 'geopulse-e2e-geopulse-backend-e2e' }} geopulse-e2e-geopulse-ui-e2e geopulse-e2e-geopulse-demo-integrations-e2e
 
 jobs:
   build-images:
@@ -29,8 +34,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build native backend, UI and demo integrations
-        run: docker compose -f "$E2E_COMPOSE_FILE" build geopulse-backend-e2e geopulse-ui-e2e geopulse-demo-integrations-e2e
+      - name: Build backend, UI and demo integrations
+        run: docker compose build geopulse-backend-e2e geopulse-ui-e2e geopulse-demo-integrations-e2e
 
       - name: Save images
         run: |
@@ -86,7 +91,7 @@ jobs:
         run: gunzip -c e2e-images.tar.gz | docker load && rm e2e-images.tar.gz
 
       - name: Start E2E environment
-        run: docker compose -f "$E2E_COMPOSE_FILE" up -d --no-build geopulse-postgres-e2e geopulse-backend-e2e geopulse-ui-e2e geopulse-demo-integrations-e2e
+        run: docker compose up -d --no-build geopulse-postgres-e2e geopulse-backend-e2e geopulse-ui-e2e geopulse-demo-integrations-e2e
 
       - name: Wait for services to be healthy
         run: |
@@ -125,7 +130,7 @@ jobs:
           PLAYWRIGHT_WORKERS: 3
           CI: true
 
-      - name: Validate native backend logs
+      - name: Validate backend logs
         if: always()
         run: node tests/scripts/validate-backend-logs.js
 
@@ -163,7 +168,7 @@ jobs:
 
       - name: Cleanup
         if: always()
-        run: docker compose -f "$E2E_COMPOSE_FILE" down -v || echo "Cleanup failed but continuing"
+        run: docker compose down -v || echo "Cleanup failed but continuing"
 
   report:
     name: Merge E2E reports

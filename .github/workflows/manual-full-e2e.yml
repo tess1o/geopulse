@@ -1,10 +1,20 @@
 name: Manual Full E2E
 
+run-name: Full E2E (${{ inputs.backend }})
+
 on:
   workflow_dispatch:
+    inputs:
+      backend:
+        description: Backend to test
+        type: choice
+        default: java
+        options:
+          - java
+          - go
 
 concurrency:
-  group: manual-full-e2e-${{ github.ref }}
+  group: manual-full-e2e-${{ inputs.backend }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -12,4 +22,5 @@ jobs:
     name: Full E2E Test Suite
     uses: ./.github/workflows/e2e-full.yml
     with:
+      backend: ${{ inputs.backend }}
       retention-days: 14
