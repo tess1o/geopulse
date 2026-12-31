@@ -415,6 +415,9 @@ test.describe('Time Digest', () => {
       await page.addInitScript(() => {
         window.__GP_E2E_MAP_DEBUG_ENABLED__ = true;
       });
+      // With reduced motion the film opens paused at its start. When it starts on its own, it plays on while a click waits
+      // for CI's software WebGL, and nobody knows which scene comes next.
+      await page.emulateMedia({reducedMotion: 'reduce'});
       await openSeededYearlyRewind(page, isolatedUsers, dbManager);
       await page.getByRole('button', {name: 'Play 2024 Rewind'}).click();
 
@@ -423,7 +426,7 @@ test.describe('Time Digest', () => {
         window.__GP_E2E_MAPS?.['cinematic-rewind-map']?.getProjection?.()?.type
       )), {timeout: 15000}).toBe('globe');
 
-      await page.getByRole('button', {name: 'Pause'}).click();
+      await expect(page.getByRole('button', {name: 'Play', exact: true})).toBeVisible();
       await page.getByRole('button', {name: 'Next scene'}).click();
       await page.getByRole('button', {name: 'Next scene'}).click();
       await expect(page.locator('.cinematic-card--chapter')).toContainText('January');
@@ -433,7 +436,9 @@ test.describe('Time Digest', () => {
       await expect(page.locator('.cinematic-card--caption h2')).toHaveText('January');
       await expect(page.locator('.cinematic-card--caption')).toContainText('Car');
       await expect(page.locator('.cinematic-reel')).toHaveCount(0);
-      await page.locator('.cinematic-controls input[type="range"]').fill('750');
+      await page.locator('.cinematic-controls input[type="range"]').fill('0');
+      await page.getByRole('button', {name: 'Play', exact: true}).click();
+      await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
       await page.getByRole('button', {name: 'Close cinematic Rewind'}).click();
       await expect(page.locator('.cinematic-player')).toBeHidden();
     });
