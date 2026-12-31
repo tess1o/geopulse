@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.export.service;
 
+import java.util.Locale;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -743,29 +744,35 @@ public class DebugExportService {
             edit.setLatitude(shift.latitude(edit.getLatitude()));
             edit.setLongitude(shift.longitude(edit.getLongitude()));
             edit.setPlaceName(anonymizer.location(edit.getFavoriteId(), edit.getGeocodingId(), edit.getPlaceName()));
-            Map<String, Object> payload = edit.getPayload();
-            shiftNumber(payload, "latitude", shift::latitude);
-            shiftNumber(payload, "longitude", shift::longitude);
-            shiftNumber(payload, "rightLatitude", shift::latitude);
-            shiftNumber(payload, "rightLongitude", shift::longitude);
-            shiftNumber(payload, "startLatitude", shift::latitude);
-            shiftNumber(payload, "startLongitude", shift::longitude);
-            shiftNumber(payload, "endLatitude", shift::latitude);
-            shiftNumber(payload, "endLongitude", shift::longitude);
-            anonymizeText(payload, "locationName", anonymizer);
-            anonymizeText(payload, "rightLocationName", anonymizer);
-            anonymizeText(payload, "visitName", anonymizer);
+            edit.setPayload(anonymized(edit.getPayload(), shift, anonymizer));
+            edit.setBeforeValues(anonymized(edit.getBeforeValues(), shift, anonymizer));
         }
     }
 
-    private static void shiftNumber(Map<String, Object> payload, String key, Function<Double, Double> shifter) {
-        Object value = payload.get(key);
-        if (value instanceof Number number) payload.put(key, shifter.apply(number.doubleValue()));
+    /**
+     * What a correction says, or what was there before it: every coordinate shifted and every name replaced, however deep
+     * it is, such as the points of a drawn route.
+     */
+    private static Map<String, Object> anonymized(Map<String, Object> values, Shift shift, Anonymizer anonymizer) {
+        if (values == null) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        values.forEach((key, value) -> result.put(key, anonymized(key.toLowerCase(Locale.ROOT), value, shift, anonymizer)));
+        return result;
     }
 
-    private static void anonymizeText(Map<String, Object> payload, String key, Anonymizer anonymizer) {
-        Object value = payload.get(key);
-        if (value != null) payload.put(key, anonymizer.location(null, null, value.toString()));
+    @SuppressWarnings("unchecked")
+    private static Object anonymized(String key, Object value, Shift shift, Anonymizer anonymizer) {
+        return switch (value) {
+            case Map<?, ?> map -> anonymized((Map<String, Object>) map, shift, anonymizer);
+            case List<?> list -> list.stream().map(item -> anonymized(key, item, shift, anonymizer)).toList();
+            case Number number when key.endsWith("latitude") -> shift.latitude(number.doubleValue());
+            case Number number when key.endsWith("longitude") -> shift.longitude(number.doubleValue());
+            case String text when key.endsWith("locationname") || key.endsWith("visitname") || key.endsWith("placename") ->
+                    anonymizer.location(null, null, text);
+            case null, default -> value;
+        };
     }
 
     private void shiftAndAnonymize(TimelineDataDto timeline, Shift shift, Anonymizer anonymizer) {
@@ -773,6 +780,7 @@ public class DebugExportService {
             stay.setLatitude(shift.latitude(stay.getLatitude()));
             stay.setLongitude(shift.longitude(stay.getLongitude()));
             stay.setAddress(anonymizer.location(stay.getFavoriteId(), stay.getGeocodingId(), stay.getAddress()));
+            stay.setVisitName(anonymizer.place(stay.getVisitName()));
         }
         for (TimelineDataDto.TripDto trip : timeline.getTrips()) {
             trip.setStartLatitude(shift.latitude(trip.getStartLatitude()));

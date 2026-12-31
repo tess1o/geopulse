@@ -12,6 +12,7 @@ type busiest struct {
 	Month *time.Time // the first day of it
 	Count int        // of that month
 	Now   int        // this month
+	Today time.Time
 	Day   *int
 	Hour  *int
 }
@@ -19,10 +20,10 @@ type busiest struct {
 func (s store) busiestTimes(ctx context.Context) (*busiest, error) {
 	return pg.One[busiest](ctx, s.db, `
 		WITH hours AS (
-			SELECT date_trunc('hour', timestamp AT TIME ZONE 'UTC') AS hour, count(*) AS count
+			SELECT date_trunc('hour', timestamp AT TIME ZONE @zone::text) AS hour, count(*) AS count
 			FROM (SELECT timestamp FROM timeline_stays WHERE user_id = @user UNION ALL SELECT timestamp FROM timeline_trips WHERE user_id = @user) begun GROUP BY 1
 		), months AS (SELECT date_trunc('month', hour)::date AS month, sum(count)::bigint AS count FROM hours GROUP BY 1)
-		SELECT best.month, coalesce(best.count, 0) AS count, coalesce((SELECT sum(count) FROM months WHERE month >= date_trunc('month', now() AT TIME ZONE 'UTC')), 0)::bigint AS now,
+		SELECT best.month, coalesce(best.count, 0) AS count, coalesce((SELECT sum(count) FROM months WHERE month >= date_trunc('month', now() AT TIME ZONE @zone::text)), 0)::bigint AS now, (now() AT TIME ZONE @zone::text)::date AS today,
 			(SELECT extract(isodow FROM hour)::int FROM hours GROUP BY 1 ORDER BY sum(count) DESC, 1 LIMIT 1) AS day,
 			(SELECT extract(hour FROM hour)::int FROM hours GROUP BY 1 ORDER BY sum(count) DESC, 1 LIMIT 1) AS hour
 		FROM (SELECT) one LEFT JOIN LATERAL (SELECT * FROM months ORDER BY count DESC, month LIMIT 1) best ON true`, s.args())

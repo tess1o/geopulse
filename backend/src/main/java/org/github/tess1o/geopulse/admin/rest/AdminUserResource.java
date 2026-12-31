@@ -7,6 +7,8 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
@@ -153,7 +155,7 @@ public class AdminUserResource {
                     + "change is recorded in the audit log.")
     public void updateUserRole(
             @Parameter(description = "User ID.")
-            @PathParam("id") UUID id, UpdateUserRoleRequest request) {
+            @PathParam("id") UUID id, @Valid @NotNull UpdateUserRoleRequest request) {
 
         UUID adminId = currentUserService.getCurrentUserId();
 

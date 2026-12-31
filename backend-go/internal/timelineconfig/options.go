@@ -34,7 +34,6 @@ type effect int
 const (
 	structural     effect = iota // it is rebuilt
 	classification               // trips get another type, the rest stays
-	neither                      // nothing changes until the next rebuild; for tripArrivalMinPoints this is a mistake of the Java backend
 )
 
 var options = []option{
@@ -66,7 +65,7 @@ var options = []option{
 	{"shortDistanceKm", classification, decimal, limits{least: 0.1, most: 3, low: "Short distance threshold must be at least 0.1 km", high: "Short distance threshold must be at most 3.0 km"}},
 	{"tripArrivalDetectionMinDurationSeconds", structural, whole, limits{least: 10, most: 300, low: "Trip arrival detection min duration must be at least 10 seconds", high: "Trip arrival detection min duration must be at most 300 seconds (5 minutes)"}},
 	{"tripSustainedStopMinDurationSeconds", structural, whole, limits{least: 10, most: 600, low: "Trip sustained stop min duration must be at least 10 seconds", high: "Trip sustained stop min duration must be at most 600 seconds (10 minutes)"}},
-	{"tripArrivalMinPoints", neither, whole, limits{least: 2, most: 5, low: "Trip arrival min points must be at least 2", high: "Trip arrival min points must be at most 5"}},
+	{"tripArrivalMinPoints", structural, whole, limits{least: 2, most: 5, low: "Trip arrival min points must be at least 2", high: "Trip arrival min points must be at most 5"}},
 	{"bicycleEnabled", classification, boolean, limits{}},
 	{"bicycleMinAvgSpeed", classification, decimal, limits{least: 5, most: 15, low: "Bicycle min avg speed must be at least 5.0 km/h", high: "Bicycle min avg speed must be at most 15.0 km/h"}},
 	{"bicycleMaxAvgSpeed", classification, decimal, limits{least: 15, most: 35, low: "Bicycle max avg speed must be at least 15.0 km/h", high: "Bicycle max avg speed must be at most 35.0 km/h"}},

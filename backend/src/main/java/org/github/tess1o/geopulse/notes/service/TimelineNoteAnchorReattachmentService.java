@@ -17,10 +17,8 @@ import org.github.tess1o.geopulse.streaming.repository.TimelineTripRepository;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -64,7 +62,6 @@ public class TimelineNoteAnchorReattachmentService {
         List<TimelineDataGapEntity> gaps = findDataGapsCoveringNotes(userId, notes);
 
         int count = 0;
-        Set<Long> matchedStayIds = new HashSet<>();
         for (TimelineNoteEntity note : notes) {
             if (overlapsDataGap(note.getSourceItemStartTime(), gaps)) {
                 // The note's original stay was reprocessed into a data gap, not a new stay -
@@ -77,13 +74,12 @@ public class TimelineNoteAnchorReattachmentService {
             List<TimelineStayEntity> candidates = anchor == null ? List.of() : stayRepository.find(
                     "user.id = ?1 and timestamp >= ?2 and timestamp < ?3 order by timestamp", userId,
                     anchor.minusSeconds(maxTimestampDeltaSeconds), candidateEnd(anchor)).list();
-            TimelineStayEntity best = findBestStayMatch(note, candidates, matchedStayIds);
+            TimelineStayEntity best = findBestStayMatch(note, candidates);
             if (best == null) {
                 continue;
             }
             note.setStay(best);
             locationService.syncStayAnchor(note, best);
-            matchedStayIds.add(best.getId());
             count++;
         }
         return count;
@@ -97,7 +93,6 @@ public class TimelineNoteAnchorReattachmentService {
         List<TimelineDataGapEntity> gaps = findDataGapsCoveringNotes(userId, notes);
 
         int count = 0;
-        Set<Long> matchedTripIds = new HashSet<>();
         for (TimelineNoteEntity note : notes) {
             if (overlapsDataGap(note.getSourceItemStartTime(), gaps)) {
                 // The note's original trip was reprocessed into a data gap, not a new trip -
@@ -110,13 +105,12 @@ public class TimelineNoteAnchorReattachmentService {
             List<TimelineTripEntity> candidates = anchor == null ? List.of() : tripRepository.find(
                     "user.id = ?1 and timestamp >= ?2 and timestamp < ?3 order by timestamp", userId,
                     anchor.minusSeconds(maxTimestampDeltaSeconds), candidateEnd(anchor)).list();
-            TimelineTripEntity best = findBestTripMatch(note, candidates, matchedTripIds);
+            TimelineTripEntity best = findBestTripMatch(note, candidates);
             if (best == null) {
                 continue;
             }
             note.setTrip(best);
             locationService.syncTripAnchor(note, best);
-            matchedTripIds.add(best.getId());
             count++;
         }
         return count;
@@ -127,11 +121,11 @@ public class TimelineNoteAnchorReattachmentService {
         return anchor.plusSeconds(maxTimestampDeltaSeconds).plusSeconds(1);
     }
 
-    private TimelineStayEntity findBestStayMatch(TimelineNoteEntity note, List<TimelineStayEntity> candidates, Set<Long> matchedStayIds) {
+    private TimelineStayEntity findBestStayMatch(TimelineNoteEntity note, List<TimelineStayEntity> candidates) {
         TimelineStayEntity best = null;
         double bestScore = Double.MAX_VALUE;
         for (TimelineStayEntity stay : candidates) {
-            if (stay.getId() == null || matchedStayIds.contains(stay.getId()) || stay.getLocation() == null
+            if (stay.getId() == null || stay.getLocation() == null
                     || note.getSourceItemStartTime() == null
                     || note.getSourceStartLatitude() == null || note.getSourceStartLongitude() == null) {
                 continue;
@@ -158,11 +152,11 @@ public class TimelineNoteAnchorReattachmentService {
         return best;
     }
 
-    private TimelineTripEntity findBestTripMatch(TimelineNoteEntity note, List<TimelineTripEntity> candidates, Set<Long> matchedTripIds) {
+    private TimelineTripEntity findBestTripMatch(TimelineNoteEntity note, List<TimelineTripEntity> candidates) {
         TimelineTripEntity best = null;
         double bestScore = Double.MAX_VALUE;
         for (TimelineTripEntity trip : candidates) {
-            if (trip.getId() == null || matchedTripIds.contains(trip.getId()) || trip.getStartPoint() == null
+            if (trip.getId() == null || trip.getStartPoint() == null
                     || trip.getEndPoint() == null || note.getSourceItemStartTime() == null
                     || note.getSourceStartLatitude() == null || note.getSourceStartLongitude() == null
                     || note.getSourceEndLatitude() == null || note.getSourceEndLongitude() == null) {

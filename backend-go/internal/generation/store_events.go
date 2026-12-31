@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
@@ -51,10 +52,10 @@ func (t *Session) loadEvents(ctx context.Context, stays, trips, gaps string, arg
 // when they only touch it.
 func (t *Session) Events(ctx context.Context, from, to Micros) ([]*Event, error) {
 	return t.loadEvents(ctx,
-		`timestamp < @to AND timestamp + stay_duration * interval '1 second' > @from`,
-		`(timestamp < @to AND (timestamp + trip_duration * interval '1 second' > @from OR trip_duration = 0 AND timestamp = @from) AND @from < @to
+		`timestamp >= `+overlap.EarliestStay+` AND timestamp < @to AND timestamp + stay_duration * interval '1 second' > @from`,
+		`timestamp >= `+overlap.EarliestTrip+` AND (timestamp < @to AND (timestamp + trip_duration * interval '1 second' > @from OR trip_duration = 0 AND timestamp = @from) AND @from < @to
 			OR @from = @to AND timestamp = @from AND trip_duration = 0)`,
-		`start_time <= @to AND end_time >= @from`, pg.Args{"from": from.Time(), "to": to.Time()})
+		`start_time >= `+overlap.EarliestGap+` AND start_time <= @to AND end_time >= @from`, pg.Args{"from": from.Time(), "to": to.Time()})
 }
 
 func (t *Session) eventsStarting(ctx context.Context, from, to Micros) ([]*Event, error) {

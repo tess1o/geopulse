@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.streaming.repository;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
+import java.time.ZoneId;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.github.tess1o.geopulse.ai.model.AIStayStatsDTO;
@@ -38,12 +40,9 @@ public class TimelineStayAIQueryRepository implements PanacheRepository<Timeline
                 FROM TimelineStayEntity s
                 LEFT JOIN s.favoriteLocation f
                 LEFT JOIN s.geocodingLocation g
-                WHERE s.user.id = ?1 AND (
-                    (s.timestamp >= ?2 AND s.timestamp <= ?3) OR 
-                    (s.timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, s.stayDuration, s.timestamp) > ?2)
-                )
+                WHERE s.user.id = ?1 AND %s
                 ORDER BY s.timestamp
-                """;
+                """.formatted(TimelineOverlap.stays("?1", "?2", "?3"));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = getEntityManager().createQuery(query)
@@ -72,17 +71,19 @@ public class TimelineStayAIQueryRepository implements PanacheRepository<Timeline
      * @param userId    user ID
      * @param startTime start of time range
      * @param endTime   end of time range
+     * @param zone      time zone of the days, weeks and months
      * @param groupBy   how to group the statistics
      * @return list of stay statistics ordered by count descending
      */
-    public List<AIStayStatsDTO> findStayStatistics(UUID userId, Instant startTime, Instant endTime, StayGroupBy groupBy) {
+    public List<AIStayStatsDTO> findStayStatistics(UUID userId, Instant startTime, Instant endTime, ZoneId zone,
+                                                   StayGroupBy groupBy) {
         return switch (groupBy) {
             case LOCATION_NAME -> findStayStatsByLocationName(userId, startTime, endTime);
             case CITY -> findStayStatsByCity(userId, startTime, endTime);
             case COUNTRY -> findStayStatsByCountry(userId, startTime, endTime);
-            case DAY -> findStayStatsByDay(userId, startTime, endTime);
-            case WEEK -> findStayStatsByWeek(userId, startTime, endTime);
-            case MONTH -> findStayStatsByMonth(userId, startTime, endTime);
+            case DAY -> findStayStatsByPeriod(userId, startTime, endTime, zone, "day", "YYYY-MM-DD");
+            case WEEK -> findStayStatsByPeriod(userId, startTime, endTime, zone, "week", "IYYY\"-W\"IW");
+            case MONTH -> findStayStatsByPeriod(userId, startTime, endTime, zone, "month", "YYYY-MM");
         };
     }
 
@@ -290,224 +291,63 @@ public class TimelineStayAIQueryRepository implements PanacheRepository<Timeline
                 .toList();
     }
 
-    private List<AIStayStatsDTO> findStayStatsByDay(UUID userId, Instant startTime, Instant endTime) {
+    /** Days, weeks and months are those of {@code zone}. */
+    private List<AIStayStatsDTO> findStayStatsByPeriod(UUID userId, Instant startTime, Instant endTime, ZoneId zone,
+                                                       String groupType, String format) {
         String sql = """
-                WITH day_groups AS (
-                    SELECT DATE(s.timestamp) as day_key,
-                           s.user_id,
-                           COUNT(*) as stayCount,
-                           SUM(s.stay_duration) as totalDurationSeconds,
-                           AVG(s.stay_duration) as avgDurationSeconds,
-                           MIN(s.stay_duration) as minDurationSeconds,
-                           MAX(s.stay_duration) as maxDurationSeconds,
-                           COUNT(DISTINCT COALESCE(f.city, g.city)) as uniqueCityCount,
-                           COUNT(DISTINCT s.location_name) as uniqueLocationCount,
-                           COUNT(DISTINCT COALESCE(f.country, g.country)) as uniqueCountryCount,
-                           MIN(s.timestamp) as firstStayStart
+                WITH stays AS (
+                    SELECT to_char(s.timestamp AT TIME ZONE :zone, '%s') as period, s.timestamp, s.stay_duration, s.location_name,
+                           COALESCE(f.city, g.city) as city, COALESCE(f.country, g.country) as country
                     FROM timeline_stays s
                     LEFT JOIN favorite_locations f ON s.favorite_id = f.id
                     LEFT JOIN reverse_geocoding_location g ON s.geocoding_id = g.id
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY DATE(s.timestamp), s.user_id
+                    WHERE s.user_id = :userId AND s.timestamp >= :start AND s.timestamp <= :end
                 ),
                 dominant_locations AS (
-                    SELECT DATE(s.timestamp) as day_key,
-                           s.location_name,
-                           SUM(s.stay_duration) as total_duration,
-                           ROW_NUMBER() OVER (PARTITION BY DATE(s.timestamp) ORDER BY SUM(s.stay_duration) DESC) as rn
-                    FROM timeline_stays s
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY DATE(s.timestamp), s.location_name
+                    SELECT DISTINCT ON (period) period, location_name
+                    FROM stays
+                    GROUP BY period, location_name
+                    ORDER BY period, SUM(stay_duration) DESC, location_name
                 )
-                SELECT dg.day_key as groupKey,
-                       'day' as groupType,
-                       dg.stayCount,
-                       dg.totalDurationSeconds,
-                       dg.avgDurationSeconds,
-                       dg.minDurationSeconds,
-                       dg.maxDurationSeconds,
-                       dg.uniqueCityCount,
-                       dg.uniqueLocationCount,
-                       dg.uniqueCountryCount,
-                       dg.firstStayStart,
-                       dl.location_name as dominantLocation
-                FROM day_groups dg
-                LEFT JOIN dominant_locations dl ON dg.day_key = dl.day_key AND dl.rn = 1
-                ORDER BY dg.day_key DESC
-                """;
+                SELECT s.period,
+                       COUNT(*),
+                       SUM(s.stay_duration),
+                       AVG(s.stay_duration),
+                       MIN(s.stay_duration),
+                       MAX(s.stay_duration),
+                       COUNT(DISTINCT s.city),
+                       COUNT(DISTINCT s.location_name),
+                       COUNT(DISTINCT s.country),
+                       MIN(s.timestamp),
+                       MIN(d.location_name)
+                FROM stays s
+                JOIN dominant_locations d ON d.period = s.period
+                GROUP BY s.period
+                ORDER BY s.period DESC
+                """.formatted(format);
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = getEntityManager().createNativeQuery(sql)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
-                .setParameter(4, userId)
-                .setParameter(5, startTime)
-                .setParameter(6, endTime)
-                .getResultList();
-
-        return results.stream()
-                .map(row -> AIStayStatsDTO.builder()
-                        .groupKey(String.valueOf(row[0]))
-                        .groupType((String) row[1])
-                        .stayCount(((Number) row[2]).longValue())
-                        .totalDurationSeconds(((Number) row[3]).longValue())
-                        .avgDurationSeconds(((Number) row[4]).doubleValue())
-                        .minDurationSeconds(((Number) row[5]).longValue())
-                        .maxDurationSeconds(((Number) row[6]).longValue())
-                        .uniqueCityCount(((Number) row[7]).longValue())
-                        .uniqueLocationCount(((Number) row[8]).longValue())
-                        .uniqueCountryCount(((Number) row[9]).longValue())
-                        .firstStayStart(TimestampUtils.getInstantSafe(row[10]))
-                        .dominantLocation((String) row[11])
-                        .build())
-                .toList();
-    }
-
-    private List<AIStayStatsDTO> findStayStatsByWeek(UUID userId, Instant startTime, Instant endTime) {
-        String sql = """
-                WITH week_groups AS (
-                    SELECT to_char(s.timestamp, 'IYYY') || '-W' || to_char(s.timestamp, 'IW') as week_key,
-                           s.user_id,
-                           COUNT(*) as stayCount,
-                           SUM(s.stay_duration) as totalDurationSeconds,
-                           AVG(s.stay_duration) as avgDurationSeconds,
-                           MIN(s.stay_duration) as minDurationSeconds,
-                           MAX(s.stay_duration) as maxDurationSeconds,
-                           COUNT(DISTINCT COALESCE(f.city, g.city)) as uniqueCityCount,
-                           COUNT(DISTINCT s.location_name) as uniqueLocationCount,
-                           COUNT(DISTINCT COALESCE(f.country, g.country)) as uniqueCountryCount,
-                           MIN(s.timestamp) as firstStayStart
-                    FROM timeline_stays s
-                    LEFT JOIN favorite_locations f ON s.favorite_id = f.id
-                    LEFT JOIN reverse_geocoding_location g ON s.geocoding_id = g.id
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY to_char(s.timestamp, 'IYYY') || '-W' || to_char(s.timestamp, 'IW'), s.user_id
-                ),
-                dominant_locations AS (
-                    SELECT to_char(s.timestamp, 'IYYY') || '-W' || to_char(s.timestamp, 'IW') as week_key,
-                           s.location_name,
-                           SUM(s.stay_duration) as total_duration,
-                           ROW_NUMBER() OVER (PARTITION BY to_char(s.timestamp, 'IYYY') || '-W' || to_char(s.timestamp, 'IW') ORDER BY SUM(s.stay_duration) DESC) as rn
-                    FROM timeline_stays s
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY to_char(s.timestamp, 'IYYY') || '-W' || to_char(s.timestamp, 'IW'), s.location_name
-                )
-                SELECT wg.week_key as groupKey,
-                       'week' as groupType,
-                       wg.stayCount,
-                       wg.totalDurationSeconds,
-                       wg.avgDurationSeconds,
-                       wg.minDurationSeconds,
-                       wg.maxDurationSeconds,
-                       wg.uniqueCityCount,
-                       wg.uniqueLocationCount,
-                       wg.uniqueCountryCount,
-                       wg.firstStayStart,
-                       dl.location_name as dominantLocation
-                FROM week_groups wg
-                LEFT JOIN dominant_locations dl ON wg.week_key = dl.week_key AND dl.rn = 1
-                ORDER BY wg.week_key DESC
-                """;
-
-        @SuppressWarnings("unchecked")
-        List<Object[]> results = getEntityManager().createNativeQuery(sql)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
-                .setParameter(4, userId)
-                .setParameter(5, startTime)
-                .setParameter(6, endTime)
+                .setParameter("userId", userId)
+                .setParameter("start", startTime)
+                .setParameter("end", endTime)
+                .setParameter("zone", PostgresZone.of(zone))
                 .getResultList();
 
         return results.stream()
                 .map(row -> AIStayStatsDTO.builder()
                         .groupKey((String) row[0])
-                        .groupType((String) row[1])
-                        .stayCount(((Number) row[2]).longValue())
-                        .totalDurationSeconds(((Number) row[3]).longValue())
-                        .avgDurationSeconds(((Number) row[4]).doubleValue())
-                        .minDurationSeconds(((Number) row[5]).longValue())
-                        .maxDurationSeconds(((Number) row[6]).longValue())
-                        .uniqueCityCount(((Number) row[7]).longValue())
-                        .uniqueLocationCount(((Number) row[8]).longValue())
-                        .uniqueCountryCount(((Number) row[9]).longValue())
-                        .firstStayStart(TimestampUtils.getInstantSafe(row[10]))
-                        .dominantLocation((String) row[11])
-                        .build())
-                .toList();
-    }
-
-    private List<AIStayStatsDTO> findStayStatsByMonth(UUID userId, Instant startTime, Instant endTime) {
-        String sql = """
-                WITH month_groups AS (
-                    SELECT to_char(s.timestamp, 'IYYY-MM') as month_key,
-                           s.user_id,
-                           COUNT(*) as stayCount,
-                           SUM(s.stay_duration) as totalDurationSeconds,
-                           AVG(s.stay_duration) as avgDurationSeconds,
-                           MIN(s.stay_duration) as minDurationSeconds,
-                           MAX(s.stay_duration) as maxDurationSeconds,
-                           COUNT(DISTINCT COALESCE(f.city, g.city)) as uniqueCityCount,
-                           COUNT(DISTINCT s.location_name) as uniqueLocationCount,
-                           COUNT(DISTINCT COALESCE(f.country, g.country)) as uniqueCountryCount,
-                           MIN(s.timestamp) as firstStayStart
-                    FROM timeline_stays s
-                    LEFT JOIN favorite_locations f ON s.favorite_id = f.id
-                    LEFT JOIN reverse_geocoding_location g ON s.geocoding_id = g.id
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY to_char(s.timestamp, 'IYYY-MM'), s.user_id
-                ),
-                dominant_locations AS (
-                    SELECT to_char(s.timestamp, 'IYYY-MM') as month_key,
-                           s.location_name,
-                           SUM(s.stay_duration) as total_duration,
-                           ROW_NUMBER() OVER (PARTITION BY to_char(s.timestamp, 'IYYY-MM') ORDER BY SUM(s.stay_duration) DESC) as rn
-                    FROM timeline_stays s
-                    WHERE s.user_id = ? AND s.timestamp >= ? AND s.timestamp <= ?
-                    GROUP BY to_char(s.timestamp, 'IYYY-MM'), s.location_name
-                )
-                SELECT mg.month_key as groupKey,
-                       'month' as groupType,
-                       mg.stayCount,
-                       mg.totalDurationSeconds,
-                       mg.avgDurationSeconds,
-                       mg.minDurationSeconds,
-                       mg.maxDurationSeconds,
-                       mg.uniqueCityCount,
-                       mg.uniqueLocationCount,
-                       mg.uniqueCountryCount,
-                       mg.firstStayStart,
-                       dl.location_name as dominantLocation
-                FROM month_groups mg
-                LEFT JOIN dominant_locations dl ON mg.month_key = dl.month_key AND dl.rn = 1
-                ORDER BY mg.month_key DESC
-                """;
-
-        @SuppressWarnings("unchecked")
-        List<Object[]> results = getEntityManager().createNativeQuery(sql)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
-                .setParameter(4, userId)
-                .setParameter(5, startTime)
-                .setParameter(6, endTime)
-                .getResultList();
-
-        return results.stream()
-                .map(row -> AIStayStatsDTO.builder()
-                        .groupKey((String) row[0])
-                        .groupType((String) row[1])
-                        .stayCount(((Number) row[2]).longValue())
-                        .totalDurationSeconds(((Number) row[3]).longValue())
-                        .avgDurationSeconds(((Number) row[4]).doubleValue())
-                        .minDurationSeconds(((Number) row[5]).longValue())
-                        .maxDurationSeconds(((Number) row[6]).longValue())
-                        .uniqueCityCount(((Number) row[7]).longValue())
-                        .uniqueLocationCount(((Number) row[8]).longValue())
-                        .uniqueCountryCount(((Number) row[9]).longValue())
-                        .firstStayStart(TimestampUtils.getInstantSafe(row[10]))
-                        .dominantLocation((String) row[11])
+                        .groupType(groupType)
+                        .stayCount(((Number) row[1]).longValue())
+                        .totalDurationSeconds(((Number) row[2]).longValue())
+                        .avgDurationSeconds(((Number) row[3]).doubleValue())
+                        .minDurationSeconds(((Number) row[4]).longValue())
+                        .maxDurationSeconds(((Number) row[5]).longValue())
+                        .uniqueCityCount(((Number) row[6]).longValue())
+                        .uniqueLocationCount(((Number) row[7]).longValue())
+                        .uniqueCountryCount(((Number) row[8]).longValue())
+                        .firstStayStart(TimestampUtils.getInstantSafe(row[9]))
+                        .dominantLocation((String) row[10])
                         .build())
                 .toList();
     }

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @Tag("unit")
 class MemosSearchCacheTest {
@@ -36,8 +36,23 @@ class MemosSearchCacheTest {
         cache.put(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of(), List.of(included));
         cache.put(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of("private"), List.of(excluded));
 
-        assertSame(included, cache.get(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of()).getFirst());
-        assertSame(excluded, cache.get(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of("private")).getFirst());
+        assertEquals(included, cache.get(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of()).getFirst());
+        assertEquals(excluded, cache.get(USER_ID, START_TIME, END_TIME, 100, List.of("travel"), List.of("private")).getFirst());
         assertNull(cache.get(USER_ID, START_TIME, END_TIME, 100, List.of("work"), List.of()));
+    }
+
+    /** Whoever reads a note gives it a location, which must not stay when the timeline has changed. */
+    @Test
+    void changesOfAReaderDoNotStayInTheCache() {
+        MemosSearchCache cache = new MemosSearchCache();
+        cache.ttlSeconds = 300;
+        cache.maxEntries = 10;
+        NoteDto loaded = NoteDto.builder().source(NoteSource.MEMOS).eventTime(START_TIME).build();
+        cache.put(USER_ID, START_TIME, END_TIME, 100, List.of(), List.of(), List.of(loaded));
+
+        loaded.setLatitude(50.0);
+        cache.get(USER_ID, START_TIME, END_TIME, 100, List.of(), List.of()).getFirst().setLatitude(51.0);
+
+        assertNull(cache.get(USER_ID, START_TIME, END_TIME, 100, List.of(), List.of()).getFirst().getLatitude());
     }
 }

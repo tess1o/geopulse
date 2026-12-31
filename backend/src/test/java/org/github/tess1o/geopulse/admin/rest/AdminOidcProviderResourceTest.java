@@ -216,6 +216,7 @@ class AdminOidcProviderResourceTest {
     @Test
     void testDeleteProvider_EnvironmentOnly_Returns400() {
         // Given: Provider exists in environment only (not in DB)
+        when(configurationService.getProviderByName("google")).thenReturn(Optional.of(testProvider));
         when(configurationService.existsInDatabase("google")).thenReturn(false);
         // When: Deleting provider
         GeoPulseException problem = assertThrows(GeoPulseException.class,

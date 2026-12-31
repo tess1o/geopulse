@@ -561,9 +561,28 @@ public class DigestPdfService {
         stream.closePath();
         stream.fill();
     }
-    private void text(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { stream.beginText(); stream.setFont(font, size); color.fill(stream); stream.newLineAtOffset(x, y); stream.showText(safe(value)); stream.endText(); }
-    private void textRight(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 1000 * size, y, size, font, color); }
-    private void textCenter(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(safe(value)) / 2000 * size, y, size, font, color); }
+    private void text(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { stream.beginText(); stream.setFont(font, size); color.fill(stream); stream.newLineAtOffset(x, y); stream.showText(drawable(value, font)); stream.endText(); }
+    private void textRight(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(drawable(value, font)) / 1000 * size, y, size, font, color); }
+    private void textCenter(PDPageContentStream stream, String value, float x, float y, float size, PDFont font, Rgb color) throws Exception { text(stream, value, x - font.getStringWidth(drawable(value, font)) / 2000 * size, y, size, font, color); }
+    /** Without the characters the font lacks, such as those of Chinese or an emoji: a box stands for each. */
+    private String drawable(String value, PDFont font) throws IOException {
+        StringBuilder drawable = new StringBuilder();
+        for (int character : safe(value).codePoints().toArray()) {
+            String text = Character.toString(character);
+            drawable.append(canDraw(font, text) ? text : canDraw(font, "\u25a1") ? "\u25a1" : "?");
+        }
+        return drawable.toString();
+    }
+
+    private boolean canDraw(PDFont font, String text) throws IOException {
+        try {
+            font.encode(text);
+            return true;
+        } catch (IllegalArgumentException noGlyph) {
+            return false;
+        }
+    }
+
     private String safe(String value) { return value == null ? "" : value.replace('\n', ' ').replace('\r', ' '); }
     private String truncate(String value, int max) { String clean = safe(value); return clean.length() <= max ? clean : clean.substring(0, Math.max(0, max - 1)) + "…"; }
     private <T> List<T> safeList(List<T> value) { return value == null ? List.of() : value; }

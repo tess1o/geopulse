@@ -41,6 +41,8 @@ type Rebuilds interface {
 // Addresses finds the city and the country of a coordinate.
 type Addresses interface {
 	City(ctx context.Context, userID uuid.UUID, lat, lon float64) (city, country string, err error)
+	CityFrom(ctx context.Context, userID uuid.UUID, provider string, lat, lon float64) (city, country string, err error)
+	HasProvider(ctx context.Context, name string) (bool, error)
 }
 
 type Service struct {

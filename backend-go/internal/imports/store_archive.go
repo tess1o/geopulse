@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/tess1o/geopulse/backend-go/internal/generation"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
@@ -242,10 +243,13 @@ type locationSource struct {
 	DuplicateMinutes *int    `json:"duplicateDetectionThresholdMinutes"`
 }
 
-// saveSource has the secret encrypted. The ID stays the same, unless another user has it.
+// saveSource has the secret encrypted. The ID stays the same, unless another user has it. A source without a username is known by its token, and by its
+// device unless the token alone tells sources of its type apart.
 func (s store) saveSource(ctx context.Context, l *locationSource, keyID *string) error {
 	_, err := s.db.Exec(ctx, `
-		WITH known AS (SELECT id FROM gps_source_config WHERE user_id = @user AND (id::text = @id OR username IS NOT DISTINCT FROM @username AND source_type = @type) ORDER BY (id::text = @id) DESC NULLS LAST LIMIT 1),
+		WITH known AS (SELECT id FROM gps_source_config WHERE user_id = @user AND (id::text = @id OR source_type = @type AND (username = @username
+				OR username IS NULL AND @username::text IS NULL AND token IS NOT DISTINCT FROM @token AND (token IS NOT NULL AND source_type <> 'TRACCAR' OR nullif(lower(trim(device_id)), '') IS NOT DISTINCT FROM nullif(lower(trim(@device::text)), ''))))
+			 ORDER BY (id::text = @id) DESC NULLS LAST LIMIT 1),
 		changed AS (UPDATE gps_source_config c SET source_type = @type, username = @username, password_hash = @password, token = @token, device_id = @device, payload_encryption_secret_encrypted = @secret,
 			payload_encryption_secret_key_id = @key, active = @active, connection_type = @connection, filter_inaccurate_data = @filter, max_allowed_accuracy = @accuracy, max_allowed_speed = @speed,
 			enable_duplicate_detection = @duplicates, duplicate_detection_threshold_minutes = @minutes FROM known WHERE c.id = known.id)
@@ -260,6 +264,9 @@ func (s store) saveSource(ctx context.Context, l *locationSource, keyID *string)
 
 // clearFavorites also deletes the stays there, which the rebuild makes again.
 func (s store) clearFavorites(ctx context.Context) error {
+	if err := generation.Lock(ctx, s.db, s.userID); err != nil {
+		return err
+	}
 	_, err := s.count(ctx, `DELETE FROM timeline_stays WHERE user_id = @user AND favorite_id IS NOT NULL`, pg.Args{})
 	if err == nil {
 		_, err = s.count(ctx, `DELETE FROM favorite_locations WHERE user_id = @user`, pg.Args{})
@@ -269,6 +276,9 @@ func (s store) clearFavorites(ctx context.Context) error {
 
 // clearAll deletes everything a timeline is made of.
 func (s store) clearAll(ctx context.Context) error {
+	if err := generation.Lock(ctx, s.db, s.userID); err != nil {
+		return err
+	}
 	for _, sql := range []string{
 		`DELETE FROM timeline_notes WHERE user_id = @user`, `DELETE FROM timeline_trip_path_matches WHERE user_id = @user`, `DELETE FROM map_matching_reconciliations WHERE user_id = @user`,
 		`DELETE FROM timeline_edits WHERE user_id = @user`, `DELETE FROM timeline_stays WHERE user_id = @user`, `DELETE FROM timeline_trips WHERE user_id = @user`,

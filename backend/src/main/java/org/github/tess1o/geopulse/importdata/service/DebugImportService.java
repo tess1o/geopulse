@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.importdata.service;
 
+import org.github.tess1o.geopulse.streaming.service.TimelineUserLock;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -62,6 +63,9 @@ public class DebugImportService {
      * Points persisted between flushes; keeps the persistence context small for large exports.
      */
     private static final int GPS_BATCH_SIZE = 500;
+
+    @Inject
+    TimelineUserLock timelineLock;
 
     @Inject
     ObjectMapper objectMapper;
@@ -287,6 +291,7 @@ public class DebugImportService {
 
     private void clearUserData(UUID userId) {
         log.info("Clearing existing data for user {}", userId);
+        timelineLock.lock(userId);
 
         // Timeline and everything attached to it first (overrides, notes and path matches reference timeline rows),
         // then the rows the timeline references

@@ -72,19 +72,8 @@ public class MobileDeepLinkService {
         }
 
         Instant now = Instant.now();
-        Optional<MobileAuthCodeEntity> storedCode = mobileAuthCodeRepository.findByCode(code);
-        if (storedCode.isEmpty()) {
-            return Optional.empty();
-        }
-
-        MobileAuthCodeEntity mobileAuthCode = storedCode.get();
-        if (!now.isBefore(mobileAuthCode.getExpiresAt())) {
-            mobileAuthCodeRepository.delete(mobileAuthCode, now);
-            return Optional.empty();
-        }
-
-        mobileAuthCodeRepository.delete(mobileAuthCode, now);
-        return Optional.of(mobileAuthCode);
+        // Taken in one statement: of two requests at the same moment only one gets the code.
+        return mobileAuthCodeRepository.take(code, now).filter(taken -> now.isBefore(taken.getExpiresAt()));
     }
 
     @Transactional

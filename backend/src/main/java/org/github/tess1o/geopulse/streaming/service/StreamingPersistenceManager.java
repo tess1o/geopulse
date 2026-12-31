@@ -226,7 +226,7 @@ public class StreamingPersistenceManager {
         timestamp(s, offset + 2, gap.getStartTime());
         timestamp(s, offset + 3, gap.getEndTime());
         // Match the entity's @PrePersist epoch-second calculation, including fractional instants.
-        s.setLong(offset + 4, gap.getEndTime().getEpochSecond() - gap.getStartTime().getEpochSecond());
+        s.setLong(offset + 4, gap.storedSeconds());
         s.setString(offset + 5, explanation(gap.getExplanation()));
     }
 

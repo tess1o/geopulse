@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.importdata.service;
 
+import org.github.tess1o.geopulse.streaming.service.TimelineUserLock;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -33,6 +34,9 @@ import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues
 @ApplicationScoped
 @Slf4j
 public class GeoPulseImportStrategy implements ImportStrategy {
+
+    @Inject
+    TimelineUserLock timelineLock;
 
     @Inject
     SequenceResetService sequenceResetService;
@@ -449,6 +453,9 @@ public class GeoPulseImportStrategy implements ImportStrategy {
      */
     private void clearExistingDataBeforeImport(Map<String, byte[]> fileContents, ImportJob job) throws IOException {
         log.info("Clearing existing data before GeoPulse import for user {}", job.getUserId());
+
+        // Before anything is deleted: generation uses both the points and the favorites.
+        timelineLock.lock(job.getUserId());
 
         // Calculate deletion range for GPS data if present
         if (fileContents.containsKey(ExportImportConstants.FileNames.RAW_GPS_DATA)) {

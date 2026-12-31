@@ -255,4 +255,28 @@ class SharedLinkResourceContractTest {
 
     private record TestUser(UUID id, String token) {
     }
+
+    /** The columns of a live location have no dates, and those of a timeline need both. */
+    @Test
+    void aLinkCanChangeItsType() {
+        UUID link = createTimelineLink(owner, "Was a timeline", "secret2", true);
+        assertThat(authenticated(owner).body(Map.of("name", "Live now", "share_type", "LIVE_LOCATION"))
+                .put(LINKS + "/" + link).statusCode()).isEqualTo(200);
+
+        Response withoutDates = authenticated(owner).body(Map.of("name", "Timeline again", "share_type", "TIMELINE"))
+                .put(LINKS + "/" + link);
+        assertThat(withoutDates.statusCode()).isEqualTo(400);
+        assertThat(authenticated(owner).body(Map.of("name", "Timeline again", "share_type", "TIMELINE",
+                        "start_date", "2026-03-01T00:00:00Z", "end_date", "2026-03-02T00:00:00Z"))
+                .put(LINKS + "/" + link).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void aPasswordOfSpacesOpensTheLink() {
+        UUID link = createLiveLink(owner, "Spaces", "secret1");
+        assertThat(authenticated(owner).body(Map.of("name", "Spaces", "share_type", "LIVE_LOCATION", "password", "   "))
+                .put(LINKS + "/" + link).statusCode()).isEqualTo(200);
+
+        assertThat(accessToken(link, "   ")).isNotBlank();
+    }
 }

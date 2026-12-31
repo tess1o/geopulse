@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/tess1o/geopulse/backend-go/internal/geo"
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
@@ -74,9 +75,9 @@ func (s store) userByEmail(ctx context.Context, email string) (*uuid.UUID, error
 func (s store) events(ctx context.Context, from, to time.Time) ([]event, error) {
 	return pg.List[event](ctx, s.db, `
 		SELECT 'STAY' AS type, timestamp AS start, timestamp + make_interval(secs => stay_duration) AS end, stay_duration AS seconds, NULL::text AS movement, explanation
-			FROM timeline_stays WHERE user_id = @user AND timestamp <= @to AND timestamp + make_interval(secs => stay_duration) >= @from
+			FROM timeline_stays WHERE user_id = @user AND timestamp >= `+overlap.EarliestStay+` AND timestamp <= @to AND timestamp + make_interval(secs => stay_duration) >= @from
 		UNION ALL SELECT 'TRIP', timestamp, timestamp + make_interval(secs => trip_duration), trip_duration, movement_type, explanation
-			FROM timeline_trips WHERE user_id = @user AND timestamp <= @to AND timestamp + make_interval(secs => trip_duration) >= @from
-		UNION ALL SELECT 'GAP', start_time, end_time, duration_seconds, NULL, explanation FROM timeline_data_gaps WHERE user_id = @user AND start_time <= @to AND end_time >= @from`,
+			FROM timeline_trips WHERE user_id = @user AND timestamp >= `+overlap.EarliestTrip+` AND timestamp <= @to AND timestamp + make_interval(secs => trip_duration) >= @from
+		UNION ALL SELECT 'GAP', start_time, end_time, duration_seconds, NULL, explanation FROM timeline_data_gaps WHERE user_id = @user AND start_time >= `+overlap.EarliestGap+` AND start_time <= @to AND end_time >= @from`,
 		pg.Args{"user": s.userID, "from": from, "to": to})
 }

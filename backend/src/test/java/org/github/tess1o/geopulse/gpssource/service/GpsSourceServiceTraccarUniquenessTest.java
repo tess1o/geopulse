@@ -324,4 +324,23 @@ class GpsSourceServiceTraccarUniquenessTest {
         config.setActive(true);
         return config;
     }
+
+    /** A source may have been added without a username. It cannot be the same as another one. */
+    @Test
+    void addOwnTracks_worksBesideASourceWithoutAUsername() {
+        UUID userId = UUID.randomUUID();
+        GpsSourceConfigEntity unnamed = GpsSourceConfigEntity.builder().id(UUID.randomUUID()).sourceType(GpsSourceType.OWNTRACKS).build();
+        GpsSourceConfigEntity phone = GpsSourceConfigEntity.builder().id(UUID.randomUUID()).sourceType(GpsSourceType.OWNTRACKS).username("phone").build();
+        when(gpsSourceRepository.findByUserIdAndSourceType(userId, GpsSourceType.OWNTRACKS)).thenReturn(List.of(unnamed, phone));
+
+        for (String username : new String[]{"tablet", null}) {
+            service.addGpsSourceConfig(ownTracks(userId, username));
+        }
+        assertThrows(IllegalArgumentException.class, () -> service.addGpsSourceConfig(ownTracks(userId, "phone")));
+    }
+
+    private static CreateGpsSourceConfigDto ownTracks(UUID userId, String username) {
+        return new CreateGpsSourceConfigDto(GpsSourceType.OWNTRACKS, username, "secret", null, null, null, userId,
+                GpsSourceConfigEntity.ConnectionType.HTTP, false, null, null, false, null);
+    }
 }

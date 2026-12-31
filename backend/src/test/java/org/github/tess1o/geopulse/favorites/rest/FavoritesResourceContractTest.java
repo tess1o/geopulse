@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.github.tess1o.geopulse.testsupport.ApiProblemAssertions.assertProblemEnvelope;
-import static org.github.tess1o.geopulse.testsupport.GeocodingTestMocks.failWith;
+import static org.github.tess1o.geopulse.testsupport.GeocodingTestMocks.failReconcileWith;
 import static org.github.tess1o.geopulse.testsupport.JobPolling.awaitTerminal;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -673,8 +673,8 @@ class FavoritesResourceContractTest {
         long favoriteId = createPoint(ownerToken, TestIds.uniqueValue("active-reconcile-point"));
         CountDownLatch providerEntered = new CountDownLatch(1);
         CountDownLatch releaseProvider = new CountDownLatch(1);
-        when(geocodingProvider.reverseGeocode(any(Point.class))).thenAnswer(invocation -> {
-            Point point = invocation.getArgument(0);
+        when(geocodingProvider.reconcileWithProvider(any(), any(Point.class))).thenAnswer(invocation -> {
+            Point point = invocation.getArgument(1);
             return Uni.createFrom().item(() -> {
                 providerEntered.countDown();
                 try {
@@ -700,21 +700,23 @@ class FavoritesResourceContractTest {
     }
 
     @Test
-    void providerFailureUsesFallbackAndRemainsAnAsyncSuccess() {
-        long favoriteId = createPoint(ownerToken, TestIds.uniqueValue("failed-reconcile-point"));
-        failWith(geocodingProvider, new RuntimeException("provider down"));
+    void providerFailureCountsAsFailedAndKeepsTheCity() {
+        String name = TestIds.uniqueValue("failed-reconcile-point");
+        long favoriteId = createPoint(ownerToken, name);
+        failReconcileWith(geocodingProvider, new RuntimeException("provider down"));
 
         UUID jobId = assertJobResponse(reconcile(ownerToken, favoriteId), 200);
         ReconciliationJobProgress job = awaitTerminal(reconciliationProgressService, jobId);
 
         assertThat(job.getStatus()).isEqualTo(ReconciliationJobProgress.JobStatus.COMPLETED);
-        assertThat(job.getSuccessCount()).isEqualTo(1);
-        assertThat(job.getFailedCount()).isZero();
+        assertThat(job.getSuccessCount()).isZero();
+        assertThat(job.getFailedCount()).isEqualTo(1);
 
         Response progress = authenticated(ownerToken).when().get(FAVORITES + "/reconcile/jobs/" + jobId);
         assertThat(progress.statusCode()).isEqualTo(200);
-        assertThat(progress.jsonPath().getInt("successCount")).isEqualTo(1);
-        assertThat(progress.jsonPath().getInt("failedCount")).isZero();
+        assertThat(progress.jsonPath().getInt("successCount")).isZero();
+        assertThat(progress.jsonPath().getInt("failedCount")).isEqualTo(1);
+        assertThat(favorite(authenticated(ownerToken).get(FAVORITES), "points", name).get("city")).isEqualTo("Kyiv");
     }
 
     private long createPoint(String token, String name) {

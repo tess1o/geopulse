@@ -339,3 +339,21 @@ func TestValuesThatAreTooLarge(t *testing.T) {
 		}
 	}
 }
+
+// Sources with a token have no username, so that cannot tell them apart.
+func TestSourcesWithTokensStayApart(t *testing.T) {
+	f := start(t)
+	source := func(kind, token string, device any) M {
+		return M{"type": kind, "token": token, "deviceId": device, "active": true, "connectionType": "HTTP"}
+	}
+	f.b.Exec(`INSERT INTO gps_source_config (id, user_id, source_type, token, active, connection_type) VALUES (gen_random_uuid(), $1, 'OVERLAND', 'mine', true, 'HTTP')`, f.other.ID)
+	text, _ := json.Marshal(M{"sources": []M{source("OVERLAND", "first", nil), source("OVERLAND", "second", nil), source("TRACCAR", "t", nil), source("TRACCAR", "t", "car"), source("TRACCAR", "t", "bike")}})
+	file := archive(t, map[string]string{"location-sources.json": string(text)})
+	for range 2 { // the second time all of them are known
+		f.upload(f.other, file, "a.zip", "geopulse", M{"dataTypes": []string{"locationsources"}})
+		if got := testkit.Value[string](f.b, `SELECT string_agg(concat_ws('/', source_type, token, device_id), ' ' ORDER BY source_type, token, device_id NULLS FIRST) FROM gps_source_config WHERE user_id = $1`, f.other.ID); got !=
+			"OVERLAND/first OVERLAND/mine OVERLAND/second TRACCAR/t TRACCAR/t/bike TRACCAR/t/car" {
+			t.Errorf("got %s", got)
+		}
+	}
+}

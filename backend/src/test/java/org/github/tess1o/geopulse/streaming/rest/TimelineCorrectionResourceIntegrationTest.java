@@ -93,6 +93,49 @@ class TimelineCorrectionResourceIntegrationTest {
         assertThat(trip.getId()).isNotNull();
     }
 
+    @Test
+    void aRouteOfOnePointIsRejectedWhenPreviewedAndWhenSaved() {
+        TestActor actor = users.createAuthenticatedUser("correction-route");
+        day.ingest(harness, actor.userId());
+        var trip = edits.tripCovering(actor.userId(), at("08:16"), at("08:20"));
+        Instant end = trip.getTimestamp().plusSeconds(trip.getTripDuration());
+
+        assertRejected(actor, correction("SET_ROUTE", trip.getTimestamp(), end,
+                Map.of("waypoints", List.of(Map.of("latitude", 49.84, "longitude", 24.03)))), "2 to 1000 points");
+    }
+
+    /** Any payload refused while the preview token is computed is the caller's mistake, not only a short route. */
+    @Test
+    void anIncompletePayloadIsRejectedWhenPreviewedAndWhenSaved() {
+        TestActor actor = users.createAuthenticatedUser("correction-payload");
+        day.ingest(harness, actor.userId());
+        var trip = edits.tripCovering(actor.userId(), at("08:16"), at("08:20"));
+        Instant end = trip.getTimestamp().plusSeconds(trip.getTripDuration());
+
+        assertRejected(actor, correction("SET_ROUTE", trip.getTimestamp(), end, Map.of("waypoints", List.of(
+                Map.of("latitude", 95.0, "longitude", 24.03), Map.of("latitude", 49.84, "longitude", 24.03)))), "manual route point");
+        assertRejected(actor, correction("SET_TRIP_TYPE", trip.getTimestamp(), end, Map.of()), "Choose a movement type");
+    }
+
+    private void assertRejected(TestActor actor, Map<String, Object> request, String message) {
+        Response preview = authenticated(actor).body(request).post("/api/v1/timeline/corrections/preview");
+        assertThat(preview.statusCode()).as(preview.asString()).isEqualTo(400);
+        assertThat(preview.asString()).contains(message);
+
+        Map<String, Object> reviewed = new java.util.LinkedHashMap<>(request);
+        reviewed.put("previewToken", "stale");
+        for (var body : List.of(request, reviewed)) {
+            Response saved = authenticated(actor).body(body).post("/api/v1/timeline/corrections");
+            assertThat(saved.statusCode()).as(saved.asString()).isEqualTo(400);
+            assertThat(saved.asString()).contains(message);
+        }
+        assertThat(authenticated(actor).get("/api/v1/timeline/corrections").jsonPath().getList("op")).isEmpty();
+    }
+
+    private static Map<String, Object> correction(String op, Instant start, Instant end, Map<String, Object> payload) {
+        return Map.of("op", op, "anchorStart", start.toString(), "anchorEnd", end.toString(), "payload", payload);
+    }
+
     private static io.restassured.specification.RequestSpecification authenticated(TestActor actor) {
         return given().contentType(ContentType.JSON).header("Authorization", "Bearer " + actor.accessToken());
     }

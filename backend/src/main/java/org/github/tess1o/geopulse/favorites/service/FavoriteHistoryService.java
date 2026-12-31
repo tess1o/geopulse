@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.favorites.service;
 
+import org.github.tess1o.geopulse.streaming.service.TimelineUserLock;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -61,17 +62,20 @@ public class FavoriteHistoryService {
     private final TimelineRebuildRequestRepository rebuildRequests;
     private final Event<FavoriteDeletedEvent> favoriteDeleted;
     private final EntityManager entityManager;
+    private final TimelineUserLock timelineLock;
 
     @Inject
     public FavoriteHistoryService(FavoritesRepository favorites, FavoriteHistoryRepository histories,
                                   FavoriteLocationMapper mapper, TimelineRebuildRequestRepository rebuildRequests,
-                                  Event<FavoriteDeletedEvent> favoriteDeleted, EntityManager entityManager) {
+                                  Event<FavoriteDeletedEvent> favoriteDeleted, EntityManager entityManager,
+                                  TimelineUserLock timelineLock) {
         this.favorites = favorites;
         this.histories = histories;
         this.mapper = mapper;
         this.rebuildRequests = rebuildRequests;
         this.favoriteDeleted = favoriteDeleted;
         this.entityManager = entityManager;
+        this.timelineLock = timelineLock;
     }
 
     // --- Reading
@@ -430,7 +434,12 @@ public class FavoriteHistoryService {
      * From when the timeline changes when a version goes: its own period, and any stay or correction that refers to
      * it, which a correction can do outside the period.
      */
+    /**
+     * From when the timeline has to be made again once the version is gone. Generation could save another stay there
+     * until the version is deleted, so none runs from here on.
+     */
     private Instant removalRebuildFrom(UUID userId, FavoritesEntity version) {
+        timelineLock.lock(userId);
         Instant start = orEpoch(version.getValidFrom());
         return histories.earliestReference(userId, version.getId())
                 .map(reference -> FavoriteChange.earliest(start, reference))

@@ -1,6 +1,8 @@
 package favorite_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"uuid"
@@ -147,7 +149,7 @@ type job struct {
 const jobs = "/favorites/reconcile/jobs/"
 
 func (f fixture) reconcile(u *testkit.User, ids ...int64) *testkit.Response {
-	return u.Post("/favorites/reconcile/bulk", M{"providerName": "test-provider", "favoriteIds": ids, "reconcileAll": false})
+	return u.Post("/favorites/reconcile/bulk", M{"providerName": "Nominatim", "favoriteIds": ids, "reconcileAll": false})
 }
 
 func (f fixture) finished(u *testkit.User, r *testkit.Response) (j job) {
@@ -166,7 +168,7 @@ func TestReconcileLooksUpCitiesAgain(t *testing.T) {
 	changed(f.owner.Put(path(id, ""), M{"name": "Point", "city": "Kiev"}))
 	foreign := f.addPoint(f.other, "Private")
 	j := f.finished(f.owner, f.reconcile(f.owner, id, foreign))
-	if j.UserID != f.owner.ID || j.ProviderName != "test-provider" || j.Status != "COMPLETED" || j.SuccessCount != 1 || j.FailedCount != 1 {
+	if j.UserID != f.owner.ID || j.ProviderName != "Nominatim" || j.Status != "COMPLETED" || j.SuccessCount != 1 || j.FailedCount != 1 {
 		t.Errorf("got %+v", j)
 	}
 	if v := f.byID(id); *v.City != "Kyiv" || *v.Country != "Ukraine" {
@@ -186,7 +188,7 @@ func TestReconcileAllThatFit(t *testing.T) {
 		filter M
 		want   int
 	}{{M{}, 3}, {M{"filterByType": "POINT"}, 2}, {M{"filterBySearchText": "lviv"}, 2}, {M{"filterByType": "AREA", "filterBySearchText": "KYIV"}, 1}} {
-		body := M{"providerName": "x", "favoriteIds": []int64{}, "reconcileAll": true}
+		body := M{"providerName": "nominatim", "favoriteIds": []int64{}, "reconcileAll": true}
 		for name, value := range c.filter {
 			body[name] = value
 		}
@@ -207,7 +209,6 @@ func TestOnlyOneReconciliationAtATime(t *testing.T) {
 	f.finished(f.owner, first)
 }
 
-// Unlike the Java backend, which removes the city and calls that a success.
 func TestReconcileKeepsTheCityWithoutAnAnswer(t *testing.T) {
 	f := start(t)
 	id := f.addPoint(f.owner, "Point")
@@ -218,4 +219,20 @@ func TestReconcileKeepsTheCityWithoutAnAnswer(t *testing.T) {
 	if v := f.byID(id); *v.City != "Kyiv" || *v.Country != "Ukraine" {
 		t.Errorf("got %s, %s", *v.City, *v.Country)
 	}
+}
+
+func TestReconcileAsksTheChosenProvider(t *testing.T) {
+	f := start(t)
+	id := f.addPoint(f.owner, "Point")
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"lat":"50.45","lon":"30.52","display_name":"Elsewhere","address":{"city":"Elsewhere","country":"Nowhere"}}`))
+	}))
+	t.Cleanup(other.Close)
+	f.Admin("root").Post("/admin/geocoding/providers", M{"name": "mine", "displayName": "Mine", "type": "nominatim", "url": other.URL}).Want(201)
+	calls := f.Geocoder.Calls()
+	j := f.finished(f.owner, f.owner.Post("/favorites/reconcile/bulk", M{"providerName": "mine", "favoriteIds": []int64{id}}))
+	if v := f.byID(id); j.SuccessCount != 1 || *v.City != "Elsewhere" || *v.Country != "Nowhere" || f.Geocoder.Calls() != calls {
+		t.Errorf("got %+v, %s, %s", j, *v.City, *v.Country)
+	}
+	f.owner.Post("/favorites/reconcile/bulk", M{"providerName": "unknown", "favoriteIds": []int64{id}}).WantProblem(400, "INVALID_FAVORITE")
 }

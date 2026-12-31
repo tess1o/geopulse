@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.statistics.repository;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import org.github.tess1o.geopulse.streaming.model.shared.TripType;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
@@ -39,18 +40,8 @@ public class StatisticsRepository {
         this.entityManager = entityManager;
     }
 
-    /**
-     * Zone name for PostgreSQL {@code AT TIME ZONE}. Region ids pass through. Fixed offsets are written as POSIX
-     * specs, where the sign is inverted relative to ISO-8601 ({@code +05:30} east becomes {@code UTC-05:30}).
-     */
     static String postgresZone(ZoneId zone) {
-        if (!(zone instanceof ZoneOffset offset)) {
-            return zone.getId();
-        }
-        if (offset.getTotalSeconds() == 0) {
-            return "UTC";
-        }
-        return "UTC" + ZoneOffset.ofTotalSeconds(-offset.getTotalSeconds()).getId();
+        return PostgresZone.of(zone);
     }
 
     /**
@@ -320,20 +311,16 @@ public class StatisticsRepository {
      */
     public MostActiveDayDto getMostActiveDay(UUID userId, Instant startTime, Instant endTime, ZoneId zone) {
         String sql = """
-                WITH daily_stats AS (
-                    SELECT
-                        DATE(t.timestamp AT TIME ZONE :tz) as day,
-                        SUM(t.distance_meters) / 1000.0 as distance_km,
-                        SUM(t.trip_duration) as total_trip_duration,
-                        COUNT(DISTINCT s.location_name) as locations_visited
-                    FROM timeline_trips t
-                    LEFT JOIN timeline_stays s ON s.user_id = t.user_id
-                         AND DATE(s.timestamp AT TIME ZONE :tz) = DATE(t.timestamp AT TIME ZONE :tz)
-                    WHERE t.user_id = :userId
-                      AND t.timestamp >= :start
-                      AND t.timestamp <= :end
+                WITH busiest AS (
+                    SELECT DATE(timestamp AT TIME ZONE :tz) as day,
+                           SUM(distance_meters) / 1000.0 as distance_km,
+                           SUM(trip_duration) as total_trip_duration
+                    FROM timeline_trips
+                    WHERE user_id = :userId
+                      AND timestamp >= :start
+                      AND timestamp <= :end
                     GROUP BY 1
-                    ORDER BY distance_km DESC
+                    ORDER BY distance_km DESC, day
                     LIMIT 1
                 )
                 SELECT
@@ -341,8 +328,11 @@ public class StatisticsRepository {
                     TO_CHAR(day, 'Day') as day_name,
                     distance_km,
                     total_trip_duration,
-                    locations_visited
-                FROM daily_stats
+                    (SELECT COUNT(DISTINCT s.location_name) FROM timeline_stays s
+                     WHERE s.user_id = :userId
+                       AND s.timestamp >= CAST(busiest.day AS timestamp) AT TIME ZONE :tz
+                       AND s.timestamp < CAST(busiest.day + 1 AS timestamp) AT TIME ZONE :tz) as locations_visited
+                FROM busiest
                 """;
 
         try {

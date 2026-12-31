@@ -95,7 +95,7 @@ func TestInsights(t *testing.T) {
 	f.trip("2026-01-05T09:00:00Z", 2000, 300, "CAR")
 	f.trip("2026-02-07T18:00:00Z", 3500, 2400, "WALK")
 	f.trip("2026-02-08T19:00:00Z", 999, 300, "BICYCLE")
-	f.trip("2026-02-10T19:00:00Z", 1500, 300, nil) // Java answers 500 to a trip without a type
+	f.trip("2026-02-10T19:00:00Z", 1500, 300, nil) // old trips may have no type
 	in := f.insights()
 	f.want("regions", in["geographic"], M{"countries": []any{M{"name": "Xland"}, M{"name": "Yland"}}, "cities": []any{M{"name": "Alpha", "visits": 3}, M{"name": "Beta", "visits": 1}}})
 	d := in["distanceTraveled"].(M)
@@ -250,4 +250,14 @@ func TestUsersWhoAreDisabledOrGone(t *testing.T) {
 	if err := f.App.Insights.RecalculateBadges(t.Context(), [16]byte{1}); err != nil {
 		t.Errorf("a user who is gone: %v", err)
 	}
+}
+
+// In Auckland both begin on Thursday, 1 January, at noon; in UTC on Wednesday of the year before.
+func TestPatternsAreInTheTimeZoneOfTheUser(t *testing.T) {
+	f := start(t)
+	f.Exec(`UPDATE users SET timezone = 'Pacific/Auckland' WHERE id = $1`, f.ID)
+	f.stay("Home", "Alpha", "Xland", "2025-12-31T23:10:00Z")
+	f.trip("2025-12-31T23:40:00Z", 1000, 300, "WALK")
+	p := f.insights()["timePatterns"].(M)
+	f.want("patterns", fmt.Sprint(p["mostActiveYearMonth"], " ", p["busiestDayOfWeek"], " ", p["mostActiveHour"]), "2026-01 4 12")
 }

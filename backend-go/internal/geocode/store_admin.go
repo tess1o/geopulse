@@ -51,8 +51,9 @@ func (s store) deleteCustomExcept(ctx context.Context, names []string) (int64, e
 	return tag.RowsAffected(), err
 }
 
-// unused are shared addresses that no stay and no correction has.
-const unused = `g.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM timeline_stays s WHERE s.geocoding_id = g.id)
+// unused are shared addresses that no stay and no correction has. A rebuild looks up addresses long before it saves the stays that refer to them, and
+// would lose those that are deleted in between, so nobody may have looked them up for a day.
+const unused = `g.user_id IS NULL AND coalesce(g.last_accessed_at, '-infinity') < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM timeline_stays s WHERE s.geocoding_id = g.id)
 	AND NOT EXISTS (SELECT 1 FROM timeline_edits e WHERE e.place_geocoding_id = g.id)
 	AND g.id::text NOT IN (SELECT v FROM timeline_edits e CROSS JOIN LATERAL (VALUES (e.payload->>'geocodingId'), (e.payload->>'startGeocodingId'),
 		(e.payload->>'endGeocodingId'), (e.payload->>'rightGeocodingId'), (e.before_values->>'geocodingId')) ids(v) WHERE v IS NOT NULL)`

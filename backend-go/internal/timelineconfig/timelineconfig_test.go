@@ -1,6 +1,7 @@
 package timelineconfig_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -156,14 +157,14 @@ func TestClassificationOptionsOnlyChangeTheTypeOfTrips(t *testing.T) {
 	}
 }
 
-// The Java backend forgets this option when it decides what to do.
-func TestTheNumberOfPointsOfAnArrivalChangesNothingAtOnce(t *testing.T) {
+// It decides where trips end, so types alone are not enough.
+func TestTheNumberOfPointsOfAnArrivalNeedsARebuild(t *testing.T) {
 	t.Parallel()
 	b := testkit.Start(t)
 	anna := commuter(b, "anna")
-	anna.Put("/preferences/timeline", M{"tripArrivalMinPoints": 5}).Want(204)
-	if options(anna)["tripArrivalMinPoints"] != 5.0 || anna.PendingRebuild() != nil {
-		t.Errorf("got %v", options(anna))
+	r := anna.Put("/preferences/timeline", M{"tripArrivalMinPoints": 5})
+	if r.Status != 202 && r.Status != 200 || options(anna)["tripArrivalMinPoints"] != 5.0 || !strings.Contains(string(r.Body), "obId") {
+		t.Errorf("%d %s, %v", r.Status, r.Body, options(anna))
 	}
 }
 

@@ -185,13 +185,19 @@ public class SharedLinkService {
         validateCustomMapTileUrl(safeDto.getCustomMapTileUrl());
         validateCustomMapStyleUrl(safeDto.getCustomMapStyleUrl());
 
-        if (safeDto.getPassword() != null && !safeDto.getPassword().trim().isEmpty()) {
+        if (safeDto.getPassword() != null) {
             String hashedPassword = passwordUtils.hashPassword(safeDto.getPassword());
             safeDto.setPassword(hashedPassword);
         }
 
         mapper.updateEntityFromDto(entity, safeDto);
-        if (entity.getShareType() == ShareType.TIMELINE) {
+        if (entity.getShareType() == ShareType.LIVE_LOCATION) {
+            entity.setStartDate(null);
+            entity.setEndDate(null);
+        } else {
+            if (entity.getStartDate() == null || entity.getEndDate() == null) {
+                throw new IllegalArgumentException("A timeline link needs a start and an end date");
+            }
             TimelineRange normalizedRange = normalizeTimelineRange(entity.getStartDate(), entity.getEndDate());
             entity.setStartDate(normalizedRange.start());
             entity.setEndDate(normalizedRange.end());

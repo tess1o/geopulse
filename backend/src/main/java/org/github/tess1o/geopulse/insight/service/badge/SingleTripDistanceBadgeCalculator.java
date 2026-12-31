@@ -45,7 +45,7 @@ public class SingleTripDistanceBadgeCalculator {
                     .icon(icon)
                     .title(title)
                     .description(description)
-                    .target(thresholdMeters)
+                    .target(thresholdMeters / 1000)
                     .current(0)
                     .progress(0)
                     .earned(false)

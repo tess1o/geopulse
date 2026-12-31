@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service.badge;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -46,7 +47,7 @@ public class TimeOfDayBadgeCalculator {
      */
     public Badge calculateTimeOfDayBadge(UUID userId, String badgeId, String title, String icon,
                                           String hourCondition, String description) {
-        String hourFilter = "EXTRACT(HOUR FROM t.timestamp AT TIME ZONE u.timezone) " + hourCondition;
+        String hourFilter = "EXTRACT(HOUR FROM t.timestamp AT TIME ZONE " + PostgresZone.OF_USER + ") " + hourCondition;
         String query = TIME_OF_DAY_QUERY.formatted(hourFilter);
 
         Query timeQuery = entityManager.createNativeQuery(query);

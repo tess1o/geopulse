@@ -262,6 +262,8 @@ public class OpenMeteoWeatherClient implements WeatherProviderClient {
                 .baseUri(URI.create(url))
                 .connectTimeout(connectTimeout, TimeUnit.SECONDS)
                 .readTimeout(readTimeout, TimeUnit.SECONDS)
+                // Else a status from 400 on is an exception before it can be classified, without its Retry-After
+                .property("microprofile.rest.client.disable.default.mapper", true)
                 .build(OpenMeteoRestClient.class));
     }
 

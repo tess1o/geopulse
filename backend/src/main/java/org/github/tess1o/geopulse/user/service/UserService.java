@@ -871,6 +871,7 @@ public class UserService {
                 update.getGapStayInferenceEnabled() != null ||
                 update.getGapStayInferenceMaxGapHours() != null ||
                 update.getTripSustainedStopMinDurationSeconds() != null ||
+                update.getTripArrivalMinPoints() != null ||
                 update.getTripArrivalDetectionMinDurationSeconds() != null ||
                 update.getGapTripInferenceEnabled() != null ||
                 update.getGapTripInferenceMaxGapHours() != null ||

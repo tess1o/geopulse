@@ -15,7 +15,7 @@ globally or control email/password and OIDC registration independently.
 
 | Environment Variable            | Replaced By                                   | Description                                                                                                                                                             |
 |---------------------------------|-----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `GEOPULSE_AUTH_SIGN_UP_ENABLED` | `GEOPULSE_AUTH_PASSWORD_REGISTRATION_ENABLED` | **(Deprecated)** This property is now deprecated. It still works for backward compatibility but will be removed in a future release. If used, a warning will be logged. |
+| `GEOPULSE_AUTH_SIGN_UP_ENABLED` | `GEOPULSE_AUTH_PASSWORD_REGISTRATION_ENABLED` | **(Deprecated)** This property is now deprecated. It still works for backward compatibility but will be removed in a future release. The new name wins when both are set. |
 
 ## How it Works
 

@@ -217,7 +217,7 @@ public class PoiImageService {
                     .expiresAt(now.plus(config.getImageCacheTtlDays(), ChronoUnit.DAYS))
                     .build();
             // Own short transaction, opened only once the bytes are in hand.
-            QuarkusTransaction.requiringNew().run(() -> imageCacheRepository.persist(entity));
+            QuarkusTransaction.requiringNew().run(() -> imageCacheRepository.save(entity));
 
             return Optional.of(new CachedImage(entity.getContentType(), bytes, image.licenseName(),
                     image.licenseUrl(), image.author(), image.filePageUrl()));

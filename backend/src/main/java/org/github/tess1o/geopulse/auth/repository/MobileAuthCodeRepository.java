@@ -10,13 +10,10 @@ import java.util.Optional;
 @ApplicationScoped
 public class MobileAuthCodeRepository implements PanacheRepository<MobileAuthCodeEntity> {
 
-    public Optional<MobileAuthCodeEntity> findByCode(String code) {
-        return find("code = ?1 and deletedAt is null", code).firstResultOptional();
-    }
-
-    public void delete(MobileAuthCodeEntity entity, Instant deletedAt) {
-        entity.markDeleted(deletedAt);
-        persist(entity);
+    /** Marks the code as used and returns it, unless somebody else has used it already. */
+    public Optional<MobileAuthCodeEntity> take(String code, Instant usedAt) {
+        return update("deletedAt = ?1 where code = ?2 and deletedAt is null", usedAt, code) == 0
+                ? Optional.empty() : find("code", code).firstResultOptional();
     }
 
     public long deleteExpiredBefore(Instant expiresBefore, Instant deletedAt) {

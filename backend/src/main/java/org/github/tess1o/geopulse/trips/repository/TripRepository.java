@@ -25,11 +25,14 @@ public class TripRepository implements PanacheRepository<TripEntity> {
         return find("timelineLabel.id = ?1 and user.id = ?2", timelineLabelId, userId).firstResultOptional();
     }
 
-    /** The user's dated trips that are under way or done (not upcoming or cancelled), starting in {@code [from, toExclusive)}. */
+    /**
+     * The user's dated trips that are under way or done (not upcoming or cancelled), starting in {@code [from, toExclusive)}.
+     * The dates tell, not the stored status: that stays UPCOMING until somebody edits the trip.
+     */
     public List<TripEntity> findTakenStartingBetween(UUID userId, Instant from, Instant toExclusive) {
         return list("""
                         user.id = ?1 and startTime >= ?2 and startTime < ?3 and endTime > startTime
-                        and status not in ?4 order by startTime, id""",
-                userId, from, toExclusive, List.of(TripStatus.UPCOMING, TripStatus.CANCELLED));
+                        and startTime <= ?4 and status <> ?5 order by startTime, id""",
+                userId, from, toExclusive, Instant.now(), TripStatus.CANCELLED);
     }
 }

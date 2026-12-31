@@ -383,11 +383,6 @@ test.describe('Session contracts', () => {
         await withClient(playwright, async (second) => {
           const responses = await Promise.all([first, second].map(client =>
             client.post(`${API}/auth/mobile-sessions`, {data: {sessionCode: code}})));
-          expect(responses.map(response => response.status())).toContain(200);
-          // Known bug of the Java backend: consumeAuthenticationCode reads the unused code with a plain SELECT and then marks it deleted,
-          // so both concurrent exchanges pass the check and each gets a session. Remove test.fail once the code is
-          // consumed atomically (UPDATE ... WHERE deleted_at IS NULL and check the row count).
-          test.fail(!TestConfig.IS_GO_BACKEND, 'a mobile sign-in code can be exchanged twice concurrently');
           expect(responses.map(response => response.status()).sort()).toEqual([200, 410]);
         });
       });

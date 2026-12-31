@@ -205,7 +205,14 @@ public class GeocodingProviderFactory {
         };
         return trackHealth(request, providerName);
     }
-    private <T> Uni<T> trackHealth(Uni<T> request, String providerName) {
+
+    /** Providers are named in the settings and shown to users in different ways, which must not be two for the health. */
+    static String healthKey(String providerName) {
+        return providerName.toLowerCase(Locale.ROOT);
+    }
+
+    private <T> Uni<T> trackHealth(Uni<T> request, String provider) {
+        String providerName = healthKey(provider);
         return request
                 .emitOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().invoke(ignored -> integrationHealthService.recordSuccess(ExternalIntegrationType.GEOCODING, providerName))

@@ -82,6 +82,8 @@ func TestUnusedAddressesArePurged(t *testing.T) {
 		addEdit(b, anna, nil, fmt.Sprintf(`{%q: %d}`, key, id), nil, 3+i)
 		kept = append(kept, id)
 	}
+	b.Exec(`UPDATE reverse_geocoding_location SET last_accessed_at = now() - interval '2 days'`)
+	addResult(b, nil, 70) // somebody has just looked it up and may be about to save it
 	const path = "/admin/geocoding/cache/unused"
 	if n := testkit.JSON[testkit.M](admin.Get(path).Want(200))["count"]; n != 2.0 {
 		t.Errorf("%v are unused", n)
@@ -118,7 +120,7 @@ func TestAllUnusedAddressesArePurged(t *testing.T) {
 	b := testkit.Start(t)
 	admin := b.Admin("root")
 	b.Exec(`INSERT INTO reverse_geocoding_location (id, request_coordinates, display_name, provider_name, created_at, last_accessed_at)
-		SELECT nextval('reverse_geocoding_location_seq'), st_setsrid(st_makepoint(n / 1000.0, 40), 4326), 'Unused', 'Test', now(), now() FROM generate_series(1, 1005) n`)
+		SELECT nextval('reverse_geocoding_location_seq'), st_setsrid(st_makepoint(n / 1000.0, 40), 4326), 'Unused', 'Test', now(), now() - interval '2 days' FROM generate_series(1, 1005) n`)
 	for _, want := range []float64{1005, 0} { // more than are deleted at once
 		if n := testkit.JSON[M](admin.Delete("/admin/geocoding/cache/unused").Want(200))["count"]; n != want {
 			t.Errorf("%v are purged, not %v", n, want)
@@ -160,9 +162,34 @@ func TestDemoUsersSeeButDoNotPurge(t *testing.T) {
 	b := testkit.Start(t, testkit.Env{"GEOPULSE_DEMO_MODE": "true"})
 	visitor := b.Browser(b.Anonymous().Post("/auth/demo-sessions", M{"personaId": "kyiv"}).Want(200).Cookie("gp_session"))
 	addResult(b, nil, 50)
+	b.Exec(`UPDATE reverse_geocoding_location SET last_accessed_at = now() - interval '2 days'`)
 	const path = "/admin/geocoding/cache/unused"
 	if n := testkit.JSON[M](visitor.Get(path).Want(200))["count"]; n != 1.0 {
 		t.Errorf("got %v", n)
 	}
 	visitor.Delete(path).WantProblem(403, "ACCESS_DENIED")
+}
+
+// A rebuild finds the first address, waits as the provider wants it, finds the second, and only then saves the stays.
+func TestPurgingDuringARebuildLeavesItsAddresses(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t)
+	admin, anna := b.Admin("root"), b.User("anna")
+	b.Geocoder.Streets()
+	b.Set("geocoding.delay-ms", "1500")
+	at := time.Date(2026, 5, 15, 6, 0, 0, 0, time.UTC)
+	home, work := testkit.Place{Lat: 50.45, Lon: 30.52}, testkit.Place{Lat: 50.55, Lon: 30.70}
+	anna.Record(new(testkit.Track).Stay(home, at, at.Add(2*time.Hour)).Drive(home, work, at.Add(121*time.Minute), at.Add(150*time.Minute)).Stay(work, at.Add(151*time.Minute), at.Add(5*time.Hour)))
+	done := make(chan error, 1)
+	go func() { _, err := b.Timelines.RebuildAll(t.Context(), anna.ID); done <- err }()
+	b.Eventually("the first address is saved", func() bool {
+		return testkit.Value[int](b, `SELECT count(*)::int FROM reverse_geocoding_location`) == 1
+	})
+	admin.Delete("/admin/geocoding/cache/unused").Want(200)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n := testkit.Value[int](b, `SELECT count(*)::int FROM timeline_stays WHERE geocoding_id IS NOT NULL`); n != 2 {
+		t.Errorf("%d of 2 stays know their address", n)
+	}
 }

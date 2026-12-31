@@ -9,7 +9,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
-// Patterns say when stays and trips begin. They are in UTC, as in the Java backend.
+// Patterns say when stays and trips begin. They are in the time zone of the user.
 type Patterns struct {
 	Month      *string         `json:"mostActiveYearMonth"` // 2026-01
 	Comparison problem.Message `json:"monthlyComparison"`
@@ -24,7 +24,7 @@ func (s store) patterns(ctx context.Context) (Patterns, error) {
 	if err != nil {
 		return Patterns{}, err
 	}
-	p := Patterns{Comparison: compare(b, time.Now().UTC()), Day: b.Day, DayText: dayText(b.Day), Hour: b.Hour, HourText: hourText(b.Hour)}
+	p := Patterns{Comparison: compare(b, b.Today), Day: b.Day, DayText: dayText(b.Day), Hour: b.Hour, HourText: hourText(b.Hour)}
 	if b.Month != nil {
 		p.Month = new(b.Month.Format("2006-01"))
 	}

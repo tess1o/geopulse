@@ -251,3 +251,16 @@ func TestHomeAssistantWithAnAPIToken(t *testing.T) {
 	program.Get(path + "/current").Want(401)
 	anna.Post(path, M{"type": "HOME_ASSISTANT", "apiTokenId": id}).WantProblem(400, "INVALID_GPS_SOURCE")
 }
+
+// A source may be added without a username. It must not get in the way of others, and is not the same as another one without.
+func TestSourcesWithoutAUsernameStandBesideOthers(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t)
+	anna := b.User("anna")
+	for _, kind := range []string{"OWNTRACKS", "GPSLOGGER", "COLOTA"} {
+		for _, username := range []any{nil, nil, "phone"} {
+			add(anna, M{"type": kind, "username": username, "password": "secret"})
+		}
+		anna.Post(path, M{"type": kind, "username": "phone", "password": "secret"}).Want(400)
+	}
+}

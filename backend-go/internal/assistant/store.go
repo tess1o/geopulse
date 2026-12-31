@@ -5,7 +5,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
+	"github.com/tess1o/geopulse/backend-go/internal/zone"
 )
 
 type store struct{ db pg.DB }
@@ -56,7 +58,7 @@ func (s store) stays(ctx context.Context, userID uuid.UUID, p period) ([]stay, e
 		FROM timeline_stays s
 		LEFT JOIN favorite_locations f ON f.id = s.favorite_id
 		LEFT JOIN reverse_geocoding_location g ON g.id = s.geocoding_id
-		WHERE s.user_id = @user AND s.timestamp <= @to AND (s.timestamp >= @from OR s.timestamp + s.stay_duration * interval '1 second' > @from)
+		WHERE s.user_id = @user AND s.timestamp >= `+overlap.EarliestStay+` AND s.timestamp <= @to AND (s.timestamp >= @from OR s.timestamp + s.stay_duration * interval '1 second' > @from)
 		ORDER BY s.timestamp`, p.of(userID))
 }
 
@@ -75,18 +77,18 @@ func (t *trip) end() time.Time { return t.Start.Add(time.Duration(t.Duration) * 
 func (s store) trips(ctx context.Context, userID uuid.UUID, p period) ([]trip, error) {
 	return pg.List[trip](ctx, s.db, `
 		SELECT id, timestamp, trip_duration, distance_meters, movement_type FROM timeline_trips
-		WHERE user_id = @user AND timestamp <= @to AND (timestamp >= @from OR timestamp + trip_duration * interval '1 second' > @from)
+		WHERE user_id = @user AND timestamp >= `+overlap.EarliestTrip+` AND timestamp <= @to AND (timestamp >= @from OR timestamp + trip_duration * interval '1 second' > @from)
 		ORDER BY timestamp`, p.of(userID))
 }
 
-// Days, weeks and months are those of UTC, as in the Java backend.
+// Days, weeks and months are those of the user who asks, like the period.
 var (
 	stayGroups = map[string]string{
 		"LOCATION_NAME": `s.location_name`, "CITY": `coalesce(f.city, g.city)`, "COUNTRY": `coalesce(f.country, g.country)`,
-		"DAY": `to_char(s.timestamp, 'YYYY-MM-DD')`, "WEEK": `to_char(s.timestamp, 'IYYY"-W"IW')`, "MONTH": `to_char(s.timestamp, 'YYYY-MM')`,
+		"DAY": `to_char(s.timestamp AT TIME ZONE @zone::text, 'YYYY-MM-DD')`, "WEEK": `to_char(s.timestamp AT TIME ZONE @zone::text, 'IYYY"-W"IW')`, "MONTH": `to_char(s.timestamp AT TIME ZONE @zone::text, 'YYYY-MM')`,
 	}
 	tripGroups = map[string]string{
-		"MOVEMENT_TYPE": `movement_type`, "DAY": `to_char(timestamp, 'YYYY-MM-DD')`, "WEEK": `to_char(timestamp, 'IYYY"-W"IW')`, "MONTH": `to_char(timestamp, 'YYYY-MM')`,
+		"MOVEMENT_TYPE": `movement_type`, "DAY": `to_char(timestamp AT TIME ZONE @zone::text, 'YYYY-MM-DD')`, "WEEK": `to_char(timestamp AT TIME ZONE @zone::text, 'IYYY"-W"IW')`, "MONTH": `to_char(timestamp AT TIME ZONE @zone::text, 'YYYY-MM')`,
 	}
 )
 
@@ -110,9 +112,9 @@ type stayStats struct {
 	Dominant  *string   `json:"dominantLocation"` // where most of the time was spent
 }
 
-func (s store) stayStats(ctx context.Context, userID uuid.UUID, p period, groupBy string) ([]stayStats, error) {
+func (s store) stayStats(ctx context.Context, userID uuid.UUID, p period, in *time.Location, groupBy string) ([]stayStats, error) {
 	args := p.of(userID)
-	args["latest_first"] = latestFirst(groupBy)
+	args["latest_first"], args["zone"] = latestFirst(groupBy), zone.ForPostgres(in)
 	return pg.List[stayStats](ctx, s.db, `
 		WITH stays AS (
 			SELECT `+stayGroups[groupBy]+` AS key, s.timestamp, s.stay_duration, s.location_name, coalesce(f.city, g.city) AS city, coalesce(f.country, g.country) AS country
@@ -146,9 +148,9 @@ type tripStats struct {
 	Speed           float64 `json:"avgSpeedKmh" db:"-"`
 }
 
-func (s store) tripStats(ctx context.Context, userID uuid.UUID, p period, groupBy string) ([]tripStats, error) {
+func (s store) tripStats(ctx context.Context, userID uuid.UUID, p period, in *time.Location, groupBy string) ([]tripStats, error) {
 	args := p.of(userID)
-	args["latest_first"] = latestFirst(groupBy)
+	args["latest_first"], args["zone"] = latestFirst(groupBy), zone.ForPostgres(in)
 	return pg.List[tripStats](ctx, s.db, `
 		SELECT key, count(*) AS count, sum(distance_meters)::bigint AS distance, avg(distance_meters)::float8 AS average_distance, min(distance_meters) AS min_distance,
 			max(distance_meters) AS max_distance, sum(trip_duration)::bigint AS duration, avg(trip_duration)::float8 AS average_duration, min(trip_duration) AS min_duration,

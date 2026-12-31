@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service.badge;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -14,7 +15,8 @@ import java.util.UUID;
 public class WeekStreakBadgeCalculator implements BadgeCalculator {
 
     private static final String TRACKING_DATES_QUERY = """
-            SELECT DISTINCT DATE(timestamp AT TIME ZONE u.timezone) as tracking_date
+            SELECT DISTINCT DATE(timestamp AT TIME ZONE """ + PostgresZone.OF_USER + """
+            ) as tracking_date
             FROM gps_points g
             JOIN users u ON g.user_id = u.id
             WHERE g.user_id = :userId

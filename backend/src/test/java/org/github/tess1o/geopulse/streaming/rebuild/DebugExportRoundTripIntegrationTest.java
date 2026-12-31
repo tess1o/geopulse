@@ -423,4 +423,33 @@ class DebugExportRoundTripIntegrationTest {
         }
         throw new IllegalArgumentException("Missing " + name);
     }
+
+    /** A debug export is attached to public issues: nothing in it may tell a real name or place. */
+    @Test
+    void namesAndOldValuesOfCorrectionsAreAnonymizedAsWell() throws Exception {
+        UUID source = harness.importExport(TimelineReplayHarness.readResource(ISSUE_627_EXPORT), "debug-privacy");
+        TimelineStayEntity stay = staysStartingIn(source, DAY_START, DAY_END).getFirst();
+        double longitude = stay.getLocation().getX();
+        TimelineEditRequest visitName = new TimelineEditRequest();
+        visitName.setKind(TimelineEditKind.SET_VISIT_NAME);
+        visitName.setAnchorStart(stay.getTimestamp());
+        visitName.setAnchorEnd(stay.getTimestamp().plusSeconds(stay.getStayDuration()));
+        set(visitName, new LinkedHashMap<>(Map.of("visitName", "Secret meeting")));
+        timelineEditService.create(source, visitName);
+        timelineGenerationService.regenerateFullTimeline(source);
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery("""
+                UPDATE timeline_edits SET before_values = coalesce(before_values, '{}') || jsonb_build_object('visitName', 'Secret flat',
+                    'locationName', 'Secret street', 'latitude', 50.1, 'longitude', CAST(?2 AS float8),
+                    'startLongitude', CAST(?2 AS float8))
+                WHERE user_id = ?1""").setParameter(1, source).setParameter(2, longitude).executeUpdate());
+
+        byte[] export = export(source, DAY_START, DAY_END, "Wrong stay", DAY_START);
+
+        assertThat(new String(zipEntry(export, "timeline.json"))).contains("visitName").doesNotContain("Secret");
+        String edits = new String(zipEntry(export, "timeline_edits.json"));
+        assertThat(edits).doesNotContain("Secret");
+        JsonNode before = objectMapper.readTree(edits).path("edits").path(0).path("beforeValues");
+        assertThat(before.path("longitude").asDouble()).as(edits).isCloseTo(longitude + LONGITUDE_SHIFT, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(before.path("startLongitude").asDouble()).isCloseTo(longitude + LONGITUDE_SHIFT, org.assertj.core.data.Offset.offset(1e-6));
+    }
 }

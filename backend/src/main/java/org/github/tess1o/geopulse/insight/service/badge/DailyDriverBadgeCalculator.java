@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service.badge;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -15,7 +16,8 @@ public class DailyDriverBadgeCalculator implements BadgeCalculator {
             SELECT MAX(daily_distance) as max_daily_distance
             FROM (
                 SELECT
-                    DATE(t.timestamp AT TIME ZONE u.timezone) as trip_date,
+                    DATE(t.timestamp AT TIME ZONE """ + PostgresZone.OF_USER + """
+            ) as trip_date,
                     SUM(t.distance_meters) as daily_distance
                 FROM timeline_trips t
                 JOIN users u ON t.user_id = u.id

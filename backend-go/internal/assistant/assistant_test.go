@@ -519,7 +519,7 @@ func TestGroupsOfStaysAndTrips(t *testing.T) {
 		{"getStayStats", "LOCATION_NAME", "locationName Home 3 900 Home, locationName Work 1 300 Work"},
 		{"getStayStats", "DAY", "day 2026-01-02 1 600 Home, day 2026-01-01 1 200 Home, day 2025-12-30 2 400 Work"},
 		{"getStayStats", "WEEK", "week 2026-W01 4 1200 Home"},
-		{"getStayStats", "MONTH", "month 2026-01 2 800 Home, month 2025-12 2 400 Work"}, // in Java the first two are in December 2026
+		{"getStayStats", "MONTH", "month 2026-01 2 800 Home, month 2025-12 2 400 Work"}, // the year of the calendar, not of the week
 		{"getStayStats", "city", ""},
 		{"getTripStats", "MOVEMENT_TYPE", "movementType WALK 4 1200"},
 		{"getTripStats", "MONTH", "month 2026-01 2 800, month 2025-12 2 400"},
@@ -527,6 +527,17 @@ func TestGroupsOfStaysAndTrips(t *testing.T) {
 	} {
 		if got := groups(c[0], c[1]); got != c[2] {
 			t.Errorf("%s by %s:\n got %s\nwant %s", c[0], c[1], got, c[2])
+		}
+	}
+
+	// 14 hours ahead of UTC all of them begin on the next day.
+	b.Exec(`UPDATE users SET timezone = 'Pacific/Kiritimati' WHERE id = $1`, anna.ID)
+	for _, c := range [][3]string{
+		{"getStayStats", "DAY", "day 2026-01-03 1 600 Home, day 2026-01-02 1 200 Home, day 2025-12-31 2 400 Work"},
+		{"getTripStats", "DAY", "day 2026-01-03 1 600, day 2026-01-02 1 200, day 2025-12-31 2 400"},
+	} {
+		if got := groups(c[0], c[1]); got != c[2] {
+			t.Errorf("%s by %s on Kiritimati:\n got %s\nwant %s", c[0], c[1], got, c[2])
 		}
 	}
 }

@@ -54,6 +54,20 @@ class AdminGeocodingCacheResourceIntegrationTest {
                 AdminTestUsers.createAdmin(users, authentication, "cache-purge-admin"));
     }
 
+    /** A rebuild may have looked it up and be about to save the stay that refers to it. */
+    @Test
+    void keepsAddressesThatWereJustLookedUp() {
+        long fresh = QuarkusTransaction.requiringNew().call(() -> {
+            long id = location(null);
+            em.createNativeQuery("UPDATE reverse_geocoding_location SET last_accessed_at = now() WHERE id = :id").setParameter("id", id).executeUpdate();
+            return id;
+        });
+
+        authenticated(admin).delete(UNUSED).then().statusCode(200);
+
+        assertThat(QuarkusTransaction.requiringNew().call(() -> exists(fresh))).isTrue();
+    }
+
     @Test
     void purgesOnlySharedRowsWithoutAnyStayOrCorrectionReference() {
         long baseline = authenticated(admin).get(UNUSED).then().statusCode(200).extract().jsonPath().getLong("count");
@@ -112,7 +126,7 @@ class AdminGeocodingCacheResourceIntegrationTest {
                 WITH ids AS (SELECT nextval('reverse_geocoding_location_seq') AS id FROM generate_series(1,1005))
                 INSERT INTO reverse_geocoding_location
                     (id,request_coordinates,display_name,provider_name,created_at,last_accessed_at)
-                SELECT id,ST_SetSRID(ST_MakePoint(id / 1000000.0,40),4326),'Unused','Test',now(),now() FROM ids
+                SELECT id,ST_SetSRID(ST_MakePoint(id / 1000000.0,40),4326),'Unused','Test',now(),now() - interval '2 days' FROM ids
                 """).executeUpdate());
         assertThat(authenticated(admin).delete(UNUSED).then().statusCode(200).extract().jsonPath().getLong("count"))
                 .isEqualTo(baseline + 1005);
@@ -192,7 +206,7 @@ class AdminGeocodingCacheResourceIntegrationTest {
         em.createNativeQuery("""
                 INSERT INTO reverse_geocoding_location
                   (id,user_id,request_coordinates,display_name,provider_name,created_at,last_accessed_at)
-                VALUES (:id,:owner,ST_SetSRID(ST_MakePoint(:lon,40),4326),'Test place','Test',now(),now())
+                VALUES (:id,:owner,ST_SetSRID(ST_MakePoint(:lon,40),4326),'Test place','Test',now(),now() - interval '2 days')
                 """).setParameter("id", id).setParameter("owner", owner).setParameter("lon", id / 1000000.0).executeUpdate();
         return id;
     }

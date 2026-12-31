@@ -534,14 +534,13 @@ func reattachNotes(ctx context.Context, tx pg.DB, userID uuid.UUID) error {
 	return nil
 }
 
-// The closest item in time and place wins, within 6 hours and 350 meters. An item takes only the best of several notes
-// that lost theirs; the others stay without one.
+// The closest item in time and place wins, within 6 hours and 350 meters. Several notes may belong to the same one.
 const (
 	reattachToStay = `
 		UPDATE timeline_notes n SET stay_id = m.id, source_item_start_time = m.timestamp, source_item_duration_seconds = m.stay_duration,
 			source_start_latitude = st_y(m.location), source_start_longitude = st_x(m.location)
 		FROM (
-			SELECT DISTINCT ON (s.id) n.id AS note_id, s.* FROM timeline_notes n
+			SELECT n.id AS note_id, s.* FROM timeline_notes n
 			CROSS JOIN LATERAL (
 				SELECT s.*, d.meters + abs(extract(epoch FROM s.timestamp - n.source_item_start_time))
 					+ abs(coalesce(n.source_item_duration_seconds, 0) - s.stay_duration) * 0.2 AS score
@@ -550,15 +549,14 @@ const (
 				WHERE s.user_id = @user AND s.timestamp >= n.source_item_start_time - interval '6 hours' AND s.timestamp < n.source_item_start_time + interval '6 hours 1 second'
 				  AND d.meters <= 350
 				ORDER BY score LIMIT 1) s
-			WHERE n.user_id = @user AND n.deleted_at IS NULL AND n.anchor_type = 'STAY' AND n.stay_id IS NULL
-			ORDER BY s.id, s.score) m
+			WHERE n.user_id = @user AND n.deleted_at IS NULL AND n.anchor_type = 'STAY' AND n.stay_id IS NULL) m
 		WHERE n.id = m.note_id`
 	reattachToTrip = `
 		UPDATE timeline_notes n SET trip_id = m.id, source_item_start_time = m.timestamp, source_item_duration_seconds = m.trip_duration,
 			source_distance_meters = m.distance_meters, source_start_latitude = st_y(m.start_point), source_start_longitude = st_x(m.start_point),
 			source_end_latitude = st_y(m.end_point), source_end_longitude = st_x(m.end_point)
 		FROM (
-			SELECT DISTINCT ON (t.id) n.id AS note_id, t.* FROM timeline_notes n
+			SELECT n.id AS note_id, t.* FROM timeline_notes n
 			CROSS JOIN LATERAL (
 				SELECT t.*, d.start_meters + d.end_meters + abs(extract(epoch FROM t.timestamp - n.source_item_start_time))
 					+ abs(coalesce(n.source_item_duration_seconds, 0) - t.trip_duration) * 0.2
@@ -569,8 +567,7 @@ const (
 				WHERE t.user_id = @user AND t.timestamp >= n.source_item_start_time - interval '6 hours' AND t.timestamp < n.source_item_start_time + interval '6 hours 1 second'
 				  AND d.start_meters <= 350 AND d.end_meters <= 350
 				ORDER BY score LIMIT 1) t
-			WHERE n.user_id = @user AND n.deleted_at IS NULL AND n.anchor_type = 'TRIP' AND n.trip_id IS NULL
-			ORDER BY t.id, t.score) m
+			WHERE n.user_id = @user AND n.deleted_at IS NULL AND n.anchor_type = 'TRIP' AND n.trip_id IS NULL) m
 		WHERE n.id = m.note_id`
 )
 

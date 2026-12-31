@@ -166,3 +166,22 @@ func TestServersAreTested(t *testing.T) {
 	}
 	admin.Post(apprise, M{"externalRoutingMode": "PIGEON"}).Want(400)
 }
+
+// The name in the settings and the one users see are written differently. The dashboard must find what the lookups have told all the same.
+func TestTheDashboardKnowsThatAProviderIsDown(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t, testkit.Env{"GEOPULSE_GEOCODING_RETRY_DELAY_MS": "0", "GEOPULSE_GEOCODING_RETRY_JITTER_MS": "0"})
+	admin, anna := b.Admin("root"), b.User("anna")
+	status := func() any {
+		return get(admin, "/admin/dashboard")["health"].(M)["geocoding"].(M)["providers"].([]any)[0].(M)["status"]
+	}
+	anna.Post("/favorites/points", M{"name": "Home", "lat": 50, "lon": 30}).Want(201)
+	if got := status(); got != "HEALTHY" {
+		t.Errorf("after an answer: %v", got)
+	}
+	b.Geocoder.Break()
+	anna.Post("/favorites/points", M{"name": "Work", "lat": 51, "lon": 31}).Want(201)
+	if got := status(); got != "DEGRADED" && got != "CIRCUIT_OPEN" {
+		t.Errorf("after a failure: %v", got)
+	}
+}

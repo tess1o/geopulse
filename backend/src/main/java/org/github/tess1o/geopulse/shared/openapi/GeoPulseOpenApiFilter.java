@@ -89,6 +89,7 @@ public class GeoPulseOpenApiFilter implements OASFilter {
                 usedTags.addAll(collectTags(operation, operationName));
                 warnIfUndocumented(operation, operationName);
 
+                moveInternalMarker(operation);
                 Access access = resolveAccess(operation);
                 applySecurity(operation, access);
                 appendDescriptionLines(operation, access);
@@ -264,6 +265,19 @@ public class GeoPulseOpenApiFilter implements OASFilter {
         operation.setDescription(description == null || description.isBlank()
                 ? lines
                 : description.stripTrailing() + "\n\n" + lines);
+    }
+
+    /**
+     * With several {@code @APIResponse} on a method the build takes its {@code @Extension} for one of the responses. The
+     * docs website looks for the marker at the operation and would publish the endpoint.
+     */
+    private static void moveInternalMarker(Operation operation) {
+        APIResponses responses = operation.getResponses();
+        Object marker = responses == null ? null : responses.getExtension(ApiExtensions.INTERNAL);
+        if (marker != null) {
+            responses.removeExtension(ApiExtensions.INTERNAL);
+            operation.addExtension(ApiExtensions.INTERNAL, marker);
+        }
     }
 
     private static boolean isInternal(Operation operation) {
