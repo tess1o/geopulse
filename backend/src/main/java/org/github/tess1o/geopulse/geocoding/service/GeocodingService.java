@@ -38,6 +38,24 @@ public class GeocodingService {
         return QuarkusTransaction.suspendingExisting().call(() -> fetchAndCacheLocationName(point));
     }
 
+    /**
+     * The address one provider gives, without a fallback: fails when it does not answer.
+     */
+    public FormattableGeocodingResult getLocationNameFrom(String providerName, Point point) {
+        return QuarkusTransaction.suspendingExisting().call(() -> {
+            FormattableGeocodingResult result = providerFactory.reconcileWithProvider(providerName, point).await().indefinitely();
+            if (result == null) {
+                throw new IllegalStateException("Geocoding provider returned null result");
+            }
+            try {
+                cacheService.cacheGeocodingResult(result);
+            } catch (Exception cacheError) {
+                log.warn("Failed to cache geocoding result", cacheError);
+            }
+            return result;
+        });
+    }
+
     private FormattableGeocodingResult fetchAndCacheLocationName(Point point) {
         double longitude = point.getX();
         double latitude = point.getY();

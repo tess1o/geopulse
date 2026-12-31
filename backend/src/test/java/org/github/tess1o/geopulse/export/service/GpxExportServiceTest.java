@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.export.service;
-import org.github.tess1o.geopulse.export.model.GpxLayout;
+
+import org.github.tess1o.geopulse.streaming.model.entity.TimelineTripEntity;import org.github.tess1o.geopulse.export.model.GpxLayout;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -39,6 +40,10 @@ class GpxExportServiceTest {
     GpsPointRepository gpsPointRepository;
     @Inject
     ExportTempFileService tempFileService;
+    @Inject
+    org.github.tess1o.geopulse.testsupport.TimelineSeeder seed;
+    @Inject
+    jakarta.persistence.EntityManager entityManager;
     private UserEntity testUser;
     private Instant testStartDate;
     private Instant testEndDate;
@@ -124,5 +129,31 @@ class GpxExportServiceTest {
     private void createGpsPoint(Instant timestamp, double lat, double lon) {
         GpsPointEntity point = ExportTestFixtures.gpsPoint(testUser, timestamp, lat, lon);
         gpsPointRepository.persist(point);
+    }
+
+    /** The files of a ZIP have each point once, and only elements GPX knows. */
+    @Test
+    @Transactional
+    void zipFilesHaveOnlyElementsOfGpx() throws Exception {
+        createGpsPoint(testStartDate.plus(1, ChronoUnit.MINUTES), 37.7749, -122.4194);
+        createGpsPoint(testStartDate.plus(2, ChronoUnit.MINUTES), 37.7750, -122.4195);
+        gpsPointRepository.flush();
+        TimelineTripEntity trip = seed.trip(testUser, testStartDate, 1000, 600, "WALK");
+
+        ExportJob job = createExportJob();
+        gpxExportService.generateGpxExport(job, GpxLayout.ZIP_PER_TRIP);
+        String gpx;
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(Paths.get(job.getTempFilePath())))) {
+            assertNotNull(zis.getNextEntry());
+            gpx = new String(zis.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        tempFileService.deleteTempFile(job.getTempFilePath());
+        entityManager.remove(entityManager.contains(trip) ? trip : entityManager.merge(trip)); // before tearDown deletes the user
+
+        assertFalse(gpx.contains("allTrackPoints"), gpx);
+        assertFalse(gpx.contains("validTrackPoints"), gpx);
+        assertFalse(gpx.contains("validWaypoints"), gpx);
+        assertFalse(gpx.matches("(?s).*<(ele|name|desc|speed|course)/>.*"), gpx);
+        assertEquals(2, gpx.split("lat=\"37\\.77", -1).length - 1, gpx);
     }
 }

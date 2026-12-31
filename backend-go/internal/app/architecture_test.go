@@ -18,7 +18,7 @@ import (
 // The rules of ARCHITECTURE.md that can be checked.
 
 // base packages know nothing about the features. Every package may use them.
-var base = []string{"apprise", "audit", "background", "config", "geo", "health", "javatext", "lenient", "logging", "memory", "metrics", "mqtt", "outbound", "password", "pg", "problem", "reconcile", "remember", "secret", "settings", "tiles", "valhalla", "web", "zone"}
+var base = []string{"apprise", "audit", "background", "config", "geo", "health", "javatext", "lenient", "logging", "memory", "metrics", "mqtt", "outbound", "overlap", "password", "pg", "problem", "reconcile", "remember", "secret", "settings", "tiles", "valhalla", "web", "zone"}
 
 // tools may do what they need to: they are for the schemas and the tests.
 var tools = []string{"migrate", "openapi", "pgtest", "testkit"}

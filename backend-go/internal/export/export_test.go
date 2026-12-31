@@ -140,12 +140,20 @@ func TestOtherFormats(t *testing.T) {
 func TestTheDebugExportTellsNoPlaces(t *testing.T) {
 	b, u := day(t)
 	b.Exec(`UPDATE timeline_stays SET location_name = 'Secret Street', visit_name = 'Secret Visit'`)
+	// What a correction has changed, and what was there before it.
+	b.Exec(`INSERT INTO timeline_edits (user_id, group_id, seq, kind, anchor_start, anchor_end, affected_from, affected_to, payload, before_values, status, created_at, updated_at)
+		SELECT user_id, gen_random_uuid(), 900, 'SET_VISIT_NAME', timestamp, timestamp + interval '10 minutes', timestamp, timestamp + interval '10 minutes', '{"visitName": "Secret Meeting"}',
+			'{"visitName": "Secret Flat", "locationName": "Secret Street", "latitude": 50.45, "longitude": 30.52, "startLongitude": 30.53, "endLongitude": 30.54}', 'ACTIVE', now(), now()
+		FROM timeline_stays WHERE user_id = $1 ORDER BY timestamp LIMIT 1`, u.ID)
 	file, _ := export(b, u, "/exports/debug", request(M{"latitudeShift": 0, "longitudeShift": 200}))
 	files := unzip(t, file)
 	for name, text := range files {
 		if strings.Contains(text, "Secret") || strings.Contains(text, "30.5") {
 			t.Errorf("%s tells it: %.300s", name, text)
 		}
+	}
+	if edits := files["timeline_edits.json"]; !strings.Contains(edits, "beforeValues") || strings.Count(edits, "-129.4") < 3 {
+		t.Errorf("old values are missing or not moved: %.600s", edits)
 	}
 	if len(files) != 8 || !strings.Contains(files["gps_data.json"], `"lon":-129.4`) {
 		t.Errorf("got %d files, %.300s", len(files), files["gps_data.json"])

@@ -5,18 +5,19 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
 // The range conditions select what starts in the range and what is still going on when the range starts.
 const (
-	staysInRange = `s.user_id = @user AND ((s.timestamp >= @from AND s.timestamp <= @to)
+	staysInRange = `s.user_id = @user AND s.timestamp >= ` + overlap.EarliestStay + ` AND ((s.timestamp >= @from AND s.timestamp <= @to)
 		OR (s.timestamp < @from AND s.timestamp + s.stay_duration * interval '1 second' > @from))`
 
-	tripsInRange = `t.user_id = @user AND ((t.timestamp >= @from AND t.timestamp <= @to)
+	tripsInRange = `t.user_id = @user AND t.timestamp >= ` + overlap.EarliestTrip + ` AND ((t.timestamp >= @from AND t.timestamp <= @to)
 		OR (t.timestamp < @from AND t.timestamp + t.trip_duration * interval '1 second' > @from))`
 
-	gapsInRange = `g.user_id = @user AND g.start_time <= @to AND g.end_time >= @from`
+	gapsInRange = `g.user_id = @user AND g.start_time >= ` + overlap.EarliestGap + ` AND g.start_time <= @to AND g.end_time >= @from`
 )
 
 type Store struct{ db pg.DB }

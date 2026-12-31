@@ -2,8 +2,6 @@ package geocode
 
 import (
 	"context"
-	"slices"
-	"strings"
 	"time"
 	"uuid"
 
@@ -105,11 +103,11 @@ func (g *Geocoder) selectAddress(ctx context.Context, userID uuid.UUID, id int64
 }
 
 func (g *Geocoder) requireProvider(ctx context.Context, name string) error {
-	list, err := g.providers(ctx)
+	found, err := g.HasProvider(ctx, name)
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(list, func(p providerInfo) bool { return strings.EqualFold(p.Name, name) }) {
+	if !found {
 		return invalidRequest("Unknown or disabled geocoding provider")
 	}
 	return nil

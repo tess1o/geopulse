@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -157,6 +158,11 @@ func (g *Geocoder) lookup(ctx context.Context, lat, lon float64) (*Address, int6
 	if err != nil {
 		return nil, 0, err
 	}
+	return g.keep(ctx, a, lat, lon)
+}
+
+// keep stores an address for everybody.
+func (g *Geocoder) keep(ctx context.Context, a *Address, lat, lon float64) (*Address, int64, error) {
 	area, err := g.MaxBoxArea(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -173,6 +179,29 @@ func (g *Geocoder) City(ctx context.Context, userID uuid.UUID, lat, lon float64)
 	if err != nil {
 		return "", "", err
 	}
+	return g.region(ctx, userID, a)
+}
+
+// CityFrom is City with the answer of one provider, without another one when it fails.
+func (g *Geocoder) CityFrom(ctx context.Context, userID uuid.UUID, provider string, lat, lon float64) (string, string, error) {
+	a, err := g.find(ctx, provider, lat, lon)
+	if err == nil {
+		a, _, err = g.keep(ctx, a, lat, lon)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return g.region(ctx, userID, a)
+}
+
+// HasProvider tells whether a provider can be asked.
+func (g *Geocoder) HasProvider(ctx context.Context, name string) (bool, error) {
+	list, err := g.providers(ctx)
+	return slices.ContainsFunc(list, func(p providerInfo) bool { return strings.EqualFold(p.Name, name) }), err
+}
+
+// region is what the rules of the user make of the city and the country of an address.
+func (g *Geocoder) region(ctx context.Context, userID uuid.UUID, a *Address) (string, string, error) {
 	city, country := "", ""
 	if a.City != nil {
 		city = strings.TrimSpace(*a.City)

@@ -102,7 +102,7 @@ public class AITimelineTools {
         UUID userId = resolveTimelineOwnerUserId(targetScope, targetUser);
 
         try {
-            List<AIStayStatsDTO> stats = streamingTimelineAggregator.getStayStats(userId, start, end, groupBy);
+            List<AIStayStatsDTO> stats = streamingTimelineAggregator.getStayStats(userId, start, end, zone, groupBy);
             log.debug("Returned {} stay statistics groups", stats.size());
             return stats;
         } catch (AIToolException e) {
@@ -131,7 +131,7 @@ public class AITimelineTools {
         UUID userId = resolveTimelineOwnerUserId(targetScope, targetUser);
 
         try {
-            List<AITripStatsDTO> stats = streamingTimelineAggregator.getTripStats(userId, start, end, groupBy);
+            List<AITripStatsDTO> stats = streamingTimelineAggregator.getTripStats(userId, start, end, zone, groupBy);
             log.debug("Returned {} trip statistics groups", stats.size());
             return stats;
         } catch (AIToolException e) {

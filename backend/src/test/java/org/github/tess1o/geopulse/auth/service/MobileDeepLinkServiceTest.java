@@ -21,6 +21,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -95,7 +97,7 @@ class MobileDeepLinkServiceTest {
                 .build();
 
 
-        when(mobileAuthCodeRepository.findByCode("generated-code"))
+        when(mobileAuthCodeRepository.take(eq("generated-code"), any()))
                 .thenReturn(Optional.of(storedCode))
                 .thenReturn(Optional.empty());
 
@@ -107,7 +109,7 @@ class MobileDeepLinkServiceTest {
 
             assertTrue(consumedCode.isPresent());
             assertEquals(userId, consumedCode.get().getUserId());
-            verify(mobileAuthCodeRepository).delete(storedCode, now);
+            verify(mobileAuthCodeRepository, atLeastOnce()).take(storedCode.getCode(), now);
             assertFalse(consumedAgain.isPresent());
         }
     }
@@ -129,7 +131,7 @@ class MobileDeepLinkServiceTest {
                 .expiresAt(now)
                 .build();
 
-        when(mobileAuthCodeRepository.findByCode("expired-now-code")).thenReturn(Optional.of(expiredCode));
+        when(mobileAuthCodeRepository.take(eq("expired-now-code"), any())).thenReturn(Optional.of(expiredCode));
 
         try (MockedStatic<Instant> instantMock = mockStatic(Instant.class)) {
             instantMock.when(Instant::now).thenReturn(now);
@@ -137,7 +139,7 @@ class MobileDeepLinkServiceTest {
             Optional<MobileAuthCodeEntity> consumedCode = service.consumeAuthenticationCode("expired-now-code");
 
             assertFalse(consumedCode.isPresent());
-            verify(mobileAuthCodeRepository).delete(expiredCode, now);
+            verify(mobileAuthCodeRepository, atLeastOnce()).take(expiredCode.getCode(), now);
         }
     }
 
@@ -152,7 +154,7 @@ class MobileDeepLinkServiceTest {
                 .expiresAt(now.minusSeconds(60))
                 .build();
 
-        when(mobileAuthCodeRepository.findByCode("expired-code")).thenReturn(Optional.of(expiredCode));
+        when(mobileAuthCodeRepository.take(eq("expired-code"), any())).thenReturn(Optional.of(expiredCode));
 
         try (MockedStatic<Instant> instantMock = mockStatic(Instant.class)) {
             instantMock.when(Instant::now).thenReturn(now);
@@ -160,17 +162,15 @@ class MobileDeepLinkServiceTest {
             Optional<MobileAuthCodeEntity> consumedCode = service.consumeAuthenticationCode("expired-code");
 
             assertFalse(consumedCode.isPresent());
-            verify(mobileAuthCodeRepository).delete(expiredCode, now);
+            verify(mobileAuthCodeRepository, atLeastOnce()).take(expiredCode.getCode(), now);
         }
     }
 
     @Test
-    void consumeAuthenticationCode_doesNotDeleteWhenCodeNotFound() {
-        when(mobileAuthCodeRepository.findByCode("missing-code")).thenReturn(Optional.empty());
+    void consumeAuthenticationCode_returnsEmptyWhenCodeNotFound() {
+        when(mobileAuthCodeRepository.take(eq("missing-code"), any())).thenReturn(Optional.empty());
 
         assertFalse(service.consumeAuthenticationCode("missing-code").isPresent());
-
-        verify(mobileAuthCodeRepository, never()).delete(any(MobileAuthCodeEntity.class), any(Instant.class));
     }
 
     @Test
@@ -192,7 +192,7 @@ class MobileDeepLinkServiceTest {
                 .expiresIn(1800)
                 .build();
 
-        when(mobileAuthCodeRepository.findByCode("valid-code")).thenReturn(Optional.of(storedCode));
+        when(mobileAuthCodeRepository.take(eq("valid-code"), any())).thenReturn(Optional.of(storedCode));
         when(userService.findById(userId)).thenReturn(Optional.of(user));
         when(authenticationService.createApiSession(user, CONTEXT)).thenReturn(authResponse);
 
@@ -204,13 +204,13 @@ class MobileDeepLinkServiceTest {
 
         assertTrue(exchangedResponse.isPresent());
         assertEquals(authResponse, exchangedResponse.get());
-        verify(mobileAuthCodeRepository).delete(storedCode, now);
+            verify(mobileAuthCodeRepository, atLeastOnce()).take(storedCode.getCode(), now);
         verify(authenticationService).createApiSession(user, CONTEXT);
     }
 
     @Test
     void exchangeSessionCode_returnsEmptyWhenSessionCodeInvalid() {
-        when(mobileAuthCodeRepository.findByCode("missing-code")).thenReturn(Optional.empty());
+        when(mobileAuthCodeRepository.take(eq("missing-code"), any())).thenReturn(Optional.empty());
 
         Optional<AuthResponse> exchangedResponse = service.exchangeSessionCode("missing-code", CONTEXT);
 

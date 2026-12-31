@@ -99,6 +99,9 @@ public class TimelineEditApplier {
                         recalculateTrip.accept(trip);
                     }
                 }
+                // An edit may leave less than a second of a gap, which cannot be stored. Dropped here and not when
+                // saving, so the next edit sees the neighbours the user saw on the stored timeline when making it.
+                events.removeIf(event -> event instanceof DataGap gap && gap.storedSeconds() <= 0);
                 events.sort(Comparator.comparing(TimelineEvent::getStartTime).thenComparing(TimelineEvent::getEndTime));
                 currentStale = true;
             }

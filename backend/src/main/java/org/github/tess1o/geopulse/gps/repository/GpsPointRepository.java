@@ -44,15 +44,21 @@ public class GpsPointRepository implements PanacheRepository<GpsPointEntity> {
     /** Up to about this many points an exact count takes milliseconds. */
     private static final long EXACT_COUNT_BELOW = 200_000;
     private static final String IMMICH_SOURCE = GpsSourceType.IMMICH.name();
+    /**
+     * The user id is compared through a subselect on purpose. {@code user_id = :userId} lets PostgreSQL expect no rows
+     * for a user its statistics do not know yet, as during an import; then every index looks equally cheap and it may
+     * read the user's whole history through {@code (user_id, created_at)}. A row comparison
+     * {@code (user_id, timestamp) >= (:userId, :start)} is estimated by its first column alone, as the user's whole
+     * history. The subselect hides the id from the estimate, so the interval always decides.
+     */
     static final String ESSENTIAL_POINTS_IN_INTERVAL_SQL = """
             SELECT gp.timestamp as timestamp_utc, ST_Y(gp.coordinates) as latitude, ST_X(gp.coordinates) as longitude,
                    COALESCE(gp.velocity, 0.0) / 3.6 as speed, COALESCE(gp.accuracy, 0.0) as accuracy,
                    %s as on_water, gp.altitude as altitude
             FROM gps_points gp
             %s
-            WHERE (gp.user_id, gp.timestamp) >= (:userId, :start)
-              AND (gp.user_id, gp.timestamp) <= (:userId, :end)
-            ORDER BY gp.user_id, gp.timestamp, gp.id
+            WHERE gp.user_id = (SELECT CAST(:userId AS uuid)) AND gp.timestamp BETWEEN :start AND :end
+            ORDER BY gp.timestamp, gp.id
             """;
 
     /**

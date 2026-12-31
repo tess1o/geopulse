@@ -69,7 +69,7 @@ var (
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, update Update) (*Profile, error) {
 	err := pg.InTx(ctx, s.db, func(tx pg.DB) error {
 		st := store{tx}
-		u, err := st.byID(ctx, userID)
+		u, err := st.toChange(ctx, userID)
 		if err != nil {
 			return err
 		}

@@ -185,4 +185,20 @@ class DigestPdfServiceTest {
             return output.toByteArray();
         }
     }
+
+    /** Places anywhere in the world have names the font of the report cannot draw. */
+    @Test
+    void drawsNamesWithCharactersTheFontLacks() throws Exception {
+        TimeDigest digest = TimeDigest.builder()
+                .period(PeriodInfo.builder().year(2026).month(8).build())
+                .metrics(DigestMetrics.builder().totalDistance(1_000).build())
+                .topPlaces(List.of(TopPlace.builder().name("Café 東京 🍜").visits(7).build()))
+                .build();
+        UserEntity user = UserEntity.builder().id(UUID.randomUUID()).timezone("Asia/Tokyo")
+                .uiPreferences(UserUiPreferences.builder().distanceUnit(DistanceUnit.KILOMETERS).build()).build();
+
+        try (var pdf = Loader.loadPDF(new DigestPdfService().generate(digest, user, false))) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("Café");
+        }
+    }
 }

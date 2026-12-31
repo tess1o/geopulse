@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.streaming.service;
 
+import java.time.ZoneId;
 import org.github.tess1o.geopulse.streaming.repository.TimelineReadRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -262,13 +263,14 @@ public class StreamingTimelineAggregator {
      * @param userId    user ID
      * @param startTime start of time range
      * @param endTime   end of time range
+     * @param zone      time zone of the days, weeks and months
      * @param groupBy   how to group the statistics
      * @return list of stay statistics ordered by significance
      */
-    public List<AIStayStatsDTO> getStayStats(UUID userId, Instant startTime, Instant endTime, StayGroupBy groupBy) {
+    public List<AIStayStatsDTO> getStayStats(UUID userId, Instant startTime, Instant endTime, ZoneId zone, StayGroupBy groupBy) {
         log.debug("Getting stay statistics for user {} from {} to {} grouped by {}", userId, startTime, endTime, groupBy);
 
-        List<AIStayStatsDTO> stats = stayAIQueryRepository.findStayStatistics(userId, startTime, endTime, groupBy);
+        List<AIStayStatsDTO> stats = stayAIQueryRepository.findStayStatistics(userId, startTime, endTime, zone, groupBy);
 
         log.debug("Retrieved {} stay statistics groups", stats.size());
         return stats;
@@ -281,15 +283,16 @@ public class StreamingTimelineAggregator {
      * @param userId    user ID
      * @param startTime start of time range
      * @param endTime   end of time range
+     * @param zone      time zone of the days, weeks and months
      * @param groupBy   how to group the statistics
      * @return list of trip statistics ordered by significance
      */
-    public List<AITripStatsDTO> getTripStats(UUID userId, Instant startTime, Instant endTime, TripGroupBy groupBy) {
+    public List<AITripStatsDTO> getTripStats(UUID userId, Instant startTime, Instant endTime, ZoneId zone, TripGroupBy groupBy) {
         log.debug("Getting trip statistics for user {} from {} to {} grouped by {}", userId, startTime, endTime, groupBy);
 
         // For simple groupings, delegate to repository
         if (groupBy != TripGroupBy.ORIGIN_LOCATION_NAME && groupBy != TripGroupBy.DESTINATION_LOCATION_NAME) {
-            List<AITripStatsDTO> stats = timelineTripRepository.findTripStatistics(userId, startTime, endTime, groupBy);
+            List<AITripStatsDTO> stats = timelineTripRepository.findTripStatistics(userId, startTime, endTime, zone, groupBy);
             log.debug("Retrieved {} trip statistics groups", stats.size());
             return stats;
         }

@@ -66,6 +66,11 @@ type fixture struct {
 // short.
 func commute(t *testing.T) *fixture {
 	f := empty(t)
+	f.recordCommute()
+	return f
+}
+
+func (f *fixture) recordCommute() {
 	f.u.Record(new(testkit.Track).
 		StayEvery(2*time.Minute, home, clock("06:00"), clock("08:00")).
 		Drive(home, bakery, clock("08:01"), clock("08:15")).
@@ -77,7 +82,6 @@ func commute(t *testing.T) *fixture {
 		Drive(office, home, clock("12:01"), clock("12:45")).
 		StayEvery(2*time.Minute, home, clock("12:46"), clock("18:00")))
 	f.u.Rebuild()
-	return f
 }
 
 // day is the timeline of the commute.
@@ -654,4 +658,29 @@ func TestOldPreviews(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What is left of a gap may be shorter than the second the database counts in. It is dropped, or no rebuild of this timeline would ever work again.
+func TestLessThanASecondOfAGapIsDropped(t *testing.T) {
+	t.Parallel()
+	f := commute(t)
+	f.save(edit("CLEAR", "08:46", "12:01", M{"resolution": "GAP"}))
+	begin := clock("08:46").Add(400 * time.Millisecond)
+	f.save(M{"op": "FILL", "activities": []M{{"segmentType": "STAY", "startTime": begin, "endTime": clock("12:01"), "latitude": office.Lat, "longitude": office.Lon, "locationName": "Desk"}}})
+	for range 2 {
+		if n := testkit.Value[int](f.Backend, `SELECT count(*)::int FROM timeline_data_gaps WHERE user_id = $1 AND start_time < $2`, f.u.ID, clock("12:46")); n != 0 {
+			t.Errorf("%d gaps are left: %s", n, f.u.Draw())
+		}
+		f.u.Rebuild()
+	}
+	if !strings.Contains(f.u.Draw(), "Desk") {
+		t.Errorf("got %s", f.u.Draw())
+	}
+}
+
+// A route of one point is a mistake of the request, in the preview as well.
+func TestARouteNeedsTwoPoints(t *testing.T) {
+	t.Parallel()
+	f := commute(t)
+	f.unchanged("one point", f.u, edit("SET_ROUTE", "08:02", "08:46", M{"waypoints": []M{at0(home)}}), invalidRequest, "")
 }

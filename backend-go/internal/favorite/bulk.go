@@ -304,9 +304,14 @@ type Selection struct {
 	Text string // in the name, the city or the country; or empty
 }
 
-// Reconcile looks up the city and country of favorites again in the background. It returns the job; if one is running
+// Reconcile asks a provider again for the city and country of favorites in the background. It returns the job; if one is running
 // already, it is that one and started is false.
 func (s *Service) Reconcile(ctx context.Context, userID uuid.UUID, provider string, selection Selection) (job uuid.UUID, started bool, err error) {
+	if known, err := s.addresses.HasProvider(ctx, provider); err != nil {
+		return uuid.Nil(), false, err
+	} else if !known {
+		return uuid.Nil(), false, invalid("Unknown or disabled geocoding provider")
+	}
 	ids := selection.IDs
 	if selection.All {
 		versions, err := s.List(ctx, userID)
@@ -321,7 +326,7 @@ func (s *Service) Reconcile(ctx context.Context, userID uuid.UUID, provider stri
 		}
 	}
 	job, started = s.reconciles.Start(userID, provider, ids, func(ctx context.Context, id int64) error {
-		return s.reconcileOne(ctx, userID, id)
+		return s.reconcileOne(ctx, userID, id, provider)
 	})
 	return job, started, nil
 }
@@ -337,7 +342,7 @@ func (s Selection) fits(v *Version) bool {
 
 // reconcileOne asks for the address before it locks the favorite, because the provider may take seconds to answer. When it
 // does not answer, the favorite keeps its city and country, and the job counts it as failed.
-func (s *Service) reconcileOne(ctx context.Context, userID uuid.UUID, id int64) error {
+func (s *Service) reconcileOne(ctx context.Context, userID uuid.UUID, id int64, provider string) error {
 	found, err := store{s.db, userID}.byID(ctx, []int64{id})
 	if err != nil {
 		return err
@@ -345,7 +350,7 @@ func (s *Service) reconcileOne(ctx context.Context, userID uuid.UUID, id int64) 
 	if len(found) == 0 {
 		return errNotFound()
 	}
-	city, country, err := s.addresses.City(ctx, userID, found[0].Latitude, found[0].Longitude)
+	city, country, err := s.addresses.CityFrom(ctx, userID, provider, found[0].Latitude, found[0].Longitude)
 	if err != nil {
 		slog.Warn("favorite not reconciled", "favorite", id, "error", err)
 		return err

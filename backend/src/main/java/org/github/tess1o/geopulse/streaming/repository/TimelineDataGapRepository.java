@@ -24,10 +24,7 @@ public class TimelineDataGapRepository implements PanacheRepositoryBase<Timeline
      * @return list of data gaps within the range
      */
     public List<TimelineDataGapEntity> findByUserIdAndTimeRange(UUID userId, Instant startTime, Instant endTime) {
-        return find("user.id = ?1 and " +
-                        "((startTime >= ?2 and startTime <= ?3) or " +
-                        " (endTime >= ?2 and endTime <= ?3) or " +
-                        " (startTime <= ?2 and endTime >= ?3))",
+        return find("from TimelineDataGapEntity g where g.user.id = ?1 and " + TimelineOverlap.gaps("?1", "?2", "?3"),
                 userId, startTime, endTime).list();
     }
 
@@ -57,12 +54,8 @@ public class TimelineDataGapRepository implements PanacheRepositoryBase<Timeline
      * @return list of data gaps that overlap with the time range
      */
     public List<TimelineDataGapEntity> findByUserIdAndTimeRangeWithExpansion(UUID userId, Instant startTime, Instant endTime) {
-        return find("user.id = ?1 and " +
-                        "((startTime >= ?2 and startTime <= ?3) or " +  // Gap starts within range
-                        " (endTime >= ?2 and endTime <= ?3) or " +       // Gap ends within range
-                        " (startTime <= ?2 and endTime >= ?3) or " +     // Gap spans entire range
-                        " (startTime < ?2 and endTime > ?2))" +          // Gap starts before but extends into range
-                        " order by startTime",
+        return find("from TimelineDataGapEntity g where g.user.id = ?1 and " + TimelineOverlap.gaps("?1", "?2", "?3")
+                        + " order by g.startTime",
                 userId, startTime, endTime).list();
     }
 
@@ -76,12 +69,7 @@ public class TimelineDataGapRepository implements PanacheRepositoryBase<Timeline
      * @return count of data gaps that overlap with the time range
      */
     public long countByUserIdAndTimeRange(UUID userId, Instant startTime, Instant endTime) {
-        return count("user.id = ?1 and (" +
-                        "(startTime >= ?2 and startTime <= ?3) or " +
-                        "(endTime >= ?2 and endTime <= ?3) or " +
-                        "(startTime <= ?2 and endTime >= ?3) or " +
-                        "(startTime < ?2 and endTime > ?2)" +
-                        ")",
+        return count("from TimelineDataGapEntity g where g.user.id = ?1 and " + TimelineOverlap.gaps("?1", "?2", "?3"),
                 userId, startTime, endTime);
     }
 

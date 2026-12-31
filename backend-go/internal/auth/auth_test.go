@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/tess1o/geopulse/backend-go/internal/pg"
 	"github.com/tess1o/geopulse/backend-go/internal/testkit"
 )
 
@@ -608,5 +609,27 @@ func TestOtherSitesNeedPermission(t *testing.T) {
 		if got := answer.Header.Get("Access-Control-Allow-Credentials") == "true"; got != allowed {
 			t.Errorf("%s: got %v", origin, answer.Header)
 		}
+	}
+}
+
+// Two devices may send the same code at the same moment. Only one of them is signed in.
+func TestACodeOfTheAppIsGoodForOneOfTwoRequestsAtOnce(t *testing.T) {
+	f := start(t, testkit.Env{"GEOPULSE_AUTH_MOBILE_CODE_EXPIRY_SECONDS": "60"})
+	code := testkit.JSON[map[string]string](f.User("anna").Post("/auth/mobile-codes", nil).Want(200))["code"]
+	statuses := make(chan int, 2)
+	err := pg.InTx(t.Context(), f.DB, func(tx pg.DB) error {
+		if _, err := tx.Exec(t.Context(), `SELECT FROM mobile_auth_codes WHERE code = $1 FOR UPDATE`, code); err != nil {
+			return err
+		}
+		for range 2 {
+			go func() { statuses <- f.Anonymous().Post("/auth/mobile-sessions", M{"sessionCode": code}).Status }()
+		}
+		f.Eventually("both wait for the code", func() bool {
+			return testkit.Value[int](f.Backend, `SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`) == 2
+		})
+		return nil
+	})
+	if got := []int{<-statuses, <-statuses}; err != nil || min(got[0], got[1]) != 200 || max(got[0], got[1]) != 410 {
+		t.Errorf("got %v, %v", got, err)
 	}
 }

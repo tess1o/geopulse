@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.gps.integrations.gpx.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
@@ -27,6 +28,7 @@ public class GpxTrack {
     /**
      * Get all track points from all segments
      */
+    @JsonIgnore
     public List<GpxTrackPoint> getAllTrackPoints() {
         if (trackSegments == null) {
             return List.of();

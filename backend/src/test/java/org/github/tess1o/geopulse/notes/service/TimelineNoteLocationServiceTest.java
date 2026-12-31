@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
@@ -60,9 +62,9 @@ class TimelineNoteLocationServiceTest {
                 .location(GeoUtils.createPoint(30.0, 40.0))
                 .build();
 
-        when(stayRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(stayRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of(before, after));
-        when(tripRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(tripRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of());
 
         // Falls in the gap between the two stays, closer to the preceding one (08:10 -> 08:20 = 10 min vs 12:00 - 08:20 ~= 3h40m)
@@ -96,9 +98,9 @@ class TimelineNoteLocationServiceTest {
                 .location(GeoUtils.createPoint(30.0, 40.0))
                 .build();
 
-        when(stayRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(stayRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of(before, after));
-        when(tripRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(tripRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of());
 
         // Just before the following stay starts.
@@ -127,9 +129,9 @@ class TimelineNoteLocationServiceTest {
                 .endPoint(GeoUtils.createPoint(3.0, 4.0))
                 .build();
 
-        when(stayRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(stayRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of());
-        when(tripRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(tripRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of(trip));
 
         NoteDto gapNote = NoteDto.builder()
@@ -149,9 +151,9 @@ class TimelineNoteLocationServiceTest {
 
     @Test
     void noteRemainsUnresolvedWhenNoStaysOrTripsExist() {
-        when(stayRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(stayRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of());
-        when(tripRepository.findByUserIdAndTimeRangeWithExpansion(USER_ID, RANGE_START, RANGE_END))
+        when(tripRepository.findAround(eq(USER_ID), any(), eq(RANGE_START), eq(RANGE_END)))
                 .thenReturn(List.of());
 
         NoteDto gapNote = NoteDto.builder()

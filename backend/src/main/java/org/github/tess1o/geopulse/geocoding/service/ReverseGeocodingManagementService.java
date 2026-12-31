@@ -768,7 +768,7 @@ public class ReverseGeocodingManagementService {
                 .filter(provider -> Boolean.TRUE.equals(provider.getIsPrimary()) || Boolean.TRUE.equals(provider.getIsFallback()))
                 .toList()) {
             ExternalIntegrationHealthDto providerHealth = integrationHealthService.findCurrentHealth(
-                    ExternalIntegrationType.GEOCODING, provider.getName());
+                    ExternalIntegrationType.GEOCODING, GeocodingProviderFactory.healthKey(provider.getName()));
             providers.add(new GeocodingProviderHealthResponse(
                     provider.getName(), provider.getDisplayName(), Boolean.TRUE.equals(provider.getIsPrimary()),
                     Boolean.TRUE.equals(provider.getIsFallback()), geocodingHealthStatus(providerHealth),

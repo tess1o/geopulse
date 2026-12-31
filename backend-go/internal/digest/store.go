@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 	"github.com/tess1o/geopulse/backend-go/internal/zone"
 )
@@ -36,7 +37,7 @@ func (s store) events(ctx context.Context, from, next time.Time, local *time.Loc
 	args := pg.Args{"user": s.userID, "from": from, "next": next, "zone": zone.ForPostgres(local)}
 	var e events
 	err := s.db.QueryRow(ctx, `
-		SELECT (SELECT count(*) FROM timeline_stays WHERE user_id = @user AND timestamp < @next AND (timestamp >= @from OR timestamp + stay_duration * interval '1 second' > @from)),
+		SELECT (SELECT count(*) FROM timeline_stays WHERE user_id = @user AND timestamp >= `+overlap.EarliestStay+` AND timestamp < @next AND (timestamp >= @from OR timestamp + stay_duration * interval '1 second' > @from)),
 			(SELECT count(DISTINCT (timestamp AT TIME ZONE @zone::text)::date) FROM (
 				SELECT timestamp FROM timeline_stays WHERE user_id = @user AND timestamp >= @from AND timestamp < @next
 				UNION ALL SELECT timestamp FROM timeline_trips WHERE user_id = @user AND timestamp >= @from AND timestamp < @next) began)`, args).Scan(&e.Stays, &e.ActiveDays)
@@ -45,7 +46,7 @@ func (s store) events(ctx context.Context, from, next time.Time, local *time.Loc
 	}
 	e.trips, err = pg.List[trip](ctx, s.db, `
 		SELECT timestamp AS start, distance_meters AS meters, timestamp >= @from AS in_period FROM timeline_trips
-		WHERE user_id = @user AND timestamp < @next AND (timestamp >= @from OR timestamp + trip_duration * interval '1 second' > @from) ORDER BY timestamp`, args)
+		WHERE user_id = @user AND timestamp >= `+overlap.EarliestTrip+` AND timestamp < @next AND (timestamp >= @from OR timestamp + trip_duration * interval '1 second' > @from) ORDER BY timestamp`, args)
 	for i := range e.trips {
 		e.trips[i].Start = e.trips[i].Start.In(local)
 	}

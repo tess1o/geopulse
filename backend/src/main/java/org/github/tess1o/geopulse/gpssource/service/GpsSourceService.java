@@ -198,7 +198,7 @@ public class GpsSourceService implements GpsSourceConfigProvider {
         if (configs == null || configs.isEmpty()) {
             return true;
         }
-        return configs.stream().noneMatch(config -> config.getUsername().equals(newConfig.getUsername()));
+        return configs.stream().noneMatch(config -> config.getUsername() != null && config.getUsername().equals(newConfig.getUsername()));
     }
 
     private boolean isTokenSourceUnique(CreateGpsSourceConfigDto newConfig, GpsSourceType sourceType) {

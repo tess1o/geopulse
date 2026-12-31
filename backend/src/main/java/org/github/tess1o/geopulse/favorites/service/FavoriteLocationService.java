@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.favorites.service;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.annotations.StaticInitSafe;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.control.ActivateRequestContext;
@@ -730,7 +731,7 @@ public class FavoriteLocationService {
         // Run reconciliation asynchronously using ManagedExecutor
         CompletableFuture.runAsync(() -> {
             try {
-                processFavoriteReconciliationJob(jobId, currentUserId, idsToReconcile);
+                processFavoriteReconciliationJob(jobId, currentUserId, request.getProviderName(), idsToReconcile);
             } catch (Exception e) {
                 log.error("Failed to process favorite reconciliation job {}", jobId, e);
                 reconciliationProgressService.failJob(jobId, e.getMessage());
@@ -742,15 +743,16 @@ public class FavoriteLocationService {
 
     /**
      * Process reconciliation job with progress tracking.
-     * This method runs in a separate thread and updates progress after each item.
+     * This method runs in a separate thread and updates progress after each item. Each favorite has a transaction of its
+     * own, so one that fails does not undo the others.
      *
      * @param jobId       Job ID
      * @param userId      User ID
+     * @param provider    the provider to ask
      * @param favoriteIds List of favorite IDs to reconcile
      */
-    @Transactional
     @ActivateRequestContext
-    void processFavoriteReconciliationJob(UUID jobId, UUID userId, List<Long> favoriteIds) {
+    void processFavoriteReconciliationJob(UUID jobId, UUID userId, String provider, List<Long> favoriteIds) {
         int successCount = 0;
         int failedCount = 0;
 
@@ -760,7 +762,7 @@ public class FavoriteLocationService {
             Long favoriteId = favoriteIds.get(i);
 
             try {
-                reconcileSingleFavorite(userId, favoriteId);
+                QuarkusTransaction.requiringNew().run(() -> reconcileSingleFavorite(userId, provider, favoriteId));
                 successCount++;
             } catch (Exception e) {
                 failedCount++;
@@ -784,8 +786,7 @@ public class FavoriteLocationService {
      * @param userId     User ID
      * @param favoriteId Favorite ID to reconcile
      */
-    @Transactional
-    void reconcileSingleFavorite(UUID userId, Long favoriteId) {
+    void reconcileSingleFavorite(UUID userId, String provider, Long favoriteId) {
         FavoritesEntity favorite = repository.findById(favoriteId);
         if (favorite == null) {
             throw new IllegalArgumentException("Favorite not found: " + favoriteId);
@@ -810,8 +811,8 @@ public class FavoriteLocationService {
                 point = GeoUtils.createPoint(centroid.x, centroid.y);
             }
 
-            // Fetch fresh geocoding data
-            FormattableGeocodingResult geocodingResult = geocodingService.getLocationName(point);
+            // Fetch fresh geocoding data. When the provider does not answer, the favorite keeps what it has.
+            FormattableGeocodingResult geocodingResult = geocodingService.getLocationNameFrom(provider, point);
             UserLocationNormalizationService.NormalizedLocation normalized =
                     userLocationNormalizationService.normalizeForUser(userId, geocodingResult.getCity(), geocodingResult.getCountry());
 

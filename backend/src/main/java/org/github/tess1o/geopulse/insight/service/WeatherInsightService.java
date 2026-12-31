@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import org.github.tess1o.geopulse.insight.model.WeatherConditionInsight;
@@ -31,7 +32,8 @@ public class WeatherInsightService {
                    ws.precipitation,
                    ws.snowfall,
                    ws.wind_speed,
-                   DATE(ws.observed_at AT TIME ZONE COALESCE(u.timezone, 'UTC')) AS local_date
+                   DATE(ws.observed_at AT TIME ZONE COALESCE(""" + PostgresZone.OF_USER + """
+            , 'UTC')) AS local_date
             FROM weather_samples ws
             JOIN users u ON ws.user_id = u.id
             WHERE ws.user_id = :userId

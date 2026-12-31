@@ -37,6 +37,14 @@ func (s store) byID(ctx context.Context, id uuid.UUID) (*User, error) {
 	return pg.One[User](ctx, s.db, selectUser+`WHERE u.id = @id`, pg.Args{"id": id})
 }
 
+// toChange is byID for a change that saves what was read: until the transaction ends nobody else changes the user.
+func (s store) toChange(ctx context.Context, id uuid.UUID) (*User, error) {
+	if _, err := s.db.Exec(ctx, `SELECT FROM users WHERE id = @id FOR NO KEY UPDATE`, pg.Args{"id": id}); err != nil {
+		return nil, err
+	}
+	return s.byID(ctx, id)
+}
+
 // byEmail ignores case, but an exact match wins: accounts from before that rule may differ only in case.
 func (s store) byEmail(ctx context.Context, email string) (*User, error) {
 	return pg.One[User](ctx, s.db, selectUser+`WHERE lower(u.email) = lower(@email) ORDER BY u.email = @email DESC, u.created_at, u.id LIMIT 1`,

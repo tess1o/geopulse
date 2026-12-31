@@ -243,15 +243,15 @@ class DigestReplayContractTest {
         TimelineTripEntity flightBack = trip(owner, Instant.parse("2026-04-03T15:00:00Z"), 3_000_000, "FLIGHT", LISBON, KYIV);
         TimelineTripEntity aprilCommute = seed.trip(owner, Instant.parse("2026-04-10T08:00:00Z"), 12_000, 1_800, "CAR");
         namedTrip(owner, "Lisbon", start, end, TripStatus.COMPLETED);
-        namedTrip(owner, "Next year", Instant.parse("2026-05-01T00:00:00Z"), Instant.parse("2026-05-05T00:00:00Z"),
-                TripStatus.UPCOMING);
+        namedTrip(owner, "Called off", Instant.parse("2026-05-01T00:00:00Z"), Instant.parse("2026-05-05T00:00:00Z"),
+                TripStatus.CANCELLED);
         seed.trip(owner, Instant.parse("2026-05-02T08:00:00Z"), 1_000, 600, "WALK");
 
         Response response = authenticated(ownerToken).queryParam("year", 2026).when().get(REPLAY);
 
         assertThat(response.statusCode()).isEqualTo(200);
         List<Map<String, Object>> trips = response.jsonPath().getList("trips");
-        assertThat(trips).as("Lisbon, April without the flight back, and May: an upcoming trip is not a chapter")
+        assertThat(trips).as("Lisbon, April without the flight back, and May: a cancelled trip is not a chapter")
                 .hasSize(3);
         Map<String, Object> lisbon = trips.get(0);
         assertThat(lisbon).containsEntry("name", "Lisbon").containsEntry("legCount", 3)

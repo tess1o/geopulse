@@ -7,7 +7,7 @@ import jakarta.persistence.EntityManager;
 import java.util.UUID;
 
 /**
- * Non-blocking access to a user's timeline for background jobs.
+ * Access to a user's timeline beside timeline generation.
  * <p>
  * Timeline generation holds the user's row lock for its whole run (see
  * {@code StreamingTimelineGenerationService.acquireLock}). Background jobs must not queue behind a long import or
@@ -30,5 +30,15 @@ public class TimelineUserLock {
                 .setParameter(1, userId)
                 .getResultList()
                 .isEmpty();
+    }
+
+    /**
+     * Waits until no generation of the user's timeline is running, and keeps others from starting until the current
+     * transaction ends. For whoever deletes what stays refer to: generation could save another one in between.
+     */
+    public void lock(UUID userId) {
+        entityManager.createNativeQuery("SELECT id FROM users WHERE id = ?1 FOR NO KEY UPDATE")
+                .setParameter(1, userId)
+                .getResultList();
     }
 }

@@ -121,7 +121,7 @@ func (s *Service) UpdateDisplay(ctx context.Context, userID uuid.UUID, changes m
 		return DisplaySettings{}, errPreferences
 	}
 	err = pg.InTx(ctx, s.db, func(tx pg.DB) error {
-		u, err := store{tx}.byID(ctx, userID)
+		u, err := store{tx}.toChange(ctx, userID)
 		if err != nil {
 			return err
 		}

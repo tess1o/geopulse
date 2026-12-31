@@ -159,7 +159,7 @@ func stayStatistics(q *question) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	stats, err := store{q.db}.stayStats(q.ctx, owner, p, groupBy)
+	stats, err := store{q.db}.stayStats(q.ctx, owner, p, q.zone(), groupBy)
 	for i := range stats {
 		stats[i].Type = camelCase(groupBy)
 	}
@@ -186,7 +186,7 @@ func tripStatistics(q *question) (any, error) {
 			return orElse(t.Destination, "Unknown Destination")
 		})
 	default:
-		if stats, err = (store{q.db}).tripStats(q.ctx, owner, p, groupBy); err != nil {
+		if stats, err = (store{q.db}).tripStats(q.ctx, owner, p, q.zone(), groupBy); err != nil {
 			return nil, err
 		}
 	}

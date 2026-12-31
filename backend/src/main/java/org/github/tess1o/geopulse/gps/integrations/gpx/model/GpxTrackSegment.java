@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.gps.integrations.gpx.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
@@ -21,6 +22,7 @@ public class GpxTrackSegment {
     /**
      * Get all valid track points with coordinates and time
      */
+    @JsonIgnore
     public List<GpxTrackPoint> getValidTrackPoints() {
         if (trackPoints == null) {
             return List.of();

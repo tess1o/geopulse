@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service.badge;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import org.github.tess1o.geopulse.insight.service.WeatherInsightService;
@@ -76,7 +77,8 @@ public class WeatherBadgeQueryService {
             """;
 
     private static final String SEASON_SAMPLE_QUERY = """
-            SELECT DATE(ws.observed_at AT TIME ZONE COALESCE(u.timezone, 'UTC')) AS local_date,
+            SELECT DATE(ws.observed_at AT TIME ZONE COALESCE(""" + PostgresZone.OF_USER + """
+            , 'UTC')) AS local_date,
                    ws.observed_at
             FROM weather_samples ws
             JOIN users u ON ws.user_id = u.id

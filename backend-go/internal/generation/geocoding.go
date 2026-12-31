@@ -7,6 +7,12 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
+// Lock waits until no rebuild of the user's timeline is running, and keeps others from starting until the transaction ends. Whoever deletes what stays
+// refer to calls it first.
+func Lock(ctx context.Context, tx pg.DB, userID uuid.UUID) error {
+	return lockTimeline(ctx, tx, userID)
+}
+
 // LockGeocodingEdit serializes edits to a user's geocoding results with timeline builds.
 func (s *Service) LockGeocodingEdit(ctx context.Context, tx pg.DB, userID uuid.UUID) error {
 	return lockTimeline(ctx, tx, userID)

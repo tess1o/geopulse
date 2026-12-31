@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.github.tess1o.geopulse.db.PostgisTestResource;
 import org.github.tess1o.geopulse.favorites.model.FavoritesEntity;
+import org.github.tess1o.geopulse.insight.service.badge.MidnightMoveBadgeCalculator;
 import org.github.tess1o.geopulse.insight.model.City;
 import org.github.tess1o.geopulse.insight.model.Country;
 import org.github.tess1o.geopulse.insight.model.DistanceTraveled;
@@ -34,6 +35,9 @@ class JourneyInsightServiceIntegrationTest {
 
     @Inject
     JourneyInsightService service;
+
+    @Inject
+    MidnightMoveBadgeCalculator midnightMove;
 
     @Inject
     TimelineSeeder seed;
@@ -125,5 +129,47 @@ class JourneyInsightServiceIntegrationTest {
         assertThat(insights.getDistanceTraveled().getTotal()).isZero();
         assertThat(insights.getTimePatterns().getBusiestDayOfWeek()).isNull();
         assertThat(insights.getTimePatterns().getMostActiveYearMonth()).isNull();
+    }
+
+    @Test
+    void timePatterns_areInTheTimeZoneOfTheUser() {
+        UserEntity user = seed.user("insights-auckland", "Pacific/Auckland");
+        FavoritesEntity home = seed.favorite(user, "Home", null, null, 50.45, 30.52);
+        // Both begin on Thursday, 1 January 2026, after noon in Auckland.
+        seed.stay(user, home, Instant.parse("2025-12-31T23:10:00Z"), 600);
+        seed.trip(user, Instant.parse("2025-12-31T23:40:00Z"), 1000, 300, "WALK");
+
+        TimePatterns patterns = service.getJourneyInsights(user.getId()).getTimePatterns();
+
+        assertThat(patterns.getMostActiveYearMonth()).isEqualTo("2026-01");
+        assertThat(patterns.getBusiestDayOfWeek()).isEqualTo(4);
+        assertThat(patterns.getMostActiveHour()).isEqualTo(12);
+    }
+
+    @Test
+    void distanceTraveled_countsTripsWithoutAMovementTypeAsUnknown() {
+        UserEntity user = seed.user("insights-untyped", "UTC");
+        seed.trip(user, Instant.parse("2026-01-07T10:00:00Z"), 1500, 300, null);
+        seed.trip(user, Instant.parse("2026-01-07T11:00:00Z"), 2500, 300, "");
+
+        assertThat(service.getJourneyInsights(user.getId()).getDistanceTraveled().getByUnknown()).isEqualTo(4);
+    }
+
+    @Test
+    void singleTripBadges_showTheirGoalInKilometersWithoutAnyTrip() {
+        assertThat(service.getJourneyInsights(emptyUserId).getAchievements().getBadges())
+                .filteredOn(badge -> badge.getTitle().equals("Century Rider"))
+                .singleElement().satisfies(badge -> assertThat(badge.getTarget()).isEqualTo(100));
+    }
+
+    /** However the offset of a user is written, 20:00 in UTC is half past one at night there, and not half past two in the afternoon. */
+    @Test
+    void badges_knowTheHourForUsersWithAnOffset() {
+        for (String zone : new String[]{"+05:30", "UTC+05:30", "Asia/Kolkata"}) {
+            UserEntity user = seed.user("insights-offset", zone);
+            seed.trip(user, Instant.parse("2026-01-07T20:00:00Z"), 1500, 300, "WALK");
+
+            assertThat(midnightMove.calculateBadge(user.getId()).isEarned()).as(zone).isTrue();
+        }
     }
 }

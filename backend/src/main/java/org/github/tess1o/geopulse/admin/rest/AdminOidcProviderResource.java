@@ -231,16 +231,14 @@ public class AdminOidcProviderResource {
 
         UUID adminId = currentUserService.getCurrentUserId();
 
-        // Check if provider exists in database
+        OidcProviderConfiguration provider = configurationService.getProviderByName(name)
+                .orElseThrow(() -> new GeoPulseException(OIDC_PROVIDER_NOT_FOUND, "Provider not found",
+                        Map.of("name", name)));
         if (!configurationService.existsInDatabase(name)) {
             throw new GeoPulseException(OIDC_PROVIDER_ENVIRONMENT_ONLY,
                     "Cannot delete environment-based provider; remove it from environment variables",
                     Map.of("name", name));
         }
-
-        OidcProviderConfiguration provider = configurationService.getProviderByName(name)
-                .orElseThrow(() -> new GeoPulseException(OIDC_PROVIDER_NOT_FOUND, "Provider not found",
-                        Map.of("name", name)));
 
         Map<String, Object> providerDetails = new HashMap<>();
         providerDetails.put("displayName", provider.getDisplayName());

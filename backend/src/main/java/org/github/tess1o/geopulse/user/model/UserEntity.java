@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.user.model;
 
+import org.hibernate.annotations.DynamicUpdate;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
@@ -24,6 +25,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "users")
+@DynamicUpdate // else saving a preference also writes back the role or password somebody has changed meanwhile
 @Getter
 @Setter
 @ToString

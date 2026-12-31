@@ -52,6 +52,14 @@ public class DataGap implements TimelineEvent {
     }
     
     /**
+     * The gap's length as it is stored: the difference between the whole seconds its ends fall in. A gap within one
+     * second has none and cannot be stored.
+     */
+    public long storedSeconds() {
+        return getEndTime().getEpochSecond() - startTime.getEpochSecond();
+    }
+
+    /**
      * Check if this data gap is longer than a specified threshold.
      *
      * @param threshold the minimum duration to compare against

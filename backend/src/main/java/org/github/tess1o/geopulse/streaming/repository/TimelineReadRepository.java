@@ -31,10 +31,9 @@ public class TimelineReadRepository {
                     case when f.id is not null then f.country else g.country end as country,
                     s.explanation as explanation
                 from TimelineStayEntity s left join s.favoriteLocation f left join s.geocodingLocation g
-                where s.user.id = :userId and ((s.timestamp >= :start and s.timestamp <= :end)
-                    or (s.timestamp < :start and timestampadd(second, s.stayDuration, s.timestamp) > :start))
+                where s.user.id = :userId and %s
                 order by s.timestamp
-                """, Tuple.class)
+                """.formatted(TimelineOverlap.stays(":userId", ":start", ":end")), Tuple.class)
                 .setParameter("userId", userId).setParameter("start", start).setParameter("end", end)
                 .setMaxResults(limit)
                 .getResultList().stream().map(row -> TimelineStayLocationDTO.builder()
@@ -60,10 +59,9 @@ public class TimelineReadRepository {
                     t.distanceMeters as distance, t.movementType as movementType,
                     t.movementTypeSource as movementTypeSource, t.manualRoute as manualRoute, t.explanation as explanation
                 from TimelineTripEntity t
-                where t.user.id = :userId and ((t.timestamp >= :start and t.timestamp <= :end)
-                    or (t.timestamp < :start and timestampadd(second, t.tripDuration, t.timestamp) > :start))
+                where t.user.id = :userId and %s
                 order by t.timestamp
-                """, Tuple.class)
+                """.formatted(TimelineOverlap.trips(":userId", ":start", ":end")), Tuple.class)
                 .setParameter("userId", userId).setParameter("start", start).setParameter("end", end)
                 .setMaxResults(limit)
                 .getResultList().stream().map(row -> TimelineTripDTO.builder()
@@ -85,13 +83,9 @@ public class TimelineReadRepository {
     public List<TimelineDataGapDTO> findGaps(UUID userId, Instant start, Instant end, Instant latestGpsTimestamp, int limit) {
         return entityManager.createQuery("""
                 select g.id as id, g.startTime as startTime, g.endTime as endTime, g.explanation as explanation
-                from TimelineDataGapEntity g where g.user.id = :userId and
-                    ((g.startTime >= :start and g.startTime <= :end)
-                    or (g.endTime >= :start and g.endTime <= :end)
-                    or (g.startTime <= :start and g.endTime >= :end)
-                    or (g.startTime < :start and g.endTime > :start))
+                from TimelineDataGapEntity g where g.user.id = :userId and %s
                 order by g.startTime
-                """, Tuple.class)
+                """.formatted(TimelineOverlap.gaps(":userId", ":start", ":end")), Tuple.class)
                 .setParameter("userId", userId).setParameter("start", start).setParameter("end", end)
                 .setMaxResults(limit)
                 .getResultList().stream().map(row -> {

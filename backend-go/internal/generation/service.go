@@ -27,12 +27,27 @@ type Service struct {
 	visits  Visits // nil until the trips are there
 	changed func(ctx context.Context, userID uuid.UUID, from, to time.Time) error
 
+	// sessions has a place for each Read and Change at the same time. All of them keep a connection until they are done and may need a second one, to
+	// store an address or to find it. With as many as the pool has connections, all would wait for each other, and everybody else for them.
+	// As many are left to the rebuilds, which have a limit of their own, and one to the rest.
+	sessions chan struct{}
+
 	logMemory bool              // write to the log how much memory each part of a rebuild needs
 	metrics   *metrics.Registry // or nil
 }
 
 func NewService(db *pg.Pool, configs *timelineconfig.Store, geocoder Geocoder, water Water, logMemory bool) *Service {
-	return &Service{db: db, configs: configs, geocoder: geocoder, water: water, logMemory: logMemory}
+	return &Service{db: db, configs: configs, geocoder: geocoder, water: water, logMemory: logMemory, sessions: make(chan struct{}, max(1, (db.Config().MaxConns-1)/2))}
+}
+
+// enter waits until another session may begin.
+func (s *Service) enter(ctx context.Context) (leave func(), err error) {
+	select {
+	case s.sessions <- struct{}{}:
+		return func() { <-s.sessions }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Visits compares the plans of trips with the timeline, after stays have been made again.
@@ -93,6 +108,11 @@ func (s *Service) Read(ctx context.Context, userID uuid.UUID, work func(*Session
 			return fmt.Errorf("boat trips: %w", err)
 		}
 	}
+	leave, err := s.enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer leave()
 	return pg.InView(ctx, s.db, func(tx pg.DB) error {
 		t, err := s.open(ctx, tx, userID)
 		if err != nil {
@@ -105,6 +125,11 @@ func (s *Service) Read(ctx context.Context, userID uuid.UUID, work func(*Session
 
 // Change calls work while nothing else can change the timeline. It fails with ErrBusy when something else does.
 func (s *Service) Change(ctx context.Context, userID uuid.UUID, work func(*Session) error) error {
+	leave, err := s.enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer leave()
 	return pg.InTx(ctx, s.db, func(tx pg.DB) error {
 		if locked, err := tryLockTimeline(ctx, tx, userID); err != nil {
 			return err
@@ -128,7 +153,7 @@ func (s *Service) In(ctx context.Context, tx pg.DB, userID uuid.UUID) (*Session,
 }
 
 func (s *Service) open(ctx context.Context, tx pg.DB, userID uuid.UUID) (*Session, error) {
-	cfg, err := s.configs.ForUser(ctx, userID)
+	cfg, err := s.configs.In(tx).ForUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

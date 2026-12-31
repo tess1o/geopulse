@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.streaming.repository;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
+import java.time.ZoneId;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.github.tess1o.geopulse.ai.model.AITimelineTripDTO;
@@ -94,18 +96,31 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
         return find("user.id = ?1 order by timestamp", userId).list();
     }
 
+    /**
+     * What may tell where the user was at a moment, among the trips of a range: those going on then, the last one before and
+     * the first one after.
+     */
+    public List<TimelineTripEntity> findAround(UUID userId, Instant at, Instant from, Instant to) {
+        String inRange = "from TimelineTripEntity t where t.user.id = ?1 and t.timestamp <= ?3 and timestampadd(second, t.tripDuration, t.timestamp) >= ?2";
+        List<TimelineTripEntity> found = new java.util.ArrayList<>(find(inRange + " and t.timestamp >= " + TimelineOverlap.earliestTrip("?1", "?4")
+                + " and t.timestamp <= ?4 and timestampadd(second, t.tripDuration, t.timestamp) >= ?4 order by t.timestamp", userId, from, to, at).list());
+        if (found.isEmpty()) {
+            find(inRange + " and t.timestamp < ?4 order by t.timestamp desc", userId, from, to, at).firstResultOptional().ifPresent(found::add);
+            find(inRange + " and t.timestamp > ?4 order by t.timestamp", userId, from, to, at).firstResultOptional().ifPresent(found::add);
+        }
+        return found;
+    }
+
     /** The user's trips sharing some time with {@code from}..{@code to}. */
     public List<TimelineTripEntity> findOverlapping(UUID userId, Instant from, Instant to) {
         if (from.equals(to)) {
             return find("user.id = ?1 and timestamp = ?2 and tripDuration = 0 order by id", userId, from).list();
         }
-        return find("""
-                        user.id = ?1
-                        and timestamp < ?3
-                        and (FUNCTION('TIMESTAMPADD', SECOND, tripDuration, timestamp) > ?2
-                             or (tripDuration = 0 and timestamp = ?2))
-                        order by timestamp
-                        """, userId, from, to).list();
+        return find("from TimelineTripEntity t where t.user.id = ?1 and t.timestamp < ?3"
+                        + " and t.timestamp >= " + TimelineOverlap.earliestTrip("?1", "?2")
+                        + " and (timestampadd(second, t.tripDuration, t.timestamp) > ?2"
+                        + " or (t.tripDuration = 0 and t.timestamp = ?2)) order by t.timestamp",
+                userId, from, to).list();
     }
 
     public List<TimelineTripEntity> findMapMatchingChunk(UUID userId, Instant cursorAt,
@@ -131,11 +146,10 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
     public long[] summarizeOverlapping(UUID userId, Instant start, Instant end) {
         Object[] row = getEntityManager().createQuery("""
                 select count(t), coalesce(sum(t.distanceMeters), 0), coalesce(sum(t.tripDuration), 0)
-                from TimelineTripEntity t where t.user.id = :userId and (
-                    (t.timestamp >= :start and t.timestamp <= :end) or
-                    (t.timestamp < :start and timestampadd(second, t.tripDuration, t.timestamp) > :start))
-                """, Object[].class).setParameter("userId", userId).setParameter("start", start)
-                .setParameter("end", end).getSingleResult();
+                from TimelineTripEntity t where t.user.id = :userId and %s
+                """.formatted(TimelineOverlap.trips(":userId", ":start", ":end")), Object[].class)
+                .setParameter("userId", userId).setParameter("start", start).setParameter("end", end)
+                .getSingleResult();
         return new long[]{((Number) row[0]).longValue(), ((Number) row[1]).longValue(), ((Number) row[2]).longValue()};
     }
 
@@ -143,10 +157,8 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
         // Find trips that either:
         // 1. Start within the requested range, OR
         // 2. Start before the range but extend into it (boundary expansion)
-        return find("user.id = ?1 AND (" +
-                        "(timestamp >= ?2 AND timestamp <= ?3) OR " +  // Starts within range
-                        "(timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, tripDuration, timestamp) > ?2)" + // Starts before but extends into range
-                        ") ORDER BY timestamp",
+        return find("from TimelineTripEntity t where t.user.id = ?1 and " + TimelineOverlap.trips("?1", "?2", "?3")
+                        + " order by t.timestamp",
                 userId, startTime, endTime).list();
     }
 
@@ -168,12 +180,9 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
                        t.movementType,
                        t.id
                 FROM TimelineTripEntity t
-                WHERE t.user.id = ?1 AND (
-                    (t.timestamp >= ?2 AND t.timestamp <= ?3) OR 
-                    (t.timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, t.tripDuration, t.timestamp) > ?2)
-                )
+                WHERE t.user.id = ?1 AND %s
                 ORDER BY t.timestamp
-                """;
+                """.formatted(TimelineOverlap.trips("?1", "?2", "?3"));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = getEntityManager().createQuery(query)
@@ -203,15 +212,17 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
      * @param userId    user ID
      * @param startTime start of time range
      * @param endTime   end of time range
+     * @param zone      time zone of the days, weeks and months
      * @param groupBy   how to group the statistics
      * @return list of trip statistics ordered by count descending
      */
-    public List<AITripStatsDTO> findTripStatistics(UUID userId, Instant startTime, Instant endTime, TripGroupBy groupBy) {
+    public List<AITripStatsDTO> findTripStatistics(UUID userId, Instant startTime, Instant endTime, ZoneId zone,
+                                                   TripGroupBy groupBy) {
         return switch (groupBy) {
             case MOVEMENT_TYPE -> findTripStatsByMovementType(userId, startTime, endTime);
-            case DAY -> findTripStatsByDay(userId, startTime, endTime);
-            case WEEK -> findTripStatsByWeek(userId, startTime, endTime);
-            case MONTH -> findTripStatsByMonth(userId, startTime, endTime);
+            case DAY -> findTripStatsByPeriod(userId, startTime, endTime, zone, "day", "YYYY-MM-DD");
+            case WEEK -> findTripStatsByPeriod(userId, startTime, endTime, zone, "week", "IYYY\"-W\"IW");
+            case MONTH -> findTripStatsByPeriod(userId, startTime, endTime, zone, "month", "YYYY-MM");
             case ORIGIN_LOCATION_NAME, DESTINATION_LOCATION_NAME -> {
                 // These require service-layer processing due to origin/destination computation complexity
                 yield List.of();
@@ -271,93 +282,34 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
                 .toList();
     }
 
-    private List<AITripStatsDTO> findTripStatsByDay(UUID userId, Instant startTime, Instant endTime) {
-        String query = """
-                SELECT FUNCTION('DATE', t.timestamp) as day,
-                       COUNT(*) as tripCount,
-                       SUM(t.distanceMeters) as totalDistanceMeters,
-                       AVG(t.distanceMeters) as avgDistanceMeters,
-                       MIN(t.distanceMeters) as minDistanceMeters,
-                       MAX(t.distanceMeters) as maxDistanceMeters,
-                       SUM(t.tripDuration) as totalDurationSeconds,
-                       AVG(t.tripDuration) as avgDurationSeconds,
-                       MIN(t.tripDuration) as minDurationSeconds,
-                       MAX(t.tripDuration) as maxDurationSeconds
-                FROM TimelineTripEntity t
-                WHERE t.user.id = ?1 AND t.timestamp >= ?2 AND t.timestamp <= ?3
-                GROUP BY FUNCTION('DATE', t.timestamp)
-                ORDER BY day DESC
-                """;
+    /** Days, weeks and months are those of {@code zone}. */
+    private List<AITripStatsDTO> findTripStatsByPeriod(UUID userId, Instant startTime, Instant endTime, ZoneId zone,
+                                                       String groupType, String format) {
+        String sql = """
+                SELECT period, COUNT(*), SUM(distance_meters), AVG(distance_meters), MIN(distance_meters), MAX(distance_meters),
+                       SUM(trip_duration), AVG(trip_duration), MIN(trip_duration), MAX(trip_duration)
+                FROM (SELECT to_char(timestamp AT TIME ZONE :zone, '%s') as period, distance_meters, trip_duration
+                      FROM timeline_trips
+                      WHERE user_id = :userId AND timestamp >= :start AND timestamp <= :end) trips
+                GROUP BY period
+                ORDER BY period DESC
+                """.formatted(format);
 
         @SuppressWarnings("unchecked")
-        List<Object[]> results = getEntityManager().createQuery(query)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
+        List<Object[]> results = getEntityManager().createNativeQuery(sql)
+                .setParameter("userId", userId)
+                .setParameter("start", startTime)
+                .setParameter("end", endTime)
+                .setParameter("zone", PostgresZone.of(zone))
                 .getResultList();
 
         return results.stream()
                 .map(row -> {
                     long totalDistanceMeters = ((Number) row[2]).longValue();
                     long totalDurationSeconds = ((Number) row[6]).longValue();
-                    double avgSpeedKmh = totalDurationSeconds > 0
-                            ? (totalDistanceMeters * 3.6) / totalDurationSeconds
-                            : 0.0;
-
-                    return AITripStatsDTO.builder()
-                            .groupKey(String.valueOf(row[0]))
-                            .groupType("day")
-                            .tripCount(((Number) row[1]).longValue())
-                            .totalDistanceMeters(totalDistanceMeters)
-                            .avgDistanceMeters(((Number) row[3]).doubleValue())
-                            .minDistanceMeters(((Number) row[4]).longValue())
-                            .maxDistanceMeters(((Number) row[5]).longValue())
-                            .totalDurationSeconds(totalDurationSeconds)
-                            .avgDurationSeconds(((Number) row[7]).doubleValue())
-                            .minDurationSeconds(((Number) row[8]).longValue())
-                            .maxDurationSeconds(((Number) row[9]).longValue())
-                            .avgSpeedKmh(avgSpeedKmh)
-                            .build();
-                })
-                .toList();
-    }
-
-    private List<AITripStatsDTO> findTripStatsByWeek(UUID userId, Instant startTime, Instant endTime) {
-        String query = """
-                    SELECT to_char(t.timestamp, 'IYYY') || '-W' || to_char(t.timestamp, 'IW') AS week,
-                       COUNT(*) as tripCount,
-                       SUM(t.distanceMeters) as totalDistanceMeters,
-                       AVG(t.distanceMeters) as avgDistanceMeters,
-                       MIN(t.distanceMeters) as minDistanceMeters,
-                       MAX(t.distanceMeters) as maxDistanceMeters,
-                       SUM(t.tripDuration) as totalDurationSeconds,
-                       AVG(t.tripDuration) as avgDurationSeconds,
-                       MIN(t.tripDuration) as minDurationSeconds,
-                       MAX(t.tripDuration) as maxDurationSeconds
-                FROM TimelineTripEntity t
-                WHERE t.user.id = ?1 AND t.timestamp >= ?2 AND t.timestamp <= ?3
-                GROUP BY 1
-                ORDER BY week DESC
-                """;
-
-        @SuppressWarnings("unchecked")
-        List<Object[]> results = getEntityManager().createQuery(query)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
-                .getResultList();
-
-        return results.stream()
-                .map(row -> {
-                    long totalDistanceMeters = ((Number) row[2]).longValue();
-                    long totalDurationSeconds = ((Number) row[6]).longValue();
-                    double avgSpeedKmh = totalDurationSeconds > 0
-                            ? (totalDistanceMeters * 3.6) / totalDurationSeconds
-                            : 0.0;
-
                     return AITripStatsDTO.builder()
                             .groupKey((String) row[0])
-                            .groupType("week")
+                            .groupType(groupType)
                             .tripCount(((Number) row[1]).longValue())
                             .totalDistanceMeters(totalDistanceMeters)
                             .avgDistanceMeters(((Number) row[3]).doubleValue())
@@ -367,58 +319,7 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
                             .avgDurationSeconds(((Number) row[7]).doubleValue())
                             .minDurationSeconds(((Number) row[8]).longValue())
                             .maxDurationSeconds(((Number) row[9]).longValue())
-                            .avgSpeedKmh(avgSpeedKmh)
-                            .build();
-                })
-                .toList();
-    }
-
-    private List<AITripStatsDTO> findTripStatsByMonth(UUID userId, Instant startTime, Instant endTime) {
-        String query = """
-                SELECT to_char(t.timestamp, 'IYYY-MM') as month,
-                       COUNT(*) as tripCount,
-                       SUM(t.distanceMeters) as totalDistanceMeters,
-                       AVG(t.distanceMeters) as avgDistanceMeters,
-                       MIN(t.distanceMeters) as minDistanceMeters,
-                       MAX(t.distanceMeters) as maxDistanceMeters,
-                       SUM(t.tripDuration) as totalDurationSeconds,
-                       AVG(t.tripDuration) as avgDurationSeconds,
-                       MIN(t.tripDuration) as minDurationSeconds,
-                       MAX(t.tripDuration) as maxDurationSeconds
-                FROM TimelineTripEntity t
-                WHERE t.user.id = ?1 AND t.timestamp >= ?2 AND t.timestamp <= ?3
-                GROUP BY 1
-                ORDER BY month DESC
-                """;
-
-        @SuppressWarnings("unchecked")
-        List<Object[]> results = getEntityManager().createQuery(query)
-                .setParameter(1, userId)
-                .setParameter(2, startTime)
-                .setParameter(3, endTime)
-                .getResultList();
-
-        return results.stream()
-                .map(row -> {
-                    long totalDistanceMeters = ((Number) row[2]).longValue();
-                    long totalDurationSeconds = ((Number) row[6]).longValue();
-                    double avgSpeedKmh = totalDurationSeconds > 0
-                            ? (totalDistanceMeters * 3.6) / totalDurationSeconds
-                            : 0.0;
-
-                    return AITripStatsDTO.builder()
-                            .groupKey((String) row[0])
-                            .groupType("month")
-                            .tripCount(((Number) row[1]).longValue())
-                            .totalDistanceMeters(totalDistanceMeters)
-                            .avgDistanceMeters(((Number) row[3]).doubleValue())
-                            .minDistanceMeters(((Number) row[4]).longValue())
-                            .maxDistanceMeters(((Number) row[5]).longValue())
-                            .totalDurationSeconds(totalDurationSeconds)
-                            .avgDurationSeconds(((Number) row[7]).doubleValue())
-                            .minDurationSeconds(((Number) row[8]).longValue())
-                            .maxDurationSeconds(((Number) row[9]).longValue())
-                            .avgSpeedKmh(avgSpeedKmh)
+                            .avgSpeedKmh(totalDurationSeconds > 0 ? totalDistanceMeters * 3.6 / totalDurationSeconds : 0.0)
                             .build();
                 })
                 .toList();
@@ -434,10 +335,7 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
      * @return count of trips that overlap with the time range
      */
     public long countByUserIdAndTimeRange(UUID userId, Instant startTime, Instant endTime) {
-        return count("user.id = ?1 AND (" +
-                        "(timestamp >= ?2 AND timestamp <= ?3) OR " +
-                        "(timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, tripDuration, timestamp) > ?2)" +
-                        ")",
+        return count("from TimelineTripEntity t where t.user.id = ?1 and " + TimelineOverlap.trips("?1", "?2", "?3"),
                 userId, startTime, endTime);
     }
 
@@ -462,12 +360,9 @@ public class TimelineTripRepository implements PanacheRepository<TimelineTripEnt
         String query = """
                 SELECT t.timestamp, t.tripDuration
                 FROM TimelineTripEntity t
-                WHERE t.user.id = ?1 AND (
-                    (t.timestamp >= ?2 AND t.timestamp <= ?3) OR
-                    (t.timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, t.tripDuration, t.timestamp) > ?2)
-                )
+                WHERE t.user.id = ?1 AND %s
                 ORDER BY t.timestamp
-                """;
+                """.formatted(TimelineOverlap.trips("?1", "?2", "?3"));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = getEntityManager().createQuery(query)

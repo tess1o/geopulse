@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/tess1o/geopulse/backend-go/internal/overlap"
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
@@ -79,11 +80,11 @@ func (s store) spans(ctx context.Context, userID uuid.UUID, from, to time.Time) 
 	return pg.List[span](ctx, s.db, `
 		SELECT * FROM (
 			SELECT true AS trip, timestamp AS start, trip_duration AS duration FROM timeline_trips
-			WHERE user_id = @user AND ((timestamp >= @from AND timestamp <= @to)
+			WHERE user_id = @user AND timestamp >= `+overlap.EarliestTrip+` AND ((timestamp >= @from AND timestamp <= @to)
 				OR (timestamp < @from AND timestamp + trip_duration * interval '1 second' > @from))
 			UNION ALL
 			SELECT false, timestamp, stay_duration FROM timeline_stays
-			WHERE user_id = @user AND ((timestamp >= @from AND timestamp <= @to)
+			WHERE user_id = @user AND timestamp >= `+overlap.EarliestStay+` AND ((timestamp >= @from AND timestamp <= @to)
 				OR (timestamp < @from AND timestamp + stay_duration * interval '1 second' > @from))) spans
 		ORDER BY start, trip DESC`, pg.Args{"user": userID, "from": from, "to": to})
 }

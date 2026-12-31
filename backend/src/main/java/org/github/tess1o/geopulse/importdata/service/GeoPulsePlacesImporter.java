@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.importdata.service;
 
+import org.github.tess1o.geopulse.streaming.service.TimelineUserLock;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.narayana.jta.QuarkusTransactionException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -35,6 +36,9 @@ import static org.github.tess1o.geopulse.importdata.service.GeoPulseImportValues
 @ApplicationScoped
 @Slf4j
 public class GeoPulsePlacesImporter {
+
+    @Inject
+    TimelineUserLock timelineLock;
 
     @Inject
     UserRepository userRepository;
@@ -403,6 +407,7 @@ public class GeoPulsePlacesImporter {
      */
     @Transactional
     public int clearFavoritesForImport(UUID userId) {
+        timelineLock.lock(userId);
         int deletedStays = entityManager.createNativeQuery(
                         "DELETE FROM timeline_stays WHERE user_id = :userId AND favorite_id IS NOT NULL")
                 .setParameter("userId", userId)

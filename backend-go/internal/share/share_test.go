@@ -315,3 +315,27 @@ func TestCorrectionsBehindALink(t *testing.T) {
 		t.Errorf("ben undoes it: %d", status)
 	}
 }
+
+func TestAPasswordOfSpacesOpensTheLink(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t)
+	u := b.User("owner")
+	path := create(u, live("a"))
+	id := strings.TrimPrefix(path, "/public/share-links/")
+	u.Put("/share-links/"+id, M{"share_type": "LIVE_LOCATION", "password": "   "}).Want(200)
+	if stored := testkit.Value[string](b, `SELECT password FROM shared_link`); strings.TrimSpace(stored) == "" {
+		t.Error("the password is stored as it is")
+	}
+	visitor(b, path, "   ")
+	b.Anonymous().Post(path+"/access-tokens", M{"password": "  "}).WantProblem(403, "SHARED_LINK_PASSWORD_INVALID")
+}
+
+func TestALiveLocationNeedsDatesToBecomeATimeline(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t)
+	u := b.User("owner")
+	link := "/share-links/" + strings.TrimPrefix(create(u, live("a")), "/public/share-links/")
+	u.Put(link, M{"share_type": "TIMELINE"}).Want(400)
+	u.Put(link, M{"share_type": "TIMELINE", "start_date": ago(time.Hour)}).Want(400)
+	u.Put(link, M{"share_type": "TIMELINE", "start_date": ago(time.Hour), "end_date": ago(0)}).Want(200)
+}

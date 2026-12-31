@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tess1o/geopulse/backend-go/internal/generation"
+	"github.com/tess1o/geopulse/backend-go/internal/pg"
 	"github.com/tess1o/geopulse/backend-go/internal/testkit"
 )
 
@@ -444,5 +446,29 @@ func TestDeletingEverything(t *testing.T) {
 	}
 	if n := testkit.JSON[page](f.other.Get(points)).TotalElements; n != 1 {
 		t.Error("the points of somebody else are gone")
+	}
+}
+
+// An edit changes the points before it asks for a rebuild. Whoever deletes everything must take the same way, or the two wait for each other.
+func TestDeletingEverythingWaitsForAnEdit(t *testing.T) {
+	f := start(t)
+	seven, _, _, _ := f.day()
+	if err := generation.Request(t.Context(), f.DB, f.owner.ID, at("2026-05-15T07:00:00Z")); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *testkit.Response, 1)
+	err := pg.InTx(t.Context(), f.DB, func(tx pg.DB) error {
+		if _, err := tx.Exec(t.Context(), `UPDATE gps_points SET accuracy = 6 WHERE id = $1`, seven); err != nil {
+			return err
+		}
+		go func() { done <- f.owner.Delete(points) }()
+		f.WaitUntilBlocked(tx)
+		return generation.Request(t.Context(), tx, f.owner.ID, at("2026-05-15T07:00:00Z"))
+	})
+	if r := <-done; err != nil || r.Status >= 300 {
+		t.Fatalf("the edit: %v, deleting: %d %s", err, r.Status, r.Body)
+	}
+	if n := testkit.Value[int](f.Backend, `SELECT (SELECT count(*) FROM gps_points WHERE user_id = $1)::int + (SELECT count(*) FROM timeline_rebuild_requests WHERE user_id = $1)::int`, f.owner.ID); n != 0 {
+		t.Errorf("%d points and requests are left", n)
 	}
 }

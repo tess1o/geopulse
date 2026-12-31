@@ -416,4 +416,26 @@ class StatisticsRepositoryTest {
         trip.setCreatedAt(Instant.now());
         entityManager.persist(trip);
     }
+
+    /** Two stays on the day must not double its trips. */
+    @Test
+    void mostActiveDayCountsEachTripOnce() {
+        MostActiveDayDto result = statisticsRepository.getMostActiveDay(testUserId, testStart, testEnd, UTC);
+
+        assertEquals("01/02", result.getDate());
+        assertEquals(20.0, result.getDistanceTraveled(), 0.001);
+        assertEquals(3600.0, result.getTravelTime(), 0.001);
+        assertEquals(2, result.getLocationsVisited());
+    }
+
+    /** PostgreSQL reads the sign of UTC+05:30 as west of Greenwich, whichever way the offset is written. */
+    @Test
+    void zonesWithAnOffsetAreEastOfGreenwichWhenJavaSaysSo() {
+        for (String name : List.of("+05:30", "UTC+05:30", "GMT+05:30", "UT+05:30")) {
+            Object local = entityManager
+                    .createNativeQuery("SELECT to_char(TIMESTAMPTZ '2024-01-01 20:00Z' AT TIME ZONE :zone, 'YYYY-MM-DD HH24:MI')")
+                    .setParameter("zone", StatisticsRepository.postgresZone(ZoneId.of(name))).getSingleResult();
+            assertEquals("2024-01-02 01:30", local, name);
+        }
+    }
 }

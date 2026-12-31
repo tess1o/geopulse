@@ -512,3 +512,26 @@ func TestAddressesOfMemos(t *testing.T) {
 		t.Errorf("with the saved key: %v", got)
 	}
 }
+
+// A rebuild makes new rows of all stays and trips. Every note finds its own again, also when it is not the only one.
+func TestAllNotesOfAStayOrTripFindItAgain(t *testing.T) {
+	t.Parallel()
+	b := testkit.Start(t)
+	anna := b.User("anna")
+	at := time.Date(2026, 5, 15, 6, 0, 0, 0, time.UTC)
+	anna.Record(new(testkit.Track).Stay(kyiv, at, at.Add(2*time.Hour)).Drive(kyiv, lviv, at.Add(121*time.Minute), at.Add(8*time.Hour)).Stay(lviv, at.Add(481*time.Minute), at.Add(10*time.Hour)))
+	anna.Rebuild()
+	for kind, table := range map[string]string{"STAY": "timeline_stays", "TRIP": "timeline_trips"} {
+		id := testkit.Value[int64](b, `SELECT id FROM `+table+` WHERE user_id = $1 ORDER BY timestamp LIMIT 1`, anna.ID)
+		for range 2 {
+			create(anna, M{"title": kind, "eventTime": "2026-05-15T07:00:00Z", "anchorType": kind, "anchorId": id})
+		}
+	}
+	const found = `SELECT string_agg(concat(n.title, ' ', coalesce(to_char(coalesce(s.timestamp, t.timestamp) AT TIME ZONE 'UTC', 'HH24'), 'lost')), ', ' ORDER BY n.title, n.id)
+		FROM timeline_notes n LEFT JOIN timeline_stays s ON s.id = n.stay_id LEFT JOIN timeline_trips t ON t.id = n.trip_id WHERE n.user_id = $1`
+	before := testkit.Value[string](b, found, anna.ID)
+	anna.Rebuild()
+	if after := testkit.Value[string](b, found, anna.ID); after != before || strings.Contains(before, "lost") {
+		t.Errorf("before: %s\n after: %s", before, after)
+	}
+}

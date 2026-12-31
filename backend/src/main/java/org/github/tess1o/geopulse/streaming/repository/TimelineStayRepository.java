@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.streaming.repository;
 
+import java.time.ZoneId;
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.github.tess1o.geopulse.gps.service.simplification.TimelineSegmentBoundary;
@@ -18,14 +20,27 @@ import java.util.UUID;
 @ApplicationScoped
 public class TimelineStayRepository implements PanacheRepository<TimelineStayEntity> {
 
+    /**
+     * What may tell where the user was at a moment, among the stays of a range: those going on then, the last one before and
+     * the first one after.
+     */
+    public List<TimelineStayEntity> findAround(UUID userId, Instant at, Instant from, Instant to) {
+        String inRange = "from TimelineStayEntity s where s.user.id = ?1 and s.timestamp <= ?3 and timestampadd(second, s.stayDuration, s.timestamp) >= ?2";
+        List<TimelineStayEntity> found = new java.util.ArrayList<>(find(inRange + " and s.timestamp >= " + TimelineOverlap.earliestStay("?1", "?4")
+                + " and s.timestamp <= ?4 and timestampadd(second, s.stayDuration, s.timestamp) >= ?4 order by s.timestamp", userId, from, to, at).list());
+        if (found.isEmpty()) {
+            find(inRange + " and s.timestamp < ?4 order by s.timestamp desc", userId, from, to, at).firstResultOptional().ifPresent(found::add);
+            find(inRange + " and s.timestamp > ?4 order by s.timestamp", userId, from, to, at).firstResultOptional().ifPresent(found::add);
+        }
+        return found;
+    }
+
     /** The user's stays sharing some time with {@code from}..{@code to}. */
     public List<TimelineStayEntity> findOverlapping(UUID userId, Instant from, Instant to) {
-        return find("""
-                        user.id = ?1
-                        and timestamp < ?3
-                        and FUNCTION('TIMESTAMPADD', SECOND, stayDuration, timestamp) > ?2
-                        order by timestamp
-                        """, userId, from, to).list();
+        return find("from TimelineStayEntity s where s.user.id = ?1 and s.timestamp < ?3"
+                        + " and s.timestamp >= " + TimelineOverlap.earliestStay("?1", "?2")
+                        + " and timestampadd(second, s.stayDuration, s.timestamp) > ?2 order by s.timestamp",
+                userId, from, to).list();
     }
 
     /**
@@ -198,12 +213,9 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
                 SELECT DISTINCT s FROM TimelineStayEntity s
                 LEFT JOIN FETCH s.favoriteLocation
                 LEFT JOIN FETCH s.geocodingLocation
-                WHERE s.user.id = ?1 AND (
-                    (s.timestamp >= ?2 AND s.timestamp <= ?3) OR
-                    (s.timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, s.stayDuration, s.timestamp) > ?2)
-                )
+                WHERE s.user.id = ?1 AND %s
                 ORDER BY s.timestamp
-                """;
+                """.formatted(TimelineOverlap.stays("?1", "?2", "?3"));
         return getEntityManager().createQuery(query, TimelineStayEntity.class)
                 .setParameter(1, userId)
                 .setParameter(2, startTime)
@@ -633,7 +645,7 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
         return (Object[]) getEntityManager().createNativeQuery(sql)
                 .setParameter("userId", userId)
                 .setParameter("placeId", placeId)
-                .setParameter("timezone", timezone)
+                .setParameter("timezone", PostgresZone.of(ZoneId.of(timezone)))
                 .getSingleResult();
     }
 
@@ -647,10 +659,7 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
      * @return count of stays that overlap with the time range
      */
     public long countByUserIdAndTimeRange(UUID userId, Instant startTime, Instant endTime) {
-        return count("user.id = ?1 AND (" +
-                        "(timestamp >= ?2 AND timestamp <= ?3) OR " +
-                        "(timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, stayDuration, timestamp) > ?2)" +
-                        ")",
+        return count("from TimelineStayEntity s where s.user.id = ?1 and " + TimelineOverlap.stays("?1", "?2", "?3"),
                 userId, startTime, endTime);
     }
 
@@ -675,12 +684,9 @@ public class TimelineStayRepository implements PanacheRepository<TimelineStayEnt
         String query = """
                 SELECT s.timestamp, s.stayDuration
                 FROM TimelineStayEntity s
-                WHERE s.user.id = ?1 AND (
-                    (s.timestamp >= ?2 AND s.timestamp <= ?3) OR
-                    (s.timestamp < ?2 AND FUNCTION('TIMESTAMPADD', SECOND, s.stayDuration, s.timestamp) > ?2)
-                )
+                WHERE s.user.id = ?1 AND %s
                 ORDER BY s.timestamp
-                """;
+                """.formatted(TimelineOverlap.stays("?1", "?2", "?3"));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = getEntityManager().createQuery(query)

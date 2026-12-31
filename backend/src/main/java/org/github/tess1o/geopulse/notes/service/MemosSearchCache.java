@@ -38,7 +38,7 @@ public class MemosSearchCache {
                         ? null
                         : value.touch(nowEpochMillis)
         );
-        return cached != null ? cached.notes() : null;
+        return cached != null ? copy(cached.notes()) : null;
     }
 
     void put(
@@ -54,10 +54,15 @@ public class MemosSearchCache {
         long expiresAtEpochMillis = nowEpochMillis + Math.max(1L, ttlSeconds) * 1000L;
         cache.put(
                 newKey(userId, startTime, endTime, limit, includeTags, excludeTags),
-                new CachedMemosSearchResult(List.copyOf(notes), expiresAtEpochMillis, nowEpochMillis)
+                new CachedMemosSearchResult(copy(notes), expiresAtEpochMillis, nowEpochMillis)
         );
         evictExpiredEntries();
         evictEntriesForSizeLimit();
+    }
+
+    /** Readers give notes a location, which may be another one next time. */
+    private static List<NoteDto> copy(List<NoteDto> notes) {
+        return notes.stream().map(note -> note.toBuilder().build()).toList();
     }
 
     void invalidateForUser(UUID userId) {

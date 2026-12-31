@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.insight.service.badge;
 
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -18,7 +19,8 @@ import java.util.UUID;
 public class ConsecutiveTripDaysBadgeCalculator {
 
     private static final String TRIP_DATES_QUERY = """
-            SELECT DISTINCT DATE(t.timestamp AT TIME ZONE u.timezone) as trip_date
+            SELECT DISTINCT DATE(t.timestamp AT TIME ZONE """ + PostgresZone.OF_USER + """
+            ) as trip_date
             FROM timeline_trips t
             JOIN users u ON t.user_id = u.id
             WHERE t.user_id = :userId

@@ -71,7 +71,7 @@ func TestReplayPlannedTrip(t *testing.T) {
 	f.trip(home, near, "2026-06-02T08:00:00Z", 1000, 10*time.Minute, "WALK")
 	f.plan("Lisbon", "2026-03-27T22:00:00Z", "2026-04-03T21:00:00Z", "COMPLETED")
 	f.plan("Not this time", "2026-05-01T00:00:00Z", "2026-05-05T00:00:00Z", "CANCELLED")
-	f.plan("Planned before it began", "2026-06-01T00:00:00Z", "2026-06-05T00:00:00Z", "UPCOMING") // Java does not show this one
+	f.plan("Planned before it began", "2026-06-01T00:00:00Z", "2026-06-05T00:00:00Z", "UPCOMING") // the stored status stays UPCOMING until somebody edits the trip
 	lines, chapters := f.chapters(replay2026)
 	f.want("chapters", strings.Join(lines, ", "), "JOURNEY Lisbon <nil>><nil> 3/0, TRIP <nil> <nil>><nil> 1/0, TRIP <nil> <nil>><nil> 1/0, JOURNEY Planned before it began <nil>><nil> 1/0")
 	f.want("Lisbon", fields(chapters[0], "startTime", "endTime", "tripDuration", "distanceMeters", "movementType", "arrivalPathIndex"), "2026-03-27T22:00:00Z 2026-04-03T21:00:00Z 601200 6.004e+06 FLIGHT <nil>")

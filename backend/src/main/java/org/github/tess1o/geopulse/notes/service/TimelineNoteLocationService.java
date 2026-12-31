@@ -70,9 +70,6 @@ public class TimelineNoteLocationService {
             return;
         }
 
-        List<TimelineStayEntity> stays = stayRepository.findByUserIdAndTimeRangeWithExpansion(userId, startTime, endTime);
-        List<TimelineTripEntity> trips = tripRepository.findByUserIdAndTimeRangeWithExpansion(userId, startTime, endTime);
-
         for (NoteDto note : notes) {
             if (note.getLatitude() != null && note.getLongitude() != null) {
                 continue;
@@ -81,6 +78,8 @@ public class TimelineNoteLocationService {
                 continue;
             }
 
+            // A search may cover years, so not everything in its range is loaded.
+            List<TimelineStayEntity> stays = stayRepository.findAround(userId, note.getEventTime(), startTime, endTime);
             TimelineStayEntity stay = findContainingStay(stays, note.getEventTime());
             if (stay != null && stay.getLocation() != null) {
                 note.setLatitude(stay.getLocation().getY());
@@ -91,6 +90,7 @@ public class TimelineNoteLocationService {
                 continue;
             }
 
+            List<TimelineTripEntity> trips = tripRepository.findAround(userId, note.getEventTime(), startTime, endTime);
             TimelineTripEntity trip = findContainingTrip(trips, note.getEventTime());
             if (trip != null) {
                 TimelineNoteResolvedLocation location = resolveTripNoteLocation(userId, trip, note.getEventTime());

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tess1o/geopulse/backend-go/internal/pg"
 	"github.com/tess1o/geopulse/backend-go/internal/testkit"
 )
 
@@ -502,4 +503,39 @@ func TestTheMigrationToUniqueAddresses(t *testing.T) {
 	}
 	b.Exec(`UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE id = $1) WHERE full_name = 'variant'`, anna.ID)
 	b.Anonymous().Post("/registrations", M{"email": "A" + anna.Email[1:], "password": "password-1234", "fullName": "x"}).WantProblem(409, "USER_REGISTRATION_CONFLICT")
+}
+
+// Both write what they have read before. Whoever comes second must read what the first one has saved.
+func TestChangesOfTheProfileAndTheDisplayKeepEachOther(t *testing.T) {
+	f := start(t)
+	for name, c := range map[string]struct {
+		sql  string
+		send func(u *testkit.User) *testkit.Response
+		kept string
+	}{
+		"profile": {`UPDATE users SET timeline_display_preferences = '{"pathMaxPoints": 77}' WHERE id = $1`,
+			func(u *testkit.User) *testkit.Response { return u.Patch("/users/me", M{"fullName": "New"}) },
+			`SELECT full_name = 'New' AND coalesce(timeline_display_preferences->>'pathMaxPoints', '') = '77' FROM users WHERE id = $1`},
+		"display": {`UPDATE users SET full_name = 'New' WHERE id = $1`,
+			func(u *testkit.User) *testkit.Response {
+				return u.Put("/preferences/timeline-display", M{"pathMaxPoints": 77})
+			},
+			`SELECT full_name = 'New' AND coalesce(timeline_display_preferences->>'pathMaxPoints', '') = '77' FROM users WHERE id = $1`},
+	} {
+		u, done := f.User(name), make(chan *testkit.Response, 1)
+		err := pg.InTx(t.Context(), f.DB, func(tx pg.DB) error {
+			if _, err := tx.Exec(t.Context(), c.sql, u.ID); err != nil {
+				return err
+			}
+			go func() { done <- c.send(u) }()
+			f.WaitUntilBlocked(tx)
+			return nil
+		})
+		if r := <-done; err != nil || r.Status >= 300 {
+			t.Fatalf("%s: %v, %d %s", name, err, r.Status, r.Body)
+		}
+		if !testkit.Value[bool](f.Backend, c.kept, u.ID) {
+			t.Errorf("%s: the other change is lost", name)
+		}
+	}
 }

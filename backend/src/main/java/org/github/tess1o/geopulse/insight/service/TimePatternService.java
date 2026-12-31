@@ -1,5 +1,7 @@
 package org.github.tess1o.geopulse.insight.service;
 
+import org.github.tess1o.geopulse.user.model.UserEntity;
+import org.github.tess1o.geopulse.shared.time.PostgresZone;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -46,6 +48,12 @@ public class TimePatternService {
         );
     }
 
+    /** Days, hours and months are those of the user, as everywhere else. */
+    private ZoneId zone(UUID userId) {
+        UserEntity user = entityManager.find(UserEntity.class, userId);
+        return user == null ? ZoneId.of("UTC") : ZoneId.of(user.getTimezone());
+    }
+
     private String getMostActiveYearMonth(UUID userId) {
         BestMonthDetails bestMonth = getBestMonthDetails(userId);
         if (bestMonth == null) {
@@ -55,7 +63,7 @@ public class TimePatternService {
     }
 
     private MessageDescriptor getMonthlyComparison(UUID userId) {
-        LocalDate now = LocalDate.now(ZoneOffset.UTC);
+        LocalDate now = LocalDate.now(zone(userId));
         int dayOfMonth = now.getDayOfMonth();
 
         // For early days of the month, show encouraging message instead of misleading comparison
@@ -101,12 +109,12 @@ public class TimePatternService {
     private Integer getBusiestDayOfWeek(UUID userId) {
         String sql = """
                 SELECT
-                    EXTRACT(DOW FROM timestamp) as day_of_week,
+                    EXTRACT(DOW FROM local) as day_of_week,
                     COUNT(*) as activity_count
                 FROM (
-                    SELECT timestamp FROM timeline_stays WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone as local FROM timeline_stays WHERE user_id = :userId
                     UNION ALL
-                    SELECT timestamp FROM timeline_trips WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone FROM timeline_trips WHERE user_id = :userId
                 ) activities
                 GROUP BY day_of_week
                 ORDER BY activity_count DESC
@@ -115,6 +123,7 @@ public class TimePatternService {
 
         Query query = entityManager.createNativeQuery(sql);
         query.setParameter("userId", userId);
+        query.setParameter("zone", PostgresZone.of(zone(userId)));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = query.getResultList();
@@ -146,12 +155,12 @@ public class TimePatternService {
     private Integer getMostActiveHour(UUID userId) {
         String sql = """
                 SELECT
-                    EXTRACT(HOUR FROM timestamp) as hour,
+                    EXTRACT(HOUR FROM local) as hour,
                     COUNT(*) as activity_count
                 FROM (
-                    SELECT timestamp FROM timeline_stays WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone as local FROM timeline_stays WHERE user_id = :userId
                     UNION ALL
-                    SELECT timestamp FROM timeline_trips WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone FROM timeline_trips WHERE user_id = :userId
                 ) activities
                 GROUP BY hour
                 ORDER BY activity_count DESC
@@ -160,6 +169,7 @@ public class TimePatternService {
 
         Query query = entityManager.createNativeQuery(sql);
         query.setParameter("userId", userId);
+        query.setParameter("zone", PostgresZone.of(zone(userId)));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = query.getResultList();
@@ -187,8 +197,9 @@ public class TimePatternService {
     }
 
     private int getCurrentMonthActivityCount(UUID userId) {
-        LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
-        Instant currentMonthStart = currentMonth.atStartOfDay().toInstant(ZoneOffset.UTC);
+        ZoneId zone = zone(userId);
+        LocalDate currentMonth = LocalDate.now(zone).withDayOfMonth(1);
+        Instant currentMonthStart = currentMonth.atStartOfDay(zone).toInstant();
 
         String currentMonthSql = """
                 SELECT COUNT(*)
@@ -209,13 +220,13 @@ public class TimePatternService {
     private BestMonthDetails getBestMonthDetails(UUID userId) {
         String sql = """
                 SELECT
-                    EXTRACT(YEAR FROM timestamp) as year,
-                    EXTRACT(MONTH FROM timestamp) as month,
+                    EXTRACT(YEAR FROM local) as year,
+                    EXTRACT(MONTH FROM local) as month,
                     COUNT(*) as activity_count
                 FROM (
-                    SELECT timestamp FROM timeline_stays WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone as local FROM timeline_stays WHERE user_id = :userId
                     UNION ALL
-                    SELECT timestamp FROM timeline_trips WHERE user_id = :userId
+                    SELECT timestamp AT TIME ZONE :zone FROM timeline_trips WHERE user_id = :userId
                 ) activities
                 GROUP BY year, month
                 ORDER BY activity_count DESC
@@ -224,6 +235,7 @@ public class TimePatternService {
 
         Query query = entityManager.createNativeQuery(sql);
         query.setParameter("userId", userId);
+        query.setParameter("zone", PostgresZone.of(zone(userId)));
 
         @SuppressWarnings("unchecked")
         List<Object[]> results = query.getResultList();

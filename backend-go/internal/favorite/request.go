@@ -263,7 +263,6 @@ func (q *citiesRequest) values() (city, country *string) {
 }
 
 type reconcileRequest struct {
-	// ProviderName is only shown with the job. The Java backend does not ask this provider either, but the usual one.
 	ProviderName       string  `json:"providerName"`
 	FavoriteIDs        []int64 `json:"favoriteIds"`
 	ReconcileAll       bool    `json:"reconcileAll"`

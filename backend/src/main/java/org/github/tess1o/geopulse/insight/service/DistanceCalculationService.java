@@ -21,7 +21,7 @@ public class DistanceCalculationService {
 
     public DistanceTraveled calculateDistanceTraveled(UUID userId) {
         String sql = """
-                select movement_type, sum(distance_meters)
+                select coalesce(nullif(movement_type, ''), 'UNKNOWN'), sum(distance_meters)
                 from timeline_trips
                 where user_id = :userId
                 group by 1

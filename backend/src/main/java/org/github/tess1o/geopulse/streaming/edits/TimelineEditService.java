@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.streaming.edits;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.github.tess1o.geopulse.streaming.edits.payload.CorrectionPayloads;
 
@@ -256,7 +257,8 @@ public class TimelineEditService {
             return HexFormat.of().formatHex(bytes);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
+            // Nothing broader: resolving the payload refuses an invalid request, which the caller has to be told.
             throw new IllegalStateException("Could not compute the preview token", e);
         }
     }

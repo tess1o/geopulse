@@ -150,10 +150,14 @@ func (s *Service) DeleteOfSource(ctx context.Context, userID uuid.UUID, sourceTy
 // DeleteEverything removes all points of a user together with the timeline that was made from them.
 func (s *Service) DeleteEverything(ctx context.Context, userID uuid.UUID) error {
 	err := pg.InTx(ctx, s.db, func(tx pg.DB) error {
-		if err := generation.Clear(ctx, tx, userID); err != nil {
+		// Points before the request for a rebuild, as everybody who changes points: else both wait for each other.
+		if err := generation.Lock(ctx, tx, userID); err != nil {
 			return err
 		}
-		return store{tx}.deleteEverything(ctx, userID)
+		if err := (store{tx}).deleteEverything(ctx, userID); err != nil {
+			return err
+		}
+		return generation.Clear(ctx, tx, userID)
 	})
 	if err == nil {
 		s.updateCoverage(ctx, userID)

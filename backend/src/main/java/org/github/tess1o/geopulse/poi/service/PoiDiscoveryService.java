@@ -126,7 +126,7 @@ public class PoiDiscoveryService {
             upsert(candidate, now);
         }
 
-        areaRepository.persist(PoiAreaQueryEntity.builder()
+        areaRepository.save(PoiAreaQueryEntity.builder()
                 .areaHash(areaHash)
                 .poiCount(candidates.size())
                 .fetchedAt(now)
