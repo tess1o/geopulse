@@ -8,7 +8,7 @@
 
 
 <meta name="algolia-site-verification" content="5FF05FBB6AA9D36D"><link rel="stylesheet" href="/assets/css/styles.6c46fa1d.css">
-<script src="/assets/js/runtime~main.931f14c1.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.f936e17b.js" defer="defer"></script>
 <script src="/assets/js/main.99b49a7e.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -21,7 +21,7 @@ globally or control email/password and OIDC registration independently.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="enabledisable-registration">Enable/Disable Registration<a href="#enabledisable-registration" class="hash-link" aria-label="Direct link to Enable/Disable Registration" title="Direct link to Enable/Disable Registration" translate="no">​</a></h2>
 <table><thead><tr><th>Environment Variable</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>GEOPULSE_AUTH_REGISTRATION_ENABLED</code></td><td><code>true</code></td><td><strong>Master switch for all new user registrations.</strong> If set to <code>false</code>, all registration methods (email/password and OIDC) will be disabled, regardless of the specific settings below</td></tr><tr><td><code>GEOPULSE_AUTH_PASSWORD_REGISTRATION_ENABLED</code></td><td><code>true</code></td><td>Enables or disables user registration via email and password. This is a specific switch that is only effective if the master switch is enabled.</td></tr><tr><td><code>GEOPULSE_AUTH_OIDC_REGISTRATION_ENABLED</code></td><td><code>true</code></td><td>Enables or disables new user registration via OIDC providers. Existing users can still log in and link their accounts. This is a specific switch that is only effective if the master  switch is enabled</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="deprecated-property">Deprecated Property<a href="#deprecated-property" class="hash-link" aria-label="Direct link to Deprecated Property" title="Direct link to Deprecated Property" translate="no">​</a></h2>
-<table><thead><tr><th>Environment Variable</th><th>Replaced By</th><th>Description</th></tr></thead><tbody><tr><td><code>GEOPULSE_AUTH_SIGN_UP_ENABLED</code></td><td><code>GEOPULSE_AUTH_PASSWORD_REGISTRATION_ENABLED</code></td><td><strong>(Deprecated)</strong> This property is now deprecated. It still works for backward compatibility but will be removed in a future release. If used, a warning will be logged.</td></tr></tbody></table>
+<table><thead><tr><th>Environment Variable</th><th>Replaced By</th><th>Description</th></tr></thead><tbody><tr><td><code>GEOPULSE_AUTH_SIGN_UP_ENABLED</code></td><td><code>GEOPULSE_AUTH_PASSWORD_REGISTRATION_ENABLED</code></td><td><strong>(Deprecated)</strong> This property is now deprecated. It still works for backward compatibility but will be removed in a future release. The new name wins when both are set.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">How it Works<a href="#how-it-works" class="hash-link" aria-label="Direct link to How it Works" title="Direct link to How it Works" translate="no">​</a></h2>
 <p>The registration system checks both the master switch and the specific registration method switch:</p>
 <ul>
