@@ -16,17 +16,18 @@ import (
 
 const openAI = "https://api.openai.com/v1"
 
-// Settings are what a user has chosen. They are stored as encrypted JSON, in which the key is encrypted once more, as the
-// Java backend does.
+//openapi:schema UserAISettings
 type Settings struct {
-	Enabled         bool    `json:"enabled"`
-	APIKey          *string `json:"openaiApiKey,omitzero"` // never sent to the client
-	URL             *string `json:"openaiApiUrl,omitzero"`
-	Model           *string `json:"openaiModel,omitzero"` // nil for servers with only one
-	HasKey          bool    `json:"openaiApiKeyConfigured"`
-	NeedsKey        bool    `json:"apiKeyRequired"`
-	SystemMessage   *string `json:"customSystemMessage,omitzero"`
-	ReasoningEffort *string `json:"reasoningEffort,omitzero"`
+	Enabled       bool    `json:"enabled" example:"true"`
+	APIKey        *string `json:"openaiApiKey,omitzero" example:"sk-example"` // never sent to the client
+	URL           *string `json:"openaiApiUrl,omitzero" example:"https://api.openai.com/v1"`
+	Model         *string `json:"openaiModel,omitzero" example:"gpt-6-luna"` // nil for servers with only one
+	HasKey        bool    `json:"openaiApiKeyConfigured" example:"true"`
+	NeedsKey      bool    `json:"apiKeyRequired" example:"true"`
+	SystemMessage *string `json:"customSystemMessage,omitzero" example:"Answer briefly and use kilometers."`
+	// Sent to the provider as `reasoning_effort`; leave empty to use the provider's default. OpenAI reasoning models such as gpt-6-luna need `none` to call
+	// tools through chat completions.
+	ReasoningEffort *string `json:"reasoningEffort,omitzero" example:"none"`
 }
 
 func blank(text *string) bool { return text == nil || strings.TrimSpace(*text) == "" }

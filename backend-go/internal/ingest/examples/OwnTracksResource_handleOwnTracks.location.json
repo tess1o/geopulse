@@ -1,0 +1,19 @@
+{
+  "_type": "location",
+  "tid": "jp",
+  "topic": "owntracks/jane/phone",
+  "lat": 49.8419,
+  "lon": 24.0315,
+  "acc": 8,
+  "alt": 296,
+  "vac": 3,
+  "vel": 10,
+  "cog": 135,
+  "batt": 82,
+  "bs": 1,
+  "conn": "m",
+  "m": 1,
+  "t": "u",
+  "tst": 1749287730,
+  "created_at": 1749287731
+}

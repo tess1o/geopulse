@@ -56,7 +56,7 @@ public class ColotaResource {
                     + "who owns the Colota GPS source.")
     @APIResponse(responseCode = "200", description = "Location accepted. The body is an empty JSON array.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                    schema = @Schema(type = SchemaType.ARRAY)))
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = Object.class)))
     public Response handleColota(@RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     examples = @ExampleObject(name = "location", value = GpsIngestExamples.COLOTA)))
                                  ColotaLocationMessage payload,

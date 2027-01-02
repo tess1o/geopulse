@@ -47,12 +47,18 @@ func (s *Store) explanationPoints(ctx context.Context, userID uuid.UUID, from, t
 	return pg.List[explanationPoint](ctx, s.db, query, pg.Args{"user": userID, "from": from, "to": to, "limit": contextPoints * 5})
 }
 
+//openapi:schema TimelineExplanationIngestionFilter
 type ingestionFilter struct {
+	// Source type, e.g. OWNTRACKS.
 	SourceType *string `json:"sourceType,omitzero"`
-	Name       *string `json:"name,omitzero"`
-	Accuracy   *int    `json:"maxAccuracyMeters,omitzero"`
-	Speed      *int    `json:"maxSpeedKmh,omitzero"`
-	Duplicate  *int    `json:"duplicateThresholdMinutes,omitzero"`
+	// Username or device of the source, when it has one.
+	Name *string `json:"name,omitzero"`
+	// Points less accurate than this, in meters, are not stored.
+	Accuracy *int `json:"maxAccuracyMeters,omitzero"`
+	// Points faster than this, in km/h, are not stored.
+	Speed *int `json:"maxSpeedKmh,omitzero"`
+	// Points that repeat the previous location within this many minutes are not stored.
+	Duplicate *int `json:"duplicateThresholdMinutes,omitzero"`
 }
 
 func (s *Store) ingestionFilters(ctx context.Context, userID uuid.UUID, minutes int) ([]ingestionFilter, error) {

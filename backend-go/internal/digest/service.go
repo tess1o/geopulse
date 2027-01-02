@@ -14,6 +14,8 @@ import (
 )
 
 // Digest is what clients see of a month or a year.
+//
+//openapi:schema TimeDigest
 type Digest struct {
 	Period     Period             `json:"period"`
 	Metrics    Metrics            `json:"metrics"`
@@ -25,16 +27,22 @@ type Digest struct {
 }
 
 // Period is a year, or a month of it, in the time zone of the user.
+//
+//openapi:schema PeriodInfo
 type Period struct {
 	Year  int  `json:"year"`
 	Month *int `json:"month"`
 }
 
+//
+//openapi:schema ActivityChartData
 type Activity struct {
 	Charts map[string]statistics.Chart `json:"chartsByTripType"`
 }
 
 // Metrics are in meters and seconds.
+//
+//openapi:schema DigestMetrics
 type Metrics struct {
 	Distance        float64 `json:"totalDistance"`
 	ActiveDays      int     `json:"activeDays"`
@@ -56,6 +64,8 @@ type Metrics struct {
 }
 
 // Comparison is with the period before.
+//
+//openapi:schema PeriodComparison
 type Comparison struct {
 	Distance         float64 `json:"totalDistance"` // of the period before
 	PercentChange    float64 `json:"percentChange"`

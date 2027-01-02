@@ -9,7 +9,7 @@ import sys
 import textwrap
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-JAVA = json.loads((ROOT / "../docs/openapi/openapi.json").read_text())
+JAVA = json.loads((ROOT / "../backend/target/openapi/openapi.json").read_text())
 SCHEMAS = JAVA["components"]["schemas"]
 OPERATIONS = {o["operationId"]: o for item in JAVA["paths"].values() for o in item.values()}
 WIDTH = 150
@@ -55,7 +55,7 @@ def parameters(text, name, operations):
             return m[0]
         examples = {go(p["example"]) for p in known if "example" in p}
         return f"{call}{go(texts.pop())}{', ' + examples.pop() if len(examples) == 1 else ''})"
-    return re.sub(r'(p\.(?:Path|Query|Header)\("([\w-]+)", [^,]+, )""\)', fill, text)
+    return re.sub(r'(p\.(?:Path|Query|QueryWith|Header)\("([\w-]+)", [^\n]*?)""\)', fill, text)
 
 
 def fields(text, name):
@@ -78,27 +78,37 @@ def fields(text, name):
             continue
         lines, before = [], ""
         for line in m[1].splitlines():
-            tag = re.search(r'`json:"(\w+)[^"`]*"`', line)
+            tag = re.search(r'`json:"(\w+)[^"`]*"', line)
             p = properties.get(tag[1], {}) if tag else {}
             if p.get("description") and not before.strip().startswith("//"):
                 lines.append(comment(p["description"], "\t"))
-            if "example" in p:
+            if "example" in p and 'example:"' not in line:
                 e = p["example"]
                 e = e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)
                 if "`" in e:
                     print(f"{name}: {type_}.{tag[1]}: the example does not fit into a tag: {e}")
                 else:
-                    line = line.replace(tag[0], tag[0][:-1] + f" example:{go(e)}`")
+                    line = line.replace(tag[0], tag[0] + f" example:{go(e)}")
             lines.append(line)
             before = line
         text = text[: m.start(1)] + "\n".join(lines) + "\n" + text[m.end(1):]
     return text
 
 
+def examples(package, operations):
+    for o in operations:
+        for content in o.get("requestBody", {}).get("content", {}).values():
+            for name, e in content.get("examples", {}).items():
+                file = ROOT / "internal" / package / "examples" / f"{o['operationId']}.{name}.json"
+                file.parent.mkdir(exist_ok=True)
+                file.write_text(json.dumps(e["value"], ensure_ascii=False, indent=2) + "\n")
+
+
 for package in sys.argv[1:]:
     files = [f for f in sorted((ROOT / "internal" / package).glob("*.go")) if not f.name.endswith("_test.go")]
     ids = re.findall(r'"\w+ /[^"]*", "(\w+)"', "".join(f.read_text() for f in files))
     operations = [OPERATIONS[i] for i in ids if i in OPERATIONS]
+    examples(package, operations)
     for f in files:
         before = f.read_text()
         after = fields(parameters(handlers(before, f.name), f.name, operations), f.name)

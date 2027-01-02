@@ -10,6 +10,8 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//
+//openapi:schema Milestone
 type Milestone struct {
 	ID          string          `json:"id"`
 	Title       problem.Message `json:"title"`

@@ -10,6 +10,8 @@ import (
 )
 
 // Patterns say when stays and trips begin. They are in the time zone of the user.
+//
+//openapi:schema TimePatterns
 type Patterns struct {
 	Month      *string         `json:"mostActiveYearMonth"` // 2026-01
 	Comparison problem.Message `json:"monthlyComparison"`
@@ -82,16 +84,18 @@ func hourText(hour *int) problem.Message {
 }
 
 // Distances are whole kilometers for each way to move.
+//
+//openapi:schema DistanceTraveled
 type Distances struct {
-	Car             int64 `json:"byCar"`
-	Motorcycle      int64 `json:"byMotorcycle"`
-	PublicTransport int64 `json:"byPublicTransport"`
-	Walk            int64 `json:"byWalk"`
-	Bicycle         int64 `json:"byBicycle"`
-	Running         int64 `json:"byRunning"`
-	Train           int64 `json:"byTrain"`
-	Flight          int64 `json:"byFlight"`
-	Boat            int64 `json:"byBoat"`
-	Unknown         int64 `json:"byUnknown"` // also for trips without a type
-	Total           int64 `json:"total"`
+	Car             int64 `json:"byCar" openapi:"format=int32"`
+	Motorcycle      int64 `json:"byMotorcycle" openapi:"format=int32"`
+	PublicTransport int64 `json:"byPublicTransport" openapi:"format=int32"`
+	Walk            int64 `json:"byWalk" openapi:"format=int32"`
+	Bicycle         int64 `json:"byBicycle" openapi:"format=int32"`
+	Running         int64 `json:"byRunning" openapi:"format=int32"`
+	Train           int64 `json:"byTrain" openapi:"format=int32"`
+	Flight          int64 `json:"byFlight" openapi:"format=int32"`
+	Boat            int64 `json:"byBoat" openapi:"format=int32"`
+	Unknown         int64 `json:"byUnknown" openapi:"format=int32"` // also for trips without a type
+	Total           int64 `json:"total" openapi:"format=int32"`
 }

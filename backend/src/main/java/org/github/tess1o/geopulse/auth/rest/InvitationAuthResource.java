@@ -20,6 +20,9 @@ import org.github.tess1o.geopulse.user.service.UserService;
 import org.github.tess1o.geopulse.shared.api.MessageDescriptor;
 
 import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -69,6 +72,8 @@ public class InvitationAuthResource {
      */
     @POST
     @Path("/{token}/registrations")
+    @APIResponse(responseCode = "201", description = "Account created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = UserResponse.class)))
     @Operation(summary = "Register with an invitation",
             description = "Creates an account using an invitation link. Works even when open registration is "
                     + "disabled. The invitation is marked as used. The new user signs in afterwards.")

@@ -18,11 +18,13 @@ const (
 	maxEventPoints = 3000
 )
 
+//openapi:schema TimelineExplanationCoordinates
 type coordinates struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
 }
 
+//openapi:schema Reason
 type reason struct {
 	Code   string         `json:"code"`
 	Params map[string]any `json:"params"`
@@ -35,58 +37,91 @@ func (r reason) number(name string, fallback int) int {
 	return fallback
 }
 
+//openapi:about Why the timeline engine created this event as it is: how it starts and ends, and what was decided on the way. Each reason has a code and the values it was based on.
+//openapi:schema TimelineExplanationDTO
 type reasons struct {
-	Start *reason  `json:"start,omitzero"`
+	// How the event starts, e.g. FIRST_POINT, AFTER_DATA_GAP, ARRIVAL, LEFT_STAY, SHORT_STOP.
+	Start *reason `json:"start,omitzero"`
+	// Decisions made while the event was open, e.g. CONFIRMED, MERGED.
 	Notes []reason `json:"notes"`
-	End   *reason  `json:"end,omitzero"`
+	// How the event ends, e.g. MOVED_AWAY, ARRIVAL, DATA_GAP, LAST_POINT.
+	End *reason `json:"end,omitzero"`
 }
 
 func (r *reasons) IsZero() bool {
 	return r == nil || r.Start == nil && len(r.Notes) == 0 && r.End == nil
 }
 
+//openapi:schema TimelineExplanationPoint
 type explanationPoint struct {
 	Timestamp time.Time `json:"timestamp"`
 	coordinates
+	// Accuracy in meters, or null when the source did not send one.
 	Accuracy *float64 `json:"accuracyMeters,omitzero"`
 	Speed    *float64 `json:"speedKmh,omitzero"`
-	Part     string   `json:"part" db:"-"`
-	Used     bool     `json:"used" db:"-"`
+	// BEFORE, EVENT or AFTER: whether the point is before, in or after the event.
+	Part string `json:"part" db:"-"`
+	// False when the point was left out for its accuracy.
+	Used bool `json:"used" db:"-"`
+	// Stay: meters from the centre.
 	Distance *float64 `json:"distanceFromCentreMeters,omitzero" db:"-"`
-	Outside  *bool    `json:"outsideRadius,omitzero" db:"-"`
-	Reasons  []string `json:"reasons" db:"-"`
+	// Stay: true when the point is farther from the centre than the stay radius.
+	Outside *bool `json:"outsideRadius,omitzero" db:"-"`
+	// Codes of the reasons this point was part of, e.g. ARRIVAL for the points that made up the stop, MOVED_AWAY for the point that ended a stay.
+	Reasons []string `json:"reasons" db:"-"`
 }
 
+//openapi:schema TimelineExplanationFiltered
 type filtered struct {
-	Event   int      `json:"inEvent"`
-	Context int      `json:"inContext"`
-	Max     *float64 `json:"thresholdMeters"`
+	// Points in the event that were left out.
+	Event int `json:"inEvent"`
+	// Points before and after the event that were left out.
+	Context int `json:"inContext"`
+	// The GPS accuracy threshold in meters, or null when points are not filtered.
+	Max *float64 `json:"thresholdMeters"`
 }
 
 type changedSetting struct {
+	// Setting name, e.g. staypointRadiusMeters.
 	Setting   string  `json:"setting"`
 	BuiltWith float64 `json:"builtWith"`
 	Current   int     `json:"current"`
 }
 
+//openapi:about Why the timeline engine created a stay, trip or data gap as it is, with the GPS points of the event and a few points before and after it. Each point says whether the engine used it and which decision it was part of.
+//openapi:schema TimelineEventExplanationDetailsDTO
 type explanationDetails struct {
-	Kind            string             `json:"kind"`
-	ID              int64              `json:"id"`
-	Start           time.Time          `json:"startTime"`
-	End             time.Time          `json:"endTime"`
-	Explanation     *reasons           `json:"explanation,omitzero"`
-	Location        *coordinates       `json:"location,omitzero"`
-	Centre          *coordinates       `json:"centre,omitzero"`
-	Radius          *int               `json:"radiusMeters,omitzero"`
-	StartPoint      *coordinates       `json:"startPoint,omitzero"`
-	EndPoint        *coordinates       `json:"endPoint,omitzero"`
-	Settings        map[string]any     `json:"settings"`
-	SettingsChanged []changedSetting   `json:"settingsChanged"`
-	Points          []explanationPoint `json:"points"`
-	Filtered        filtered           `json:"filtered"`
-	Ingestion       []ingestionFilter  `json:"ingestionFilters"`
-	Truncated       bool               `json:"truncated"`
-	TotalEvent      int                `json:"totalEventPoints"`
+	// STAY, TRIP or DATA_GAP.
+	Kind  string    `json:"kind"`
+	ID    int64     `json:"id"`
+	Start time.Time `json:"startTime"`
+	End   time.Time `json:"endTime"`
+	// The reasons the engine recorded when it created the event.
+	Explanation *reasons `json:"explanation,omitzero"`
+	// Stay: the stored location. It is the location of a favorite when the stay matched one.
+	Location *coordinates `json:"location,omitzero"`
+	// Stay: the average of the points the engine used, which is the centre it measured the stay radius from.
+	Centre *coordinates `json:"centre,omitzero"`
+	// Stay: the stay radius in meters, from the current timeline settings.
+	Radius *int `json:"radiusMeters,omitzero"`
+	// Trip: where it starts.
+	StartPoint *coordinates `json:"startPoint,omitzero"`
+	// Trip: where it ends.
+	EndPoint *coordinates `json:"endPoint,omitzero"`
+	// The current values of the timeline settings that decide stays, trips and data gaps.
+	Settings engineSettings `json:"settings"`
+	// Settings whose value when the timeline was built differs from the current value. The timeline follows the new value only after it is regenerated.
+	SettingsChanged []changedSetting `json:"settingsChanged"`
+	// The GPS points of the event and up to 10 points before and after it, oldest first.
+	Points []explanationPoint `json:"points"`
+	// How many points were left out because they were less accurate than the GPS accuracy threshold.
+	Filtered filtered `json:"filtered"`
+	// Filters of the user's active GPS sources that drop points before they are stored. Points dropped this way are not in `points`.
+	Ingestion []ingestionFilter `json:"ingestionFilters"`
+	// True when the event has more points than are returned; ordinary used points were thinned out, every left-out or deciding point is kept.
+	Truncated bool `json:"truncated"`
+	// How many stored points the event has.
+	TotalEvent int `json:"totalEventPoints"`
 }
 
 func (h *Handler) explain(ctx context.Context, userID uuid.UUID, id int64, kind string) (*explanationDetails, error) {
@@ -340,12 +375,36 @@ func thinExplanation(points []explanationPoint) []explanationPoint {
 	return out
 }
 
-func explanationSettings(c *timelineconfig.Config) map[string]any {
-	return map[string]any{"staypointRadiusMeters": c.StaypointRadiusMeters, "staypointMinDurationMinutes": c.StaypointMinDurationMinutes,
-		"staypointMaxAccuracyThreshold": c.MaxAccuracy(), "staypointVelocityThreshold": c.StaypointVelocityThreshold,
-		"tripArrivalDetectionMinDurationSeconds": c.TripArrivalDetectionMinDurationSeconds, "tripArrivalMinPoints": c.TripArrivalMinPoints,
-		"dataGapThresholdSeconds": c.DataGapThresholdSeconds, "dataGapMinDurationSeconds": c.DataGapMinDurationSeconds,
-		"isMergeEnabled": c.IsMergeEnabled, "mergeMaxDistanceMeters": c.MergeMaxDistanceMeters, "mergeMaxTimeGapMinutes": c.MergeMaxTimeGapMinutes}
+//openapi:schema TimelineExplanationSettings
+type engineSettings struct {
+	StaypointRadiusMeters       int `json:"staypointRadiusMeters"`
+	StaypointMinDurationMinutes int `json:"staypointMinDurationMinutes"`
+	// The GPS accuracy threshold in meters, or null when points are not filtered by accuracy.
+	StaypointMaxAccuracyThreshold          *float64 `json:"staypointMaxAccuracyThreshold"`
+	StaypointVelocityThreshold             float64  `json:"staypointVelocityThreshold"`
+	TripArrivalDetectionMinDurationSeconds int      `json:"tripArrivalDetectionMinDurationSeconds"`
+	TripArrivalMinPoints                   int      `json:"tripArrivalMinPoints"`
+	DataGapThresholdSeconds                int      `json:"dataGapThresholdSeconds"`
+	DataGapMinDurationSeconds              int      `json:"dataGapMinDurationSeconds"`
+	IsMergeEnabled                         bool     `json:"isMergeEnabled"`
+	MergeMaxDistanceMeters                 int      `json:"mergeMaxDistanceMeters"`
+	MergeMaxTimeGapMinutes                 int      `json:"mergeMaxTimeGapMinutes"`
+}
+
+func explanationSettings(c *timelineconfig.Config) engineSettings {
+	return engineSettings{
+		StaypointRadiusMeters:                  c.StaypointRadiusMeters,
+		StaypointMinDurationMinutes:            c.StaypointMinDurationMinutes,
+		StaypointMaxAccuracyThreshold:          c.MaxAccuracy(),
+		StaypointVelocityThreshold:             c.StaypointVelocityThreshold,
+		TripArrivalDetectionMinDurationSeconds: c.TripArrivalDetectionMinDurationSeconds,
+		TripArrivalMinPoints:                   c.TripArrivalMinPoints,
+		DataGapThresholdSeconds:                c.DataGapThresholdSeconds,
+		DataGapMinDurationSeconds:              c.DataGapMinDurationSeconds,
+		IsMergeEnabled:                         c.IsMergeEnabled,
+		MergeMaxDistanceMeters:                 c.MergeMaxDistanceMeters,
+		MergeMaxTimeGapMinutes:                 c.MergeMaxTimeGapMinutes,
+	}
 }
 
 func explanationSettingChanges(why reasons, cfg *timelineconfig.Config) []changedSetting {

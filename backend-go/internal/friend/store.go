@@ -82,19 +82,28 @@ func (s store) sharesLocation(ctx context.Context, owner, viewer uuid.UUID) (sha
 	return shares, err
 }
 
-// Point is a recorded point of a friend.
+//openapi:schema GpsTelemetryDisplayDTO
+type telemetryValue struct {
+	Key   string  `json:"key"`
+	Label string  `json:"label"`
+	Value string  `json:"value"`
+	Unit  *string `json:"unit"`
+	Type  string  `json:"type"`
+}
+
+//openapi:schema GpsPointPathPointDTO
 type Point struct {
-	ID                    int64     `json:"id"`
-	Longitude             float64   `json:"longitude"`
-	Latitude              float64   `json:"latitude"`
-	Timestamp             time.Time `json:"timestamp"`
-	Accuracy              *float64  `json:"accuracy"`
-	Altitude              *float64  `json:"altitude"`
-	Velocity              *float64  `json:"velocity"`
-	UserID                uuid.UUID `json:"userId"`
-	SourceType            *string   `json:"sourceType"`
-	TelemetryGpsData      []string  `json:"telemetryGpsData" db:"-"` // always null: friends do not see it
-	TelemetryCurrentPopup []string  `json:"telemetryCurrentPopup" db:"-"`
+	ID                    int64            `json:"id"`
+	Longitude             float64          `json:"longitude"`
+	Latitude              float64          `json:"latitude"`
+	Timestamp             time.Time        `json:"timestamp"`
+	Accuracy              *float64         `json:"accuracy"`
+	Altitude              *float64         `json:"altitude"`
+	Velocity              *float64         `json:"velocity"`
+	UserID                uuid.UUID        `json:"userId"`
+	SourceType            *string          `json:"sourceType"`
+	TelemetryGpsData      []telemetryValue `json:"telemetryGpsData" db:"-"` // always null: friends do not see it
+	TelemetryCurrentPopup []telemetryValue `json:"telemetryCurrentPopup" db:"-"`
 }
 
 const pointColumns = `g.id, st_x(g.coordinates) AS longitude, st_y(g.coordinates) AS latitude, g.timestamp, g.accuracy, g.altitude, g.velocity, g.user_id, g.source_type`
@@ -114,7 +123,7 @@ func (s store) trails(ctx context.Context, userID uuid.UUID, minutes int) ([]Poi
 		WHERE f.user_id = @user ORDER BY g.user_id, g.timestamp, g.id`, pg.Args{"user": userID, "minutes": minutes})
 }
 
-// Candidate is somebody who can be invited.
+//openapi:schema UserSearchDTO
 type Candidate struct {
 	UserID   uuid.UUID `json:"userId"`
 	Email    string    `json:"email"`

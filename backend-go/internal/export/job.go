@@ -10,6 +10,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//openapi:schema ExportFormat
 type Format string
 
 const (
@@ -48,6 +49,7 @@ type Request struct {
 	Debug     *debugOptions
 }
 
+//openapi:schema GpxLayout
 type gpxLayout string
 
 const (
@@ -56,6 +58,7 @@ const (
 	perDay  gpxLayout = "zip-per-day"
 )
 
+//openapi:schema OwnTracksLayout
 type ownTracksLayout string
 
 const (

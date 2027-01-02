@@ -14,17 +14,21 @@ import (
 
 const keep = 24 * time.Hour
 
+//openapi:schema JobStatus
+type Status string
+
 const (
-	queued    = "QUEUED"
-	running   = "RUNNING"
-	completed = "COMPLETED"
+	queued    Status = "QUEUED"
+	running   Status = "RUNNING"
+	completed Status = "COMPLETED"
+	failed    Status = "FAILED"
 )
 
 // Job is the progress of a job, with the fields the frontend shows.
 type Job struct {
 	JobID              uuid.UUID      `json:"jobId"`
 	UserID             uuid.UUID      `json:"userId"`
-	Status             string         `json:"status"`
+	Status             Status         `json:"status"`
 	ProviderName       string         `json:"providerName"`
 	ProgressPercentage int            `json:"progressPercentage"`
 	TotalItems         int            `json:"totalItems"`
@@ -35,8 +39,8 @@ type Job struct {
 	EndTime            *time.Time     `json:"endTime"`
 	ErrorMessage       *string        `json:"errorMessage"`
 	Metadata           map[string]any `json:"metadata"`
-	Active             bool           `json:"active"`
 	Terminal           bool           `json:"terminal"`
+	Active             bool           `json:"active"`
 	DurationMs         int64          `json:"durationMs"`
 }
 

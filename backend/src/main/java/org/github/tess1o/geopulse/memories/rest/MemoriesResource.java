@@ -16,6 +16,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -128,7 +130,8 @@ public class MemoriesResource {
 
     @POST
     @Path("/hidden")
-    @APIResponse(responseCode = "201", description = "Rule saved")
+    @APIResponse(responseCode = "201", description = "Rule saved",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = HiddenMemoryDto.class)))
     @APIResponse(responseCode = "200", description = "The same rule already existed; it is returned unchanged")
     @APIResponse(responseCode = "400", description = "Invalid rule")
     @Operation(summary = "Hide memories",

@@ -25,11 +25,14 @@ const (
 	planningTimeout = 15 * time.Minute
 )
 
-// PhotoFilter says which photos make stays: those of any of the albums, or all.
+//openapi:schema ImmichTimelineImportRequest
 type PhotoFilter struct {
-	AlbumIDs []string   `json:"albumIds"`
-	From     *time.Time `json:"startTime"`
-	To       *time.Time `json:"endTime"`
+	// Only use photos in at least one of these Immich albums. All photos when empty.
+	AlbumIDs []string `json:"albumIds"`
+	// Only use photos taken at or after this time. Send together with endTime.
+	From *time.Time `json:"startTime" example:"2015-01-01T00:00:00Z"`
+	// Only use photos taken at or before this time. Send together with startTime.
+	To *time.Time `json:"endTime" example:"2015-12-31T23:59:59Z"`
 }
 
 func (f *PhotoFilter) check() error {
@@ -64,12 +67,19 @@ type Plan struct {
 	Days    []string // that get stays
 }
 
+//openapi:schema Skipped
 type Skipped struct {
-	NotAnImage  int `json:"notAnImage"`
-	NotOwned    int `json:"notOwned"`
-	Hidden      int `json:"archivedOrHidden"`
-	NoTime      int `json:"noTime"`
-	NoLocation  int `json:"noLocation"`
+	// Videos and other assets that are not images.
+	NotAnImage int `json:"notAnImage"`
+	// Photos of another Immich user, for example shared by a partner.
+	NotOwned int `json:"notOwned"`
+	// Archived, hidden, locked or trashed photos.
+	Hidden int `json:"archivedOrHidden"`
+	// Photos without a capture time.
+	NoTime int `json:"noTime"`
+	// Photos without a usable location.
+	NoLocation int `json:"noLocation"`
+	// Photos on days that already have tracked GPS data.
 	HasTracking int `json:"dayHasTracking"`
 }
 

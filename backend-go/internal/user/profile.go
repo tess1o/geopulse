@@ -13,7 +13,11 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/settings"
 )
 
-// Profile is what users see about themselves.
+type UIPreferences map[string]any
+
+func (UIPreferences) SchemaOf() any { return uiRequest{} }
+
+//openapi:schema UserResponse
 type Profile struct {
 	UserID          uuid.UUID       `json:"userId"`
 	FullName        *string         `json:"fullName"`
@@ -26,7 +30,7 @@ type Profile struct {
 	Avatar          *string         `json:"avatar"`
 	HasPassword     bool            `json:"hasPassword"`
 	CreatedAt       *time.Time      `json:"createdAt"`
-	UIPreferences   map[string]any  `json:"uiPreferences"`
+	UIPreferences   UIPreferences   `json:"uiPreferences"`
 	TimelineDisplay DisplaySettings `json:"timelineDisplay"`
 }
 

@@ -15,59 +15,117 @@ import (
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /coverage/status", h.status)
-	r.User("PUT /coverage/settings", h.settings)
-	r.User("POST /coverage/recalculations", h.recalculate)
-	r.User("GET /coverage/cells", h.cells)
-	r.User("GET /coverage/tiles/{z}/{x}/{y}", h.tile)
-	r.User("GET /coverage/summary", h.summary)
+	h, api := handler{service}, r.API("Coverage")
+	api.User("GET /coverage/status", "CoverageResource_getCoverageStatus", h.status)
+	api.User("PUT /coverage/settings", "CoverageResource_updateCoverageSettings", h.settings, web.Fails(400, "Invalid coverage settings"))
+	api.User("POST /coverage/recalculations", "CoverageResource_recalculateCoverage", h.recalculate, web.Fails(403, "The authenticated user does not have permission to access this resource."))
+	api.User("GET /coverage/cells", "CoverageResource_getCoverageCells", h.cells, web.Fails(400, "Invalid coverage query"), web.Fails(403, "The authenticated user does not have permission to access this resource."))
+	api.User("GET /coverage/tiles/{z}/{x}/{y}", "CoverageResource_getCoverageTile", h.tile, web.Fails(400, "Invalid coverage tile or grid"), web.Fails(403, "The authenticated user does not have permission to access this resource."))
+	api.User("GET /coverage/summary", "CoverageResource_getCoverageSummary", h.summary, web.Fails(400, "Invalid coverage grid"), web.Fails(403, "The authenticated user does not have permission to access this resource."), web.Fails(409, "Coverage is being rebuilt"))
 }
 
-func (h handler) status(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	status, err := h.Status(r.Context(), userID)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, status)
+//openapi:schema CoverageSettingsRequest
+type settingsBody struct {
+	Enabled *bool `json:"enabled" example:"true"`
 }
 
-func (h handler) settings(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var body struct {
-		Enabled *bool `json:"enabled"`
-	}
-	if _, err := web.ReadOptionalJSON(w, r, &body, 1<<10); err != nil {
+type settingsRequest struct{ Body settingsBody }
+
+func (q *settingsRequest) Read(p *web.Parameters) {
+	p.BodyWith(&q.Body, func(w http.ResponseWriter, r *http.Request) error {
+		_, err := web.ReadOptionalJSON(w, r, &q.Body, 1<<10)
 		return err
-	}
-	if body.Enabled == nil {
-		return problem.BadRequest("COVERAGE_ENABLED_REQUIRED", "enabled is required").With(map[string]any{"field": "enabled"})
-	}
-	if err := h.Enable(r.Context(), userID, *body.Enabled); err != nil {
-		return err
-	}
-	return h.status(w, r, userID)
+	})
 }
 
-func (h handler) recalculate(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+type gridRequest struct{ Grid *int }
+
+func (q *gridRequest) Read(p *web.Parameters) {
+	p.Query("grid", &q.Grid, "Grid cell size in meters: 20, 50 (default), 250, 1000, 5000, 20000, or 40000.", 50)
+}
+
+func (q gridRequest) size() int {
+	if q.Grid == nil {
+		return 50
+	}
+	return *q.Grid
+}
+
+type cellsRequest struct {
+	gridRequest
+	BBox  string
+	Limit *int
+}
+
+func (q *cellsRequest) Read(p *web.Parameters) {
+	q.gridRequest.Read(p)
+	p.Query("bbox", &q.BBox, "Bounding box as `minLon,minLat,maxLon,maxLat` in degrees. Required.", "-9.25,38.69,-9.09,38.80")
+	p.Query("limit", &q.Limit, "Maximum number of cells, up to 12000. Defaults to 12000.")
+}
+
+func (q *cellsRequest) Validate(c *problem.Check) {
+	c.Range("limit", q.Limit, 1, math.MaxInt32, "must be greater than or equal to 1", "")
+}
+
+type tileRequest struct {
+	gridRequest
+	Z    int
+	X, Y int64
+}
+
+func (q *tileRequest) Read(p *web.Parameters) {
+	p.Path("x", &q.X, "Tile column, from 0 at -180° longitude.", 1206)
+	p.Path("y", &q.Y, "Tile row, from 0 at the north edge.", 1540)
+	p.Path("z", &q.Z, "Tile zoom, 0 to 24.", 12)
+	p.Query("grid", &q.Grid, "Grid cell size in meters: 20, 50, 250, 1000, 5000, 20000, or 40000. Required.", 1000)
+}
+
+// Get coverage status
+//
+// Returns whether coverage is enabled for the signed-in user and the state of coverage processing: whether it is running, how many months of history are
+// left to rebuild, whether the map is being rebuilt, the timestamp of the newest GPS point processed, and a revision that changes whenever the map or
+// the area total changes.
+func (h handler) status(r *http.Request, userID uuid.UUID, _ web.None) (*Status, error) {
+	return h.Status(r.Context(), userID)
+}
+
+// Enable or disable coverage
+//
+// Turns coverage on or off for the signed-in user. Turning it on for the first time calculates coverage from existing GPS points in the background.
+// Turning it off stops a calculation in progress once the month or batch of points it is saving is done; status reports processing until then. The
+// coverage calculated so far is kept, and turning coverage back on continues from where it stopped and catches up with GPS changes made while it was
+// off.
+//
+//openapi:answer Coverage settings updated
+func (h handler) settings(r *http.Request, userID uuid.UUID, q settingsRequest) (*Status, error) {
+	if q.Body.Enabled == nil {
+		return nil, problem.BadRequest("COVERAGE_ENABLED_REQUIRED", "enabled is required").With(map[string]any{"field": "enabled"})
+	}
+	if err := h.Enable(r.Context(), userID, *q.Body.Enabled); err != nil {
+		return nil, err
+	}
+	return h.Status(r.Context(), userID)
+}
+
+// Recalculate coverage
+//
+// Rebuilds coverage from all GPS points in the background, month by month. Coverage must be enabled. The previous map stays visible until the rebuild
+// finishes.
+//
+//openapi:answer Coverage recalculation started
+func (h handler) recalculate(r *http.Request, userID uuid.UUID, _ web.None) (*Status, error) {
 	if _, err := h.open(r.Context(), userID); err != nil {
-		return err
+		return nil, err
 	}
 	if err := h.Recalculate(r.Context(), userID); err != nil {
-		return err
+		return nil, err
 	}
-	return h.status(w, r, userID)
-}
-
-// readGrid reads the size of the cells, which is 50 without one.
-func readGrid(r *http.Request) (int, error) {
-	grid := 50
-	err := web.Int(r, "grid", &grid)
-	return grid, err
+	return h.Status(r.Context(), userID)
 }
 
 // checkGrid is for after the user is known to have coverage.
-func checkGrid(r *http.Request, grid int, needed bool) error {
-	if missing := r.URL.Query().Get("grid") == ""; missing && needed {
+func checkGrid(grid int, missing, needed bool) error {
+	if missing && needed {
 		return problem.BadRequest("UNSUPPORTED_COVERAGE_GRID", "Unsupported grid size").With(map[string]any{"grid": "null"})
 	}
 	if !slices.Contains(grids, grid) {
@@ -80,44 +138,42 @@ func checkGrid(r *http.Request, grid int, needed bool) error {
 	return nil
 }
 
+//openapi:schema CoverageCells
 type cellsResponse struct {
-	Grid      int    `json:"gridMeters"`
-	Truncated bool   `json:"truncated"`
-	Cells     []cell `json:"cells"`
+	// Grid cell size in meters.
+	Grid int `json:"gridMeters" example:"50"`
+	// Whether the bounding box holds more cells than were returned.
+	Truncated bool `json:"truncated"`
+	// Cells as `[cellX, cellY, seenCount]`.
+	Cells []cell `json:"cells" example:"[[11152, 6522, 3]]"`
 }
 
-func (h handler) cells(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	grid, err := readGrid(r)
-	if err != nil {
-		return err
-	}
-	limit := maxCells
-	if err := web.Int(r, "limit", &limit); err != nil {
-		return err
-	}
-	if limit < 1 {
-		check := problem.Check{Query: true}
-		check.Range("limit", &limit, 1, maxCells, "must be greater than or equal to 1", "")
-		return check.Err()
+// Get coverage cells
+//
+// Returns the explored grid cells inside a bounding box for drawing on a map, as `[cellX, cellY, seenCount]` in Web Mercator (EPSG:3857) cells of
+// `gridMeters`: a cell spans `cellX * gridMeters` to `(cellX + 1) * gridMeters` in x, and the same for y. When the box holds more cells than `limit`,
+// `truncated` is true. Coverage must be enabled.
+//
+//openapi:answer Coverage cells retrieved
+func (h handler) cells(r *http.Request, userID uuid.UUID, q cellsRequest) (cellsResponse, error) {
+	grid, limit := q.size(), maxCells
+	if q.Limit != nil {
+		limit = min(*q.Limit, maxCells)
 	}
 	db, err := h.open(r.Context(), userID)
 	if err != nil {
-		return err
+		return cellsResponse{}, err
 	}
-	corners, err := readCorners(r.URL.Query().Get("bbox"))
+	corners, err := readCorners(q.BBox)
 	if err != nil {
-		return err
+		return cellsResponse{}, err
 	}
-	if err := checkGrid(r, grid, false); err != nil {
-		return err
+	if err := checkGrid(grid, q.Grid == nil, false); err != nil {
+		return cellsResponse{}, err
 	}
-	limit = min(limit, maxCells)
 	view := viewBox(min(corners[0], corners[2]), min(corners[1], corners[3]), max(corners[0], corners[2]), max(corners[1], corners[3]), grid)
 	cells, err := db.cells(r.Context(), view, limit+1)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, cellsResponse{grid, len(cells) > limit, cells[:min(len(cells), limit)]})
+	return cellsResponse{grid, len(cells) > limit, cells[:min(len(cells), limit)]}, err
 }
 
 // readCorners reads two corners as longitude, latitude, longitude, latitude.
@@ -140,50 +196,52 @@ func readCorners(text string) (corners [4]float64, err error) {
 	return corners, nil
 }
 
-func (h handler) tile(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	z, err := strconv.ParseInt(r.PathValue("z"), 10, 32)
-	x, err1 := strconv.ParseInt(r.PathValue("x"), 10, 64)
-	y, err2 := strconv.ParseInt(r.PathValue("y"), 10, 64)
-	if err != nil || err1 != nil || err2 != nil {
-		return problem.NotFound("NOT_FOUND", "Resource not found")
-	}
-	grid, err := readGrid(r)
-	if err != nil {
-		return err
-	}
-	db, err := h.open(r.Context(), userID)
-	if err != nil {
-		return err
-	}
-	if err := checkGrid(r, grid, true); err != nil {
-		return err
-	}
-	b, err := tileBox(int(z), x, y, grid)
-	if err != nil {
-		return err
-	}
-	cells, err := db.cells(r.Context(), b, 0)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, map[string]any{"gridMeters": grid, "cells": cells})
+//openapi:schema CoverageTile
+type tileResponse struct {
+	// Grid cell size in meters.
+	Grid int `json:"gridMeters" example:"50"`
+	// Cells as `[cellX, cellY, seenCount]`.
+	Cells []cell `json:"cells" example:"[[11152, 6522, 3]]"`
 }
 
-func (h handler) summary(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	grid, err := readGrid(r)
-	if err != nil {
-		return err
-	}
+// Get coverage tile
+//
+// Returns the explored grid cells that intersect the 256 px map tile `z/x/y` (XYZ scheme, Web Mercator), as `[cellX, cellY, seenCount]` in EPSG:3857
+// cells of `gridMeters`. A cell that crosses a tile edge is returned for both tiles. A tile may hold at most 512 cells along a side, so its cells are
+// never truncated; finer grids for the zoom fail with INVALID_COVERAGE_TILE, except the 40000 m grid, which is always allowed. Coverage must be enabled.
+//
+//openapi:answer Coverage tile retrieved
+func (h handler) tile(r *http.Request, userID uuid.UUID, q tileRequest) (tileResponse, error) {
+	grid := q.size()
 	db, err := h.open(r.Context(), userID)
 	if err != nil {
-		return err
+		return tileResponse{}, err
 	}
-	if err := checkGrid(r, grid, false); err != nil {
-		return err
+	if err := checkGrid(grid, q.Grid == nil, true); err != nil {
+		return tileResponse{}, err
 	}
-	summary, err := db.summary(r.Context(), grid)
+	b, err := tileBox(q.Z, q.X, q.Y, grid)
 	if err != nil {
-		return err
+		return tileResponse{}, err
 	}
-	return web.WriteJSON(w, summary)
+	cells, err := db.cells(r.Context(), b, 0)
+	return tileResponse{grid, cells}, err
+}
+
+// Get coverage summary
+//
+// Returns totals for one grid size, such as the number of explored cells and the covered area. Coverage must be enabled. While coverage is being rebuilt
+// as a whole, as after enabling it or recalculating, the totals are incomplete and the request fails with COVERAGE_REBUILDING.
+//
+//openapi:answer Coverage summary retrieved
+func (h handler) summary(r *http.Request, userID uuid.UUID, q gridRequest) (*Summary, error) {
+	grid := q.size()
+	db, err := h.open(r.Context(), userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkGrid(grid, q.Grid == nil, false); err != nil {
+		return nil, err
+	}
+	return db.summary(r.Context(), grid)
 }

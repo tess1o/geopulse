@@ -12,6 +12,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -94,7 +97,12 @@ public class PoiResource {
     // Required: this method does a blocking HTTP fetch and JDBC work. Matches the other
     // binary endpoints in this codebase (see ImmichResource).
     @Blocking
-    @APIResponse(responseCode = "200", description = "Cached thumbnail of the place's photo")
+    @APIResponse(responseCode = "200", description = "Cached thumbnail of the place's photo",
+            content = {
+                    @Content(mediaType = "image/jpeg", schema = @Schema(type = SchemaType.STRING, format = "binary")),
+                    @Content(mediaType = "image/png", schema = @Schema(type = SchemaType.STRING, format = "binary")),
+                    @Content(mediaType = "image/webp", schema = @Schema(type = SchemaType.STRING, format = "binary"))
+            })
     @APIResponse(responseCode = "404", description = "No usable image for this place")
     @Operation(summary = "Get a place photo",
             description = "Returns the cached thumbnail of a place's photo. The `X-Image-License`, `X-Image-Author`, "

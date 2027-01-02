@@ -1154,6 +1154,13 @@ status = "ported"
 go = ["internal/ingest/ingest_test.go", "internal/gpssource/gpssource_test.go"]
 
 [[class]]
+java = "org.github.tess1o.geopulse.gps.integrations.overland.model.PropertiesTest"
+module = "gps"
+kind = "unit"
+status = "ported"
+go = ["internal/ingest/ingest_test.go"]
+
+[[class]]
 java = "org.github.tess1o.geopulse.gps.integrations.owntracks.OwnTracksResourceTest"
 module = "gps"
 kind = "unit"

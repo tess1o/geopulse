@@ -16,7 +16,7 @@ func Routes(r *web.Router, service *Service) {
 	api.User("POST /geofences/rules", "GeofenceResource_createRule", h.createRule, web.Created)
 	api.User("PATCH /geofences/rules/{ruleId}", "GeofenceResource_updateRule", h.updateRule)
 	api.User("DELETE /geofences/rules/{ruleId}", "GeofenceResource_deleteRule", h.deleteRule)
-	api.User("GET /geofences/events", "GeofenceResource_getEvents", h.events, web.Fails(400, "Invalid filter or sort field"))
+	api.User("GET /geofences/events", "GeofenceResource_getEvents", h.events)
 	api.User("GET /geofences/events/unread-count", "GeofenceResource_getUnreadEventCount", h.unread)
 	api.User("PATCH /geofences/events/read-status", "GeofenceResource_markAllEventsSeen", h.markAllSeen)
 	api.User("PATCH /geofences/events/{eventId}/read-status", "GeofenceResource_markEventSeen", h.markSeen)

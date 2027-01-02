@@ -12,28 +12,33 @@ import (
 )
 
 // Service is a kind of server.
+//
+//openapi:schema ExternalIntegrationType
 type Service string
 
 const (
-	Geocoding Service = "GEOCODING"
-	Weather   Service = "WEATHER"
-
+	Weather     Service = "WEATHER"
+	Geocoding   Service = "GEOCODING"
 	MapMatching Service = "MAP_MATCHING"
+	Immich      Service = "IMMICH" // nothing is known about these two yet
+	Memos       Service = "MEMOS"
 )
 
+//openapi:schema ExternalIntegrationHealthStatus
 type Status string
 
 const (
-	Healthy     Status = "HEALTHY"
-	Unavailable Status = "PROVIDER_UNAVAILABLE"
-	CircuitOpen Status = "CIRCUIT_OPEN" // it failed so often that it is not asked for a while
-
-	Misconfigured Status = "CONFIG_ERROR"
+	Healthy       Status = "HEALTHY"
 	ProviderQuota Status = "PROVIDER_QUOTA_EXCEEDED"
 	OwnQuota      Status = "INTERNAL_QUOTA_EXCEEDED" // the daily limit of GeoPulse
+	Unavailable   Status = "PROVIDER_UNAVAILABLE"
+	CircuitOpen   Status = "CIRCUIT_OPEN" // it failed so often that it is not asked for a while
+	Misconfigured Status = "CONFIG_ERROR"
 )
 
 // State is what is known about a server.
+//
+//openapi:schema ExternalIntegrationHealthDto
 type State struct {
 	Service           Service    `json:"integrationType"`
 	Provider          string     `json:"providerKey"`

@@ -14,7 +14,7 @@ import (
 	"uuid"
 )
 
-// State is how far a restore is.
+//openapi:schema RestoreOperationState
 type State string
 
 const (

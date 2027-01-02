@@ -121,6 +121,26 @@ describe('UserMenu', () => {
     expect(wrapper.text()).not.toContain('Admin')
   })
 
+  it('says when the Go backend runs, and nothing for the usual one', async () => {
+    for (const [backend, text] of [['go', 'Version 2.0.0 (Go)'], ['java', 'Version 2.0.0'], [undefined, 'Version 2.0.0']]) {
+      apiService.get.mockResolvedValue({ currentVersion: '2.0.0', backend, latestVersion: '', updateAvailable: false })
+      const wrapper = mountMenu()
+      await flushPromises()
+      expect(wrapper.find('.gp-user-menu-version').text()).toBe(text)
+    }
+  })
+
+  it('knows the backend also when the check for updates fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    apiService.get.mockImplementation(async (path) => {
+      if (path === '/system/version') return { version: '2.0.0', backend: 'go' }
+      throw new Error('no answer')
+    })
+    const wrapper = mountMenu()
+    await flushPromises()
+    expect(wrapper.find('.gp-user-menu-version').text()).toBe('Version 2.0.0 (Go)')
+  })
+
   it('gives admins a badge and shortcuts to the dashboard and system settings', () => {
     useAuthStore().$patch({ user: { fullName: 'Admin', role: 'ADMIN', canViewAdmin: true } })
     const wrapper = mountMenu()

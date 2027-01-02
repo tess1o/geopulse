@@ -16,6 +16,9 @@ import org.github.tess1o.geopulse.sharing.service.SharedLinkService;
 import org.github.tess1o.geopulse.user.model.UserEntity;
 
 import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -52,6 +55,8 @@ public class SharedLinkResource {
 
     @POST
     @RolesAllowed({"USER", "ADMIN"})
+    @APIResponse(responseCode = "201", description = "Share link created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = CreateShareLinkResponse.class)))
     @Operation(summary = "Create a share link",
             description = "Creates a public link. `shareType` is `LIVE_LOCATION` (your current location, optionally "
                     + "with the last `historyHours` of movement) or `TIMELINE` (the timeline between `startDate` "

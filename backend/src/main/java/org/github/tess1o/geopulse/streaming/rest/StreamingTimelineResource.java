@@ -14,6 +14,9 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
@@ -284,6 +287,9 @@ public class StreamingTimelineResource {
 
     @GET
     @Path("/jobs/current")
+    @APIResponse(responseCode = "204", description = "No timeline job is running")
+    @APIResponse(responseCode = "200", description = "Running timeline job",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TimelineJobProgress.class)))
     @Operation(summary = "Get the running timeline job",
             description = "Returns the timeline job that is currently running for the signed-in user, or `204 No "
                     + "Content` when none is running.")

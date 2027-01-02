@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.gps.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,11 +19,13 @@ import java.util.UUID;
 @AllArgsConstructor
 public class GpsPointPathDTO {
     private UUID userId;
+    @Schema(implementation = GpsPointPathPointDTO[].class)
     private List<? extends GpsPoint> points;
     private int pointCount;
     /** Path split into contiguous segments. Consecutive points within a segment have
      *  no large time gap. The frontend should render each segment as a separate polyline
      *  to avoid drawing phantom lines across unrecorded periods. */
+    @Schema(implementation = GpsPointPathPointDTO[][].class)
     private List<List<GpsPoint>> segments;
     
     /**

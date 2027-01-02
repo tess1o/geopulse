@@ -15,8 +15,9 @@ const columns = `id, source, type, title, message, occurred_at, seen_at, seen_at
 
 // filter selects notifications; nil is for all.
 type filter struct {
-	seen         *bool
-	source, kind *string
+	seen   *bool
+	source *source
+	kind   *notificationType
 }
 
 // page returns some notifications, the newest first, and how many there are on all pages.

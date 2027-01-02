@@ -176,12 +176,33 @@ jobs:
         # docs/openapi is committed by release.sh, so drift between releases is expected; only generation must succeed.
         run: make openapi
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
+
+      - name: Compare the OpenAPI schemas of the Java and the Go backend
+        run: make -C backend-go openapi-check
+
+  # Build, vet, all tests and the replacement of the released Java image
+  backend-go:
+    name: Go Backend
+    uses: ./.github/workflows/backend-go-ci.yml
+
   # Stage 2: Smoke E2E Tests
   smoke-e2e-tests:
-    name: Smoke E2E Tests
+    name: Smoke E2E Tests (${{ matrix.backend }})
     runs-on: ubuntu-latest
-    needs: [backend-unit-tests, backend-integration-tests, frontend-unit-tests]
+    needs: [backend-unit-tests, backend-integration-tests, frontend-unit-tests, backend-go]
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [java, go]
+    env:
+      # Read by docker compose itself
+      COMPOSE_FILE: tests/docker-compose.e2e.yml${{ matrix.backend == 'go' && ':tests/docker-compose.e2e.go.yml' || '' }}
 
     steps:
       - name: Checkout code
@@ -192,7 +213,7 @@ jobs:
 
       - name: Start E2E environment
         run: |
-          docker compose -f tests/docker-compose.e2e.yml up -d geopulse-postgres-e2e geopulse-backend-e2e geopulse-ui-e2e
+          docker compose up -d geopulse-postgres-e2e geopulse-backend-e2e geopulse-ui-e2e
 
       - name: Wait for services to be healthy
         run: |
@@ -230,7 +251,7 @@ jobs:
           PLAYWRIGHT_WORKERS: 4
           CI: true
 
-      - name: Validate native backend logs
+      - name: Validate backend logs
         if: always()
         run: node tests/scripts/validate-backend-logs.js
 
@@ -238,7 +259,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-smoke-report
+          name: playwright-smoke-report-${{ matrix.backend }}
           path: tests/playwright-report/
           retention-days: 7
 
@@ -246,7 +267,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-smoke-results
+          name: playwright-smoke-results-${{ matrix.backend }}
           path: tests/test-results/
           retention-days: 7
 
@@ -263,14 +284,14 @@ jobs:
       - name: Cleanup
         if: always()
         run: |
-          docker compose -f tests/docker-compose.e2e.yml down -v || echo "Cleanup failed but continuing"
+          docker compose down -v || echo "Cleanup failed but continuing"
           docker system prune -f || true
 
   # Summary job - required for branch protection
   pr-ci-summary:
     name: PR CI Summary
     runs-on: ubuntu-latest
-    needs: [backend-unit-tests, backend-integration-tests, frontend-unit-tests, error-contract, smoke-e2e-tests]
+    needs: [backend-unit-tests, backend-integration-tests, frontend-unit-tests, error-contract, backend-go, smoke-e2e-tests]
     if: always()
 
     steps:
@@ -280,6 +301,7 @@ jobs:
              [[ "${{ needs.backend-integration-tests.result }}" != "success" ]] || \
              [[ "${{ needs.frontend-unit-tests.result }}" != "success" ]] || \
              [[ "${{ needs.error-contract.result }}" != "success" ]] || \
+             [[ "${{ needs.backend-go.result }}" != "success" ]] || \
              [[ "${{ needs.smoke-e2e-tests.result }}" != "success" ]]; then
             echo "❌ PR CI failed. Check the logs above for details."
             exit 1

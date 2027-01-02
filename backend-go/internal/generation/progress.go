@@ -14,10 +14,12 @@ import (
 )
 
 // Job is a rebuild somebody can follow. It has the fields the frontend shows.
+//
+//openapi:schema TimelineJobProgress
 type Job struct {
 	JobID              uuid.UUID      `json:"jobId"`
 	UserID             uuid.UUID      `json:"userId"`
-	Status             string         `json:"status"` // QUEUED, RUNNING, COMPLETED or FAILED
+	Status             jobStatus      `json:"status"` // QUEUED, RUNNING, COMPLETED or FAILED
 	CurrentStep        message        `json:"currentStep"`
 	CurrentStepIndex   int            `json:"currentStepIndex"`
 	TotalSteps         int            `json:"totalSteps"`
@@ -26,39 +28,48 @@ type Job struct {
 	EndTime            *time.Time     `json:"endTime"`
 	ErrorMessage       *string        `json:"errorMessage"`
 	Details            map[string]any `json:"details"`
-	Type               string         `json:"type"`
+	Type               jobType        `json:"type"`
 	Steps              []Step         `json:"steps"`
 	PlannedSteps       []string       `json:"plannedSteps"`
 	Resources          resources      `json:"resources"`
 	Summary            map[string]any `json:"summary"` // what the job worked on and made
 	DurationMs         int64          `json:"durationMs"`
-	Active             bool           `json:"active"`
 	Terminal           bool           `json:"terminal"`
+	Active             bool           `json:"active"`
 }
 
 // message is a text in the languages of the frontend, which has it by its key.
+//
+//openapi:schema MessageDescriptor
 type message struct {
-	Key        string         `json:"key"`
+	// Stable frontend translation key
+	Key string `json:"key"`
+	// Primitive values used to format the message
 	Parameters map[string]any `json:"parameters,omitempty"`
-	Fallback   string         `json:"fallback"`
+	// English fallback text
+	Fallback string `json:"fallback"`
 }
 
 // Step is a part of a job, such as reading the points: how long it took, what it counted and how much memory the backend
 // used meanwhile.
+//
+//openapi:schema TimelineJobStep
 type Step struct {
 	Phase      string         `json:"phase"`
 	Title      message        `json:"title"`
 	StartedAt  time.Time      `json:"startedAt"`
 	EndedAt    *time.Time     `json:"endedAt"`
-	DurationMs int64          `json:"durationMs"`
 	Failed     bool           `json:"failed"`
 	Counters   map[string]any `json:"counters"`
-	MemoryEnd  *memory.Usage  `json:"memoryEnd"`
-	MemoryMax  memory.Usage   `json:"memoryMax"`
+	MemoryEnd  *jobMemory     `json:"memoryEnd"`
+	MemoryMax  jobMemory      `json:"memoryMax"`
+	DurationMs int64          `json:"durationMs"`
 }
 
 // resources are the limits of the backend, and its highest use of memory since its start, before and after the job. When
 // it is higher afterwards, the job has caused that.
+//
+//openapi:schema TimelineJobResources
 type resources struct {
 	CPUs                 int   `json:"cpuCount"`
 	HeapMax              int64 `json:"heapMaxBytes"`
@@ -116,7 +127,7 @@ type follower struct {
 
 func newFollower(userID uuid.UUID, kind string) *follower {
 	limits := memory.ReadLimits()
-	return &follower{job: Job{JobID: uuid.New(), UserID: userID, Status: "QUEUED", Type: kind, StartTime: time.Now().UTC(), TotalSteps: 9,
+	return &follower{job: Job{JobID: uuid.New(), UserID: userID, Status: "QUEUED", Type: jobType(kind), StartTime: time.Now().UTC(), TotalSteps: 9,
 		CurrentStep: progressMessage("initializing", "Initializing timeline generation", nil), PlannedSteps: plannedSteps(kind),
 		Details: map[string]any{}, Summary: map[string]any{}, Steps: []Step{},
 		Resources: resources{runtime.GOMAXPROCS(0), limits.Heap, limits.Container, limits.ProcessPeak, limits.ProcessPeak, limits.ContainerPeak, limits.ContainerPeak}}}
@@ -148,7 +159,7 @@ func (f *follower) reportWith(key, text string, index, percent int, counters, pa
 		now := time.Now().UTC()
 		f.endStep(now, usage, false)
 		f.job.Steps = append(f.job.Steps, Step{Phase: phase, Title: message{Key: "timelineJobs.steps." + phase, Fallback: titles[phase]},
-			StartedAt: now, Counters: map[string]any{}, MemoryMax: usage})
+			StartedAt: now, Counters: map[string]any{}, MemoryMax: jobMemory(usage)})
 	}
 	maps.Copy(f.job.Steps[len(f.job.Steps)-1].Counters, counters)
 	maps.Copy(f.job.Details, counters)
@@ -161,7 +172,7 @@ func (f *follower) endStep(at time.Time, usage memory.Usage, failed bool) {
 		return
 	}
 	s := &f.job.Steps[len(f.job.Steps)-1]
-	s.EndedAt, s.MemoryEnd, s.MemoryMax, s.Failed = &at, &usage, s.MemoryMax.Max(usage), failed
+	s.EndedAt, s.MemoryEnd, s.MemoryMax, s.Failed = &at, (*jobMemory)(&usage), jobMemory(memory.Usage(s.MemoryMax).Max(usage)), failed
 }
 
 // summarize adds what the job worked on or made. Dates are allowed, but no times: they would tell when somebody was where.
@@ -196,7 +207,7 @@ func (f *follower) sample(usage memory.Usage) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if n := len(f.job.Steps); n > 0 {
-		f.job.Steps[n-1].MemoryMax = f.job.Steps[n-1].MemoryMax.Max(usage)
+		f.job.Steps[n-1].MemoryMax = jobMemory(memory.Usage(f.job.Steps[n-1].MemoryMax).Max(usage))
 	}
 }
 
@@ -282,3 +293,28 @@ func (c *pointCount) report() {
 	}
 	c.job.report("processingStateMachine", "Processing GPS points through state machine", 4, percent, counters)
 }
+
+//openapi:schema TimelineJobMemory
+type jobMemory memory.Usage
+
+//openapi:schema JobStatus1
+type jobStatus string
+
+const (
+	jobQueued    jobStatus = "QUEUED"
+	jobRunning   jobStatus = "RUNNING"
+	jobCompleted jobStatus = "COMPLETED"
+	jobFailed    jobStatus = "FAILED"
+)
+
+//openapi:schema TimelineJobType
+type jobType string
+
+const (
+	jobFullRebuild    jobType = "FULL_REBUILD"
+	jobPartialRebuild jobType = "PARTIAL_REBUILD"
+	jobCorrection     jobType = "CORRECTION"
+	jobImport         jobType = "IMPORT"
+	jobCampaign       jobType = "CAMPAIGN"
+	jobOther          jobType = "OTHER"
+)

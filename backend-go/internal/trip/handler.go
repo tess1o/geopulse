@@ -3,314 +3,241 @@ package trip
 import (
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"uuid"
 
+	"github.com/tess1o/geopulse/backend-go/internal/gps"
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
+	"github.com/tess1o/geopulse/backend-go/internal/timeline"
 	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /trips", h.list)
-	r.User("POST /trips", h.create)
-	r.User("GET /trips/{id}", h.get)
-	r.User("PUT /trips/{id}", h.update)
-	r.User("DELETE /trips/{id}", h.delete)
-	r.User("DELETE /trips/{id}/timeline-label", h.unlink)
-	r.User("GET /trips/{id}/collaborators", h.collaborators)
-	r.User("PUT /trips/{id}/collaborators/{friend}", h.share)
-	r.User("DELETE /trips/{id}/collaborators/{friend}", h.stopSharing)
-
-	r.User("GET /trips/{id}/plan-items", h.stops)
-	// Two endpoints: POST /trips/{id}/plan-items and POST /trips/from-timeline-label/{label}. The mux does not accept both, because an address could be meant for either.
-	r.User("POST /trips/{id}/{what}", h.addStopOrCreateFromLabel)
-	r.User("GET /trips/{id}/plan-items/route", h.route)
-	r.User("PUT /trips/{id}/plan-items/order", h.reorder)
-	r.User("PUT /trips/{id}/plan-items/{item}", h.updateStop)
-	r.User("DELETE /trips/{id}/plan-items/{item}", h.deleteStop)
-	r.User("PUT /trips/{id}/plan-items/{item}/visit-override", h.override)
-	r.User("GET /trips/{id}/visit-suggestions", h.suggestions)
-
-	r.User("GET /trips/{id}/summary", h.summary)
-	r.User("GET /trips/{id}/timeline", h.timeline)
-	r.User("GET /trips/{id}/path", h.path)
+	h, api := handler{service}, r.API("Trips")
+	plans := r.API("Trip Planning")
+	api.User("GET /trips", "TripResource_getTrips", h.list)
+	api.User("POST /trips", "TripResource_createTrip", h.create, web.Created)
+	api.User("POST /trips/from-timeline-label/{timelineLabelId}", "TripResource_createTripFromTimelineLabel", h.createFromLabel, web.Created)
+	api.User("GET /trips/{id}", "TripResource_getTrip", h.get)
+	api.User("PUT /trips/{id}", "TripResource_updateTrip", h.update)
+	api.User("DELETE /trips/{id}", "TripResource_deleteTrip", h.delete)
+	api.User("DELETE /trips/{id}/timeline-label", "TripResource_unlinkTripFromTimelineLabel", h.unlink)
+	api.User("GET /trips/{id}/collaborators", "TripResource_getTripCollaborators", h.collaborators)
+	api.User("PUT /trips/{id}/collaborators/{friendId}", "TripResource_upsertTripCollaborator", h.share)
+	api.User("DELETE /trips/{id}/collaborators/{friendId}", "TripResource_removeTripCollaborator", h.stopSharing)
+	plans.User("GET /trips/{tripId}/plan-items", "TripPlanItemResource_getPlanItems", h.stops)
+	plans.User("GET /trips/{tripId}/plan-items/route", "TripPlanItemResource_getPlanRoute", h.route)
+	plans.User("PUT /trips/{tripId}/plan-items/order", "TripPlanItemResource_reorderPlanItems", h.reorder)
+	plans.User("PUT /trips/{tripId}/plan-items/{itemId}", "TripPlanItemResource_updatePlanItem", h.updateStop)
+	plans.User("DELETE /trips/{tripId}/plan-items/{itemId}", "TripPlanItemResource_deletePlanItem", h.deleteStop)
+	plans.User("PUT /trips/{tripId}/plan-items/{itemId}/visit-override", "TripPlanItemResource_applyVisitOverride", h.override)
+	api.User("GET /trips/{tripId}/visit-suggestions", "TripVisitMatchingResource_getVisitSuggestions", h.suggestions)
+	api.User("GET /trips/{tripId}/summary", "TripSummaryResource_getTripSummary", h.summary)
+	api.User("GET /trips/{tripId}/timeline", "TripWorkspaceDataResource_getTripTimeline", h.timeline)
+	api.User("GET /trips/{tripId}/path", "TripWorkspaceDataResource_getTripPath", h.path)
+	// The collection route overlaps the label route at /trips/from-timeline-label/plan-items.
+	plans.User("POST /trips/{tripId}/plan-items", "TripPlanItemResource_createPlanItem", h.addStop, web.Created, web.On("POST /trips/{tripId}/{what}", "what", "plan-items"))
 }
 
-func itoa(i int) string { return strconv.Itoa(i) }
-
-// respond sends an answer, or the error.
-func respond[T any](w http.ResponseWriter) func(T, error) error {
-	return func(v T, err error) error {
-		if err != nil {
-			return err
-		}
-		return web.WriteJSON(w, v)
-	}
-}
-
-func created[T any](w http.ResponseWriter) func(T, error) error {
-	return func(v T, err error) error {
-		if err != nil {
-			return err
-		}
-		return web.WriteCreated(w, v)
-	}
-}
-
-func (h handler) list(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	status := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("status")))
+// List trips
+//
+// Returns the trips the signed-in user owns and the trips shared with them as a collaborator.
+func (h handler) list(r *http.Request, userID uuid.UUID, q listRequest) ([]Trip, error) {
+	status := strings.ToUpper(strings.TrimSpace(q.Status))
 	if status == "ALL" {
 		status = ""
 	}
 	if !slices.Contains([]string{"", unplanned, "UPCOMING", "ACTIVE", "COMPLETED", cancelled}, status) {
-		return errInvalid()
+		return nil, errInvalid()
 	}
-	return respond[[]Trip](w)(store{h.db}.trips(r.Context(), userID, status))
+	return store{h.db}.trips(r.Context(), userID, status)
 }
 
-func (h handler) create(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var body createRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return created[*Trip](w)(h.Create(r.Context(), userID, body.values()))
+// Create a trip
+//
+// Creates a trip for a date range. The status follows the dates (upcoming, active, completed) unless set otherwise.
+//
+//openapi:answer Trip created
+func (h handler) create(r *http.Request, userID uuid.UUID, body createRequest) (*Trip, error) {
+	return h.Create(r.Context(), userID, body.values())
 }
 
-func (h handler) addStopOrCreateFromLabel(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	switch {
-	case r.PathValue("id") == "from-timeline-label":
-		return h.createFromLabel(w, r, userID)
-	case r.PathValue("what") == "plan-items":
-		return h.addStop(w, r, userID)
-	}
-	return problem.NotFound("NOT_FOUND", "Resource not found")
+// Create a trip from a timeline label
+//
+// Creates a trip with the name, dates, and color of an existing timeline label and links the two. Later changes to the label update the trip.
+//
+//openapi:answer Trip created
+func (h handler) createFromLabel(r *http.Request, userID uuid.UUID, q labelRequest) (*Trip, error) {
+	return h.CreateFromLabel(r.Context(), userID, q.ID)
 }
 
-func (h handler) createFromLabel(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	label, err := web.PathID(r, "what")
-	if err != nil {
-		return err
-	}
-	return created[*Trip](w)(h.CreateFromLabel(r.Context(), userID, label))
+// Get a trip
+//
+// Returns a trip with its name, dates, status, color, and the timeline label it is linked to, if any.
+func (h handler) get(r *http.Request, userID uuid.UUID, q tripID) (*Trip, error) {
+	return h.trip(r.Context(), h.db, userID, q.ID, mayRead)
 }
 
-func (h handler) get(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return respond[*Trip](w)(h.trip(r.Context(), h.db, userID, id, mayRead))
+// Update a trip
+//
+// Changes the name, dates, status, color, or notes of a trip.
+func (h handler) update(r *http.Request, userID uuid.UUID, q editTripRequest) (*Trip, error) {
+	return h.Update(r.Context(), userID, q.ID, q.Body.values())
 }
 
-func (h handler) update(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	var body updateRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return respond[*Trip](w)(h.Update(r.Context(), userID, id, body.values()))
-}
-
-func (h handler) delete(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	mode := r.URL.Query().Get("mode")
+// Delete a trip
+//
+// Deletes a trip. If the trip is linked to a timeline label, `mode` decides what happens to the label.
+func (h handler) delete(r *http.Request, userID uuid.UUID, q deleteTripRequest) (web.None, error) {
+	mode := q.Mode
 	withLabel := strings.EqualFold(mode, "delete_both")
 	if mode != "" && !withLabel && !strings.EqualFold(mode, "unlink_only") {
-		return problem.BadRequest("INVALID_TRIP_REQUEST", "Invalid delete mode").With(map[string]any{"mode": mode, "allowedValues": "unlink_only,delete_both"})
+		return web.None{}, problem.BadRequest("INVALID_TRIP_REQUEST", "Invalid delete mode").With(map[string]any{"mode": mode, "allowedValues": "unlink_only,delete_both"})
 	}
-	if err := h.Delete(r.Context(), userID, id, withLabel); err != nil {
-		return err
+	if err := h.Delete(r.Context(), userID, q.ID, withLabel); err != nil {
+		return web.None{}, err
 	}
-	return web.NoContent(w)
+	return web.None{}, nil
 }
 
-func (h handler) unlink(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return respond[*Trip](w)(h.Unlink(r.Context(), userID, id))
+// Unlink a trip from its timeline label
+//
+// Removes the link between a trip and its timeline label. Both are kept; changes to one no longer affect the other.
+func (h handler) unlink(r *http.Request, userID uuid.UUID, q tripID) (*Trip, error) {
+	return h.Unlink(r.Context(), userID, q.ID)
 }
 
-func (h handler) collaborators(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return respond[[]Collaborator](w)(h.Collaborators(r.Context(), userID, id))
+// List trip collaborators
+//
+// Returns the friends a trip is shared with and their access level (`VIEW` or `EDIT`).
+func (h handler) collaborators(r *http.Request, userID uuid.UUID, q tripID) ([]Collaborator, error) {
+	return h.Collaborators(r.Context(), userID, q.ID)
 }
 
-// readFriend reads the trip and the friend of an address.
-func readFriend(r *http.Request) (id int64, friend uuid.UUID, err error) {
-	if id, err = web.PathID(r, "id"); err != nil {
-		return id, friend, err
+// Share a trip with a friend
+//
+// Adds a friend as a collaborator on a trip, or changes their access level: `VIEW` lets them see the trip, `EDIT` also lets them change the plan.
+func (h handler) share(r *http.Request, userID uuid.UUID, q shareTripRequest) (*Collaborator, error) {
+	friend, err := uuid.Parse(q.Friend)
+	if err != nil {
+		return nil, errInvalid()
 	}
-	if friend, err = uuid.Parse(r.PathValue("friend")); err != nil {
-		err = errInvalid()
-	}
-	return id, friend, err
+	return h.Share(r.Context(), userID, q.ID, friend, string(q.Body.AccessRole))
 }
 
-func (h handler) share(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var body shareRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	id, friend, err := readFriend(r)
+// Stop sharing a trip with a friend
+//
+// Removes a collaborator from a trip.
+func (h handler) stopSharing(r *http.Request, userID uuid.UUID, q collaboratorRequest) (web.None, error) {
+	friend, err := uuid.Parse(q.Friend)
 	if err != nil {
-		return err
+		return web.None{}, errInvalid()
 	}
-	return respond[*Collaborator](w)(h.Share(r.Context(), userID, id, friend, string(body.AccessRole)))
+	if err := h.StopSharing(r.Context(), userID, q.ID, friend); err != nil {
+		return web.None{}, err
+	}
+	return web.None{}, nil
 }
 
-func (h handler) stopSharing(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, friend, err := readFriend(r)
-	if err != nil {
-		return err
-	}
-	if err := h.StopSharing(r.Context(), userID, id, friend); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+// List plan items
+//
+// Returns the places planned for a trip, in plan order, with their visit status.
+func (h handler) stops(r *http.Request, userID uuid.UUID, q planID) ([]Stop, error) {
+	return h.Stops(r.Context(), userID, q.ID)
 }
 
-func (h handler) stops(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return respond[[]Stop](w)(h.Stops(r.Context(), userID, id))
+// Add a plan item
+//
+// Adds a place to visit to a trip. Requires edit access to the trip.
+//
+//openapi:answer Plan item created
+func (h handler) addStop(r *http.Request, userID uuid.UUID, q planBody[stopRequest]) (*Stop, error) {
+	return h.AddStop(r.Context(), userID, q.ID, q.Body.values())
 }
 
-func (h handler) addStop(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	var body stopRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return created[*Stop](w)(h.AddStop(r.Context(), userID, id, body.values()))
+// Get the planned route
+//
+// Returns a line through the trip's plan items in plan order. Each leg follows roads or paths when a Valhalla routing server is configured, and is a
+// straight line otherwise, or when it is too long to route.
+func (h handler) route(r *http.Request, userID uuid.UUID, q planID) (*Plan, error) {
+	return h.Route(r.Context(), userID, q.ID)
 }
 
-func (h handler) route(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return respond[*Plan](w)(h.Route(r.Context(), userID, id))
+// Reorder plan items
+//
+// Sets the order of the trip's plan items. Returns the items in their new order.
+func (h handler) reorder(r *http.Request, userID uuid.UUID, q planBody[orderRequest]) ([]Stop, error) {
+	return h.Reorder(r.Context(), userID, q.ID, q.Body.order())
 }
 
-func (h handler) reorder(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	var body orderRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return respond[[]Stop](w)(h.Reorder(r.Context(), userID, id, body.order()))
+// Update a plan item
+//
+// Changes a plan item, such as its title, location, planned day, or notes.
+func (h handler) updateStop(r *http.Request, userID uuid.UUID, q itemBody[updateStopRequest]) (*Stop, error) {
+	return h.UpdateStop(r.Context(), userID, q.ID, q.Item, q.Body.values())
 }
 
-// readStop reads the trip and the stop of an address.
-func readStop(r *http.Request) (id, item int64, err error) {
-	if id, err = web.PathID(r, "id"); err == nil {
-		item, err = web.PathID(r, "item")
+// Delete a plan item
+//
+// Removes a place from the trip plan.
+func (h handler) deleteStop(r *http.Request, userID uuid.UUID, q itemID) (web.None, error) {
+	if err := h.DeleteStop(r.Context(), userID, q.ID, q.Item); err != nil {
+		return web.None{}, err
 	}
-	return id, item, err
+	return web.None{}, nil
 }
 
-func (h handler) updateStop(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, item, err := readStop(r)
-	if err != nil {
-		return err
-	}
-	var body stopRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return respond[*Stop](w)(h.UpdateStop(r.Context(), userID, id, item, body.values()))
+// Mark a plan item as visited or not
+//
+// Overrides automatic visit matching for a plan item: `CONFIRM_VISITED` (optionally with `visitedAt`), `REJECT_VISIT`, or `RESET_TO_AUTO`.
+func (h handler) override(r *http.Request, userID uuid.UUID, q itemBody[overrideRequest]) (*Stop, error) {
+	return h.Override(r.Context(), userID, q.ID, q.Item, strings.ToUpper(strings.TrimSpace(q.Body.Action)), q.Body.VisitedAt)
 }
 
-func (h handler) deleteStop(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, item, err := readStop(r)
-	if err != nil {
-		return err
-	}
-	if err := h.DeleteStop(r.Context(), userID, id, item); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+// Get visit suggestions
+//
+// Returns stays that GeoPulse matched to the trip's plan items, with distance, confidence, and whether each match was applied. Confirm or override a
+// match with `PUT /api/v1/trips/{tripId}/plan-items/{itemId}/visit-override`.
+func (h handler) suggestions(r *http.Request, userID uuid.UUID, q planID) ([]Suggestion, error) {
+	return h.Suggestions(r.Context(), userID, q.ID)
 }
 
-func (h handler) override(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, item, err := readStop(r)
-	if err != nil {
-		return err
-	}
-	var body overrideRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	return respond[*Stop](w)(h.Override(r.Context(), userID, id, item, strings.ToUpper(strings.TrimSpace(body.Action)), body.VisitedAt))
+// Get a trip summary
+//
+// Returns totals for a trip: plan items visited out of planned, number of stays and movements, distance, and time spent moving.
+func (h handler) summary(r *http.Request, userID uuid.UUID, q planID) (*Summary, error) {
+	return h.Summary(r.Context(), userID, q.ID)
 }
 
-func (h handler) suggestions(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+// Get the timeline of a trip
+//
+// Returns the stays, trips, and data gaps of the trip owner during the trip. Collaborators see the owner's timeline. Optionally narrow the range within
+// the trip dates.
+func (h handler) timeline(r *http.Request, userID uuid.UUID, q timelineRequest) (*timeline.Timeline, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return respond[[]Suggestion](w)(h.Suggestions(r.Context(), userID, id))
+	out, err := h.Timeline(r.Context(), userID, q.ID, from, to, q.IncludeZones)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-func (h handler) summary(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+// Get the GPS path of a trip
+//
+// Returns the trip owner's GPS path during the trip for drawing on a map. Optionally narrow the range within the trip dates.
+func (h handler) path(r *http.Request, userID uuid.UUID, q workspaceRequest) (*gps.Path, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return respond[*Summary](w)(h.Summary(r.Context(), userID, id))
-}
-
-func (h handler) timeline(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+	out, err := h.Path(r.Context(), userID, q.ID, from, to)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	from, to, err := readPeriod(r)
-	if err != nil {
-		return err
-	}
-	out, err := h.Timeline(r.Context(), userID, id, from, to, strings.EqualFold(r.URL.Query().Get("includeLocationTimezones"), "true"))
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
-}
-
-func (h handler) path(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
-	if err != nil {
-		return err
-	}
-	from, to, err := readPeriod(r)
-	if err != nil {
-		return err
-	}
-	out, err := h.Path(r.Context(), userID, id, from, to)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
+	return out, nil
 }

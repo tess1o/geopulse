@@ -10,6 +10,7 @@ import org.eclipse.microprofile.openapi.models.parameters.Parameter;
 import org.eclipse.microprofile.openapi.models.PathItem;
 import org.eclipse.microprofile.openapi.models.Paths;
 import org.eclipse.microprofile.openapi.models.media.Content;
+import org.eclipse.microprofile.openapi.models.media.Schema;
 import org.eclipse.microprofile.openapi.models.responses.APIResponse;
 import org.eclipse.microprofile.openapi.models.responses.APIResponses;
 import org.eclipse.microprofile.openapi.models.security.SecurityRequirement;
@@ -18,6 +19,7 @@ import org.eclipse.microprofile.openapi.models.tags.Tag;
 import org.github.tess1o.geopulse.auth.security.SecurityRoles;
 import org.jboss.logging.Logger;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -40,6 +42,8 @@ public class GeoPulseOpenApiFilter implements OASFilter {
     private static final String API_ERROR_RESPONSE_REF = "#/components/schemas/" + API_ERROR_RESPONSE_SCHEMA;
     private static final String API_ERROR_CODES_EXTENSION = "x-geopulse-api-errors";
     private static final String APPLICATION_PROBLEM_JSON = "application/problem+json";
+    private static final String BAD_REQUEST = "400";
+    private static final List<String> LIBRARY_SCHEMAS = List.of("HttpProblem", "HttpValidationProblem", "Violation");
     private static final String UNAUTHORIZED_DESCRIPTION =
             "Authentication is required or the provided credentials are invalid.";
     private static final String INGEST_FORBIDDEN_DESCRIPTION =
@@ -94,13 +98,17 @@ public class GeoPulseOpenApiFilter implements OASFilter {
                 applySecurity(operation, access);
                 appendDescriptionLines(operation, access);
                 removeInfrastructureHeaders(operation);
+                repairDefaultValues(operation);
                 addStandardAuthResponses(operation, access);
                 addApiErrorResponseContent(operation);
+                addBadRequestResponse(operation);
+                removeEmptyContent(operation);
             }
         }
 
         applyTagCatalog(openAPI, usedTags);
         applySecuritySchemes(openAPI);
+        removeLibrarySchemas(openAPI);
     }
 
     /**
@@ -253,8 +261,9 @@ public class GeoPulseOpenApiFilter implements OASFilter {
             case USER, ADMIN, ADMIN_READ -> operation.setSecurity(List.of(
                     OASFactory.createSecurityRequirement().addScheme(ApiSecuritySchemes.BEARER),
                     OASFactory.createSecurityRequirement().addScheme(ApiSecuritySchemes.API_KEY)));
-            case PUBLIC, GPS_SOURCE, GPS_SOURCE_OR_API_TOKEN, SHARE_LINK -> {
-                // Public operations have no requirement; the others keep the requirement declared on the resource.
+            case PUBLIC -> operation.setSecurity(null); // also an empty list, which lifts that of the class
+            case GPS_SOURCE, GPS_SOURCE_OR_API_TOKEN, SHARE_LINK -> {
+                // They keep the requirement declared on the resource.
             }
         }
     }
@@ -268,8 +277,8 @@ public class GeoPulseOpenApiFilter implements OASFilter {
     }
 
     /**
-     * With several {@code @APIResponse} on a method the build takes its {@code @Extension} for one of the responses. The
-     * docs website looks for the marker at the operation and would publish the endpoint.
+     * With several {@code @APIResponse} on a method the build also puts its {@code @Extension} at the responses. The docs
+     * website looks for the marker at the operation, which is the only place it belongs to.
      */
     private static void moveInternalMarker(Operation operation) {
         APIResponses responses = operation.getResponses();
@@ -278,6 +287,61 @@ public class GeoPulseOpenApiFilter implements OASFilter {
             responses.removeExtension(ApiExtensions.INTERNAL);
             operation.addExtension(ApiExtensions.INTERNAL, marker);
         }
+        if (responses != null && responses.getAPIResponses() != null) {
+            responses.getAPIResponses().values().forEach(response -> response.removeExtension(ApiExtensions.INTERNAL));
+        }
+    }
+
+    /** {@code @DefaultValue} is always a text, which is not valid in the schema of a number or boolean. */
+    private static void repairDefaultValues(Operation operation) {
+        if (operation.getParameters() == null) {
+            return;
+        }
+        for (Parameter parameter : operation.getParameters()) {
+            Schema schema = parameter.getSchema();
+            if (schema != null && schema.getDefaultValue() instanceof String text && schema.getType() != null) {
+                if (schema.getType().contains(Schema.SchemaType.INTEGER)) {
+                    schema.setDefaultValue(Long.valueOf(text));
+                } else if (schema.getType().contains(Schema.SchemaType.NUMBER)) {
+                    schema.setDefaultValue(new BigDecimal(text));
+                } else if (schema.getType().contains(Schema.SchemaType.BOOLEAN)) {
+                    schema.setDefaultValue(Boolean.valueOf(text));
+                }
+            }
+        }
+    }
+
+    /** The build adds this response only to POST and PUT with JSON, but every body can be malformed. */
+    private static void addBadRequestResponse(Operation operation) {
+        APIResponses responses = operation.getResponses();
+        if (operation.getRequestBody() != null && responses != null && !responses.hasAPIResponse(BAD_REQUEST)) {
+            responses.addAPIResponse(BAD_REQUEST, OASFactory.createAPIResponse()
+                    .description(Response.Status.BAD_REQUEST.getReasonPhrase()));
+        }
+    }
+
+    /** {@code Response.ok().build()} answers nothing, but the build takes {@code @Produces} for its content. */
+    private static void removeEmptyContent(Operation operation) {
+        if (operation.getResponses() == null || operation.getResponses().getAPIResponses() == null) {
+            return;
+        }
+        for (APIResponse response : operation.getResponses().getAPIResponses().values()) {
+            Content content = response.getContent();
+            if (content != null && content.getMediaTypes() != null
+                    && content.getMediaTypes().values().stream().allMatch(media -> saysNothing(media.getSchema()))) {
+                response.setContent(null);
+            }
+        }
+    }
+
+    private static boolean saysNothing(Schema schema) {
+        return schema == null || schema.getRef() == null && schema.getType() == null
+                && schema.getAllOf() == null && schema.getAnyOf() == null && schema.getOneOf() == null;
+    }
+
+    /** No operation refers to them: errors are described by {@code ApiProblemResponse}. */
+    private static void removeLibrarySchemas(OpenAPI openAPI) {
+        LIBRARY_SCHEMAS.forEach(openAPI.getComponents()::removeSchema);
     }
 
     private static boolean isInternal(Operation operation) {

@@ -66,6 +66,9 @@ func (f *Float) ScanFloat64(v pgtype.Float8) error {
 	return nil
 }
 
+// SchemaOf tells package openapi what it looks like.
+func (Float) SchemaOf() any { return (*float64)(nil) }
+
 func (f Float) MarshalJSONTo(enc *jsontext.Encoder) error {
 	if !f.Valid {
 		return enc.WriteToken(jsontext.Null)

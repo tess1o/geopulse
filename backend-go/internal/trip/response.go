@@ -3,11 +3,13 @@ package trip
 import (
 	"encoding/json/v2"
 	"errors"
+	"github.com/tess1o/geopulse/backend-go/internal/web"
 	"strings"
 	"time"
 	"uuid"
 )
 
+//openapi:schema TripDto
 type Trip struct {
 	ID              int64      `json:"id"`
 	UserID          uuid.UUID  `json:"userId"`
@@ -16,7 +18,7 @@ type Trip struct {
 	Name            string     `json:"name"`
 	StartTime       *time.Time `json:"startTime"`
 	EndTime         *time.Time `json:"endTime"`
-	Status          string     `json:"status"`
+	Status          status     `json:"status"`
 	Color           *string    `json:"color"`
 	Notes           *string    `json:"notes"`
 	IsOwner         bool       `json:"isOwner"`
@@ -26,35 +28,39 @@ type Trip struct {
 }
 
 // Collaborator is a friend a trip is shared with.
+//
+//openapi:schema TripCollaboratorDto
 type Collaborator struct {
 	UserID     uuid.UUID `json:"userId"`
 	FullName   *string   `json:"fullName"`
 	Email      string    `json:"email"`
 	Avatar     *string   `json:"avatar"`
-	AccessRole string    `json:"accessRole"`
+	AccessRole role      `json:"accessRole"`
 	CreatedAt  time.Time `json:"createdAt"`
 	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 // Stop is an item of the plan. Whether it was visited is decided by the timeline, or by the user.
+//
+//openapi:schema TripPlanItemDto
 type Stop struct {
-	ID              int64      `json:"id"`
-	TripID          int64      `json:"tripId"`
-	Title           string     `json:"title"`
-	Notes           *string    `json:"notes"`
-	Latitude        *float64   `json:"latitude"`
-	Longitude       *float64   `json:"longitude"`
-	PlannedDay      *Day       `json:"plannedDay"`
-	Priority        string     `json:"priority"`
-	TravelMode      *string    `json:"travelMode"` // to get there; nil: depends on the distance
-	OrderIndex      int        `json:"orderIndex"`
-	IsVisited       bool       `json:"isVisited"`
-	VisitConfidence *float64   `json:"visitConfidence"`
-	VisitSource     *string    `json:"visitSource"`
-	VisitedAt       *time.Time `json:"visitedAt"`
-	OverrideState   *string    `json:"manualOverrideState"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
+	ID              int64          `json:"id"`
+	TripID          int64          `json:"tripId"`
+	Title           string         `json:"title"`
+	Notes           *string        `json:"notes"`
+	Latitude        *float64       `json:"latitude"`
+	Longitude       *float64       `json:"longitude"`
+	PlannedDay      *Day           `json:"plannedDay"`
+	Priority        priority       `json:"priority"`
+	TravelMode      *mode          `json:"travelMode"` // to get there; nil: depends on the distance
+	OrderIndex      int            `json:"orderIndex"`
+	IsVisited       bool           `json:"isVisited"`
+	VisitConfidence *float64       `json:"visitConfidence"`
+	VisitSource     *visitSource   `json:"visitSource"`
+	VisitedAt       *time.Time     `json:"visitedAt"`
+	OverrideState   *overrideState `json:"manualOverrideState"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	UpdatedAt       time.Time      `json:"updatedAt"`
 }
 
 // Day is a date without a time and a time zone.
@@ -74,6 +80,8 @@ func (d *Day) UnmarshalJSON(data []byte) error {
 }
 
 // Suggestion tells which stay a stop was probably visited with.
+//
+//openapi:schema TripVisitSuggestionDto
 type Suggestion struct {
 	PlanItemID          int64      `json:"planItemId"`
 	PlanItemTitle       string     `json:"planItemTitle"`
@@ -88,10 +96,11 @@ type Suggestion struct {
 	Reason              *string    `json:"reason"`
 }
 
+//openapi:schema TripSummaryDto
 type Summary struct {
 	TripID             int64      `json:"tripId"`
 	TripName           string     `json:"tripName"`
-	Status             string     `json:"status"`
+	Status             status     `json:"status"`
 	StartTime          *time.Time `json:"startTime"`
 	EndTime            *time.Time `json:"endTime"`
 	PlanItemsTotal     int        `json:"planItemsTotal"`
@@ -101,22 +110,43 @@ type Summary struct {
 	TimelineTrips      int64      `json:"timelineTrips"`
 	TotalDistance      int64      `json:"totalDistanceMeters"`
 	TotalDuration      int64      `json:"totalTripDurationSeconds"`
-	ActualPlaces       int64      `json:"actualPlacesCount"`
+	ActualPlaces       int64      `json:"actualPlacesCount" openapi:"format=int32"`
 }
 
 // Plan is the line through the stops.
+//
+//openapi:schema TripPlanRouteDto
 type Plan struct {
 	RoutingAvailable bool  `json:"routingAvailable"`
 	Legs             []Leg `json:"legs"`
 }
 
+//openapi:schema Leg
 type Leg struct {
 	FromItemID      int64        `json:"fromItemId"`
 	ToItemID        int64        `json:"toItemId"`
-	RequestedMode   *string      `json:"requestedMode"`
-	ResolvedMode    string       `json:"resolvedMode"`
+	RequestedMode   *mode        `json:"requestedMode"`
+	ResolvedMode    mode         `json:"resolvedMode"`
 	Routed          bool         `json:"routed"` // else it is a straight line
 	Coordinates     [][2]float64 `json:"coordinates"`
 	DistanceMeters  float64      `json:"distanceMeters"`
 	DurationSeconds *float64     `json:"durationSeconds"`
 }
+
+func (Day) SchemaOf() any { return web.LocalDate("") }
+
+//openapi:schema TripPlanItemVisitSource
+type visitSource string
+
+const (
+	visitAuto   visitSource = "AUTO"
+	visitManual visitSource = "MANUAL"
+)
+
+//openapi:schema TripPlanItemOverrideState
+type overrideState string
+
+const (
+	overrideConfirmed overrideState = "CONFIRMED"
+	overrideRejected  overrideState = "REJECTED"
+)

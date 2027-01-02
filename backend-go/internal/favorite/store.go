@@ -159,6 +159,7 @@ type Version struct {
 	Geometry      jsontext.Value // GeoJSON
 }
 
+//openapi:schema FavoriteLocationType
 type Type string
 
 const (

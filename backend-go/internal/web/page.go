@@ -23,9 +23,14 @@ func ReadPage(r *http.Request, usual, most int) (Page, error) {
 		return p, err
 	}
 	check := problem.Check{Query: true}
-	check.Range("page", &p.Number, 0, math.MaxInt32, "must be greater than or equal to 0", "")
-	check.Range("size", &p.Size, 1, most, "must be greater than or equal to 1", "must be less than or equal to "+strconv.Itoa(most))
+	p.Check(&check, most)
 	return p, check.Err()
+}
+
+// Check wants values that are allowed, for the method Validate of an Input.
+func (p *Page) Check(c *problem.Check, most int) {
+	c.Range("page", &p.Number, 0, math.MaxInt32, "must be greater than or equal to 0", "")
+	c.Range("size", &p.Size, 1, most, "must be greater than or equal to 1", "must be less than or equal to "+strconv.Itoa(most))
 }
 
 // PageOf is a part of a list that has TotalElements.

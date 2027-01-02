@@ -105,13 +105,14 @@ func (s store) countView(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+//openapi:schema HistoricalLocationData
 type Position struct {
 	Latitude  float64   `json:"latitude"`
 	Longitude float64   `json:"longitude"`
 	Timestamp time.Time `json:"timestamp"`
 }
 
-// Current is the latest position.
+//openapi:schema CurrentLocationData
 type Current struct {
 	Latitude  float64   `json:"latitude"`
 	Longitude float64   `json:"longitude"`
@@ -119,6 +120,7 @@ type Current struct {
 	Accuracy  *float64  `json:"accuracy"`
 }
 
+//openapi:schema LocationHistoryResponse
 type Locations struct {
 	Current *Current   `json:"current"`
 	History []Position `json:"history"`

@@ -20,6 +20,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -121,7 +123,8 @@ public class TimelineNoteResource {
     @POST
     @Path("/notes")
     @Blocking
-    @APIResponse(responseCode = "201", description = "Note created")
+    @APIResponse(responseCode = "201", description = "Note created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = NoteDto.class)))
     @Operation(summary = "Create a note",
             description = "Creates a note attached to a moment, a stay, or a trip (`anchorType`: `TIMESTAMP`, "
                     + "`STAY`, or `TRIP`), with optional coordinates. Set `destination` to `GEOPULSE` to store it "

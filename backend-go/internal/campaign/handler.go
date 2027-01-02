@@ -9,88 +9,105 @@ import (
 )
 
 func Routes(r *web.Router, s *Service) {
-	h := &handler{s}
-	r.AdminView("GET /admin/timeline-regeneration-campaigns", h.list)
-	r.Admin("POST /admin/timeline-regeneration-campaigns", h.create)
-	r.Admin("POST /admin/timeline-regeneration-campaigns/preview", h.preview)
-	r.AdminView("GET /admin/timeline-regeneration-campaigns/{id}", h.details)
-	r.Admin("POST /admin/timeline-regeneration-campaigns/{id}/retry-failed", h.retry)
+	h, api := &handler{s}, r.API("Admin: Timeline Regeneration")
+	api.AdminView("GET /admin/timeline-regeneration-campaigns", "AdminTimelineRegenerationCampaignResource_listCampaigns", h.list)
+	api.Admin("POST /admin/timeline-regeneration-campaigns", "AdminTimelineRegenerationCampaignResource_createCampaign", h.create, web.Created)
+	api.Admin("POST /admin/timeline-regeneration-campaigns/preview", "AdminTimelineRegenerationCampaignResource_previewCampaign", h.preview)
+	api.AdminView("GET /admin/timeline-regeneration-campaigns/{campaignId}", "AdminTimelineRegenerationCampaignResource_getCampaign", h.details)
+	api.Admin("POST /admin/timeline-regeneration-campaigns/{campaignId}/retry-failed", "AdminTimelineRegenerationCampaignResource_retryFailed", h.retry)
 }
 
 type handler struct{ service *Service }
 
+//openapi:schema CreateTimelineRegenerationCampaignRequest
 type request struct {
-	CampaignKey  string     `json:"campaignKey"`
-	AffectedFrom *time.Time `json:"affectedFrom"`
-	Reason       string     `json:"reason"`
+	CampaignKey  string     `json:"campaignKey" example:"stay-detection-2025-06"`
+	AffectedFrom *time.Time `json:"affectedFrom" example:"2025-01-01T00:00:00Z"`
+	Reason       string     `json:"reason" example:"Changed default stay detection radius"`
 }
 
-func read(w http.ResponseWriter, r *http.Request) (*request, error) {
-	q := &request{}
+type createRequest struct{ Body request }
+
+func (q *createRequest) Read(p *web.Parameters) {
+	p.BodyWith(&q.Body, q.Body.read)
+}
+
+//openapi:schema TimelineRegenerationCampaignPreviewRequest
+type previewBody struct {
+	AffectedFrom *time.Time `json:"affectedFrom" example:"2025-01-01T00:00:00Z"`
+}
+
+type previewRequest struct{ affectedFrom *time.Time }
+
+func (q *previewRequest) Read(p *web.Parameters) {
+	p.BodyWith(&previewBody{}, func(w http.ResponseWriter, r *http.Request) error {
+		var body request
+		err := body.read(w, r)
+		q.affectedFrom = body.AffectedFrom
+		return err
+	})
+}
+
+func (q *request) read(w http.ResponseWriter, r *http.Request) error {
 	if _, err := web.ReadOptionalJSON(w, r, q, 1<<20); err != nil {
-		return nil, err
+		return err
 	}
 	if q.AffectedFrom != nil {
 		q.AffectedFrom = new(q.AffectedFrom.UTC())
 	}
-	return q, nil
+	return nil
 }
 
-func (h *handler) preview(w http.ResponseWriter, r *http.Request, _ uuid.UUID) error {
-	q, err := read(w, r)
-	if err != nil {
-		return err
-	}
-	if q.AffectedFrom == nil {
-		return invalid("affectedFrom is required")
-	}
-	users, err := h.service.store.countAffected(r.Context(), *q.AffectedFrom)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, map[string]any{"affectedFrom": q.AffectedFrom, "affectedUsers": users})
+type campaignRequest struct{ ID uuid.UUID }
+
+func (q *campaignRequest) Read(p *web.Parameters) {
+	p.Path("campaignId", &q.ID, "Campaign ID.")
 }
 
-func (h *handler) create(w http.ResponseWriter, r *http.Request, admin uuid.UUID) error {
-	q, err := read(w, r)
-	if err != nil {
-		return err
-	}
-	c, err := h.service.create(r.Context(), q, who{admin, web.ClientIP(r)})
-	if err != nil {
-		return err
-	}
-	return web.WriteCreated(w, c)
+//openapi:schema TimelineRegenerationCampaignPreviewDTO
+type preview struct {
+	AffectedFrom  *time.Time `json:"affectedFrom"`
+	AffectedUsers int        `json:"affectedUsers"`
 }
 
-func (h *handler) list(w http.ResponseWriter, r *http.Request, _ uuid.UUID) error {
-	all, err := h.service.store.list(r.Context())
-	if err != nil {
-		return err
+// Preview a regeneration campaign
+//
+// Returns how many users have GPS data at or after `affectedFrom` and would be included in a regeneration campaign starting from that time.
+func (h *handler) preview(r *http.Request, _ uuid.UUID, q previewRequest) (preview, error) {
+	if q.affectedFrom == nil {
+		return preview{}, invalid("affectedFrom is required")
 	}
-	return web.WriteJSON(w, all)
+	users, err := h.service.store.countAffected(r.Context(), *q.affectedFrom)
+	return preview{AffectedFrom: q.affectedFrom, AffectedUsers: users}, err
 }
 
-func (h *handler) details(w http.ResponseWriter, r *http.Request, _ uuid.UUID) error {
-	id, err := web.PathUUID(r, "id")
-	if err != nil {
-		return err
-	}
-	d, err := h.service.details(r.Context(), id)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, d)
+// Start a regeneration campaign
+//
+// Starts regenerating the timelines of all affected users from `affectedFrom`, for example after changing global timeline settings. Users are processed
+// in the background. The campaign is recorded in the audit log.
+//
+//openapi:answer Campaign created
+func (h *handler) create(r *http.Request, admin uuid.UUID, q createRequest) (*Campaign, error) {
+	return h.service.create(r.Context(), &q.Body, who{admin, web.ClientIP(r)})
 }
 
-func (h *handler) retry(w http.ResponseWriter, r *http.Request, admin uuid.UUID) error {
-	id, err := web.PathUUID(r, "id")
-	if err != nil {
-		return err
-	}
-	c, err := h.service.retry(r.Context(), id, who{admin, web.ClientIP(r)})
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, c)
+// List regeneration campaigns
+//
+// Returns all timeline regeneration campaigns with their status and progress counts.
+func (h *handler) list(r *http.Request, _ uuid.UUID, _ web.None) ([]Campaign, error) {
+	return h.service.store.list(r.Context())
+}
+
+// Get a regeneration campaign
+//
+// Returns a campaign with its progress and the users whose regeneration failed, with the errors.
+func (h *handler) details(r *http.Request, _ uuid.UUID, q campaignRequest) (details, error) {
+	return h.service.details(r.Context(), q.ID)
+}
+
+// Retry failed users
+//
+// Queues the users whose regeneration failed in a campaign again.
+func (h *handler) retry(r *http.Request, admin uuid.UUID, q campaignRequest) (*Campaign, error) {
+	return h.service.retry(r.Context(), q.ID, who{admin, web.ClientIP(r)})
 }

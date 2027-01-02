@@ -16,14 +16,49 @@ import (
 )
 
 func Routes(r *web.Router, db pg.DB, timelines *generation.Service, jobs *generation.Runner) {
-	h := &handler{store{db}, timelines, jobs}
-	r.User("GET /timeline/corrections", h.list)
-	r.User("POST /timeline/corrections/preview", h.preview, web.ScopeRead)
-	r.User("POST /timeline/corrections", h.save)
-	r.User("POST /timeline/corrections/{group}/undo", h.undo)
-	r.User("POST /timeline/corrections/{group}/restore", h.restore)
-	r.User("POST /trip-planning/reconstructions/preview", h.previewReconstruction, web.ScopeRead)
-	r.User("POST /trip-planning/reconstructions/commit", h.saveReconstruction)
+	h, api := &handler{store{db}, timelines, jobs}, r.API("Timeline Corrections")
+	api.User("GET /timeline/corrections", "TimelineCorrectionResource_list", h.list)
+	api.User("POST /timeline/corrections/preview", "TimelineCorrectionResource_preview", h.preview, web.Scopes(web.ScopeRead))
+	api.User("POST /timeline/corrections", "TimelineCorrectionResource_save", h.save)
+	api.User("POST /timeline/corrections/{groupId}/undo", "TimelineCorrectionResource_undo", h.undo)
+	api.User("POST /timeline/corrections/{groupId}/restore", "TimelineCorrectionResource_restore", h.restore)
+	plans := r.API("Trip Planning")
+	plans.User("POST /trip-planning/reconstructions/preview", "ReconstructionResource_preview", h.previewReconstruction, web.Scopes(web.ScopeRead))
+	plans.User("POST /trip-planning/reconstructions/commit", "ReconstructionResource_commit", h.saveReconstruction)
+}
+
+type listRequest struct{ From, To string }
+
+func (q *listRequest) Read(p *web.Parameters) {
+	p.Query("from", &q.From, "Start of the time range, as an ISO-8601 instant.")
+	p.Query("to", &q.To, "End of the time range, as an ISO-8601 instant.")
+}
+
+type correctionRequest struct{ Body request }
+
+func (q *correctionRequest) Read(p *web.Parameters) {
+	p.BodyWith(&q.Body, func(w http.ResponseWriter, r *http.Request) error {
+		return read(w, r, &q.Body)
+	})
+}
+
+type groupRequest struct{ ID uuid.UUID }
+
+func (q *groupRequest) Read(p *web.Parameters) {
+	p.Path("groupId", &q.ID, "ID of the correction group.")
+}
+
+type undoRequest struct {
+	groupRequest
+	Cascade bool
+}
+
+func (q *undoRequest) Read(p *web.Parameters) {
+	q.groupRequest.Read(p)
+	p.QueryWith("cascade", &q.Cascade, func(text string) error {
+		q.Cascade = text == "true"
+		return nil
+	}, "Also undo later corrections that depend on this group.")
 }
 
 type handler struct {
@@ -32,43 +67,46 @@ type handler struct {
 	jobs      *generation.Runner
 }
 
-func (h *handler) list(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	from, to := time.Time{}, time.Time{}
-	for name, t := range map[string]*time.Time{"from": &from, "to": &to} {
-		if strings.TrimSpace(r.URL.Query().Get(name)) == "" {
+// List timeline corrections
+//
+// Every correction of the signed-in user, oldest first. Optionally restricted to corrections whose affected range intersects [from, to).
+func (h *handler) list(r *http.Request, userID uuid.UUID, q listRequest) ([]Correction, error) {
+	var from, to time.Time
+	for t, text := range map[*time.Time]string{&from: q.From, &to: q.To} {
+		if strings.TrimSpace(text) == "" {
 			continue
 		}
-		if err := web.Instant(r, name, t); err != nil {
-			return invalid("Invalid timestamp: " + r.URL.Query().Get(name))
+		parsed, err := time.Parse(time.RFC3339, text)
+		if err != nil {
+			return nil, invalid("Invalid timestamp: " + text)
 		}
+		*t = parsed
 	}
 	all, err := h.store.list(r.Context(), userID, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return web.WriteJSON(w, slices.DeleteFunc(all, func(c Correction) bool {
+	return slices.DeleteFunc(all, func(c Correction) bool {
 		return !to.IsZero() && !c.AffectedFrom.Time().Before(to) || !from.IsZero() && !c.AffectedTo.Time().After(from)
-	}))
+	}), nil
 }
 
 func read(w http.ResponseWriter, r *http.Request, q *request) error {
-	err := web.ReadJSON(w, r, q)
+	// The editor validates activities in context and keeps the existing error order.
+	type decodedRequest request
+	err := web.ReadJSON(w, r, (*decodedRequest)(q))
 	if p, ok := errors.AsType[*problem.Error](err); ok && strings.HasPrefix(p.Field, "payload") {
 		return invalid("Invalid correction payload")
 	}
 	return err
 }
 
-func (h *handler) preview(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q request
-	if err := read(w, r, &q); err != nil {
-		return err
-	}
-	preview, err := h.previewOf(r.Context(), userID, func(e *editor) (*request, error) { return &q, nil })
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, preview)
+// Review a correction batch
+//
+// Runs the exact fold used by save and returns the resulting events, warnings and a preview token. Warnings describe carved events and corrections;
+// INVALID warnings block save.
+func (h *handler) preview(r *http.Request, userID uuid.UUID, q correctionRequest) (*Preview, error) {
+	return h.previewOf(r.Context(), userID, func(e *editor) (*request, error) { return &q.Body, nil })
 }
 
 func (h *handler) previewOf(ctx context.Context, userID uuid.UUID, ask func(*editor) (*request, error)) (preview *Preview, err error) {
@@ -86,41 +124,31 @@ func (h *handler) previewOf(ctx context.Context, userID uuid.UUID, ask func(*edi
 	return preview, explain(err)
 }
 
-func (h *handler) save(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q request
-	if err := read(w, r, &q); err != nil {
-		return err
-	}
-	return h.change(w, r, userID, func(e *editor) ([]*generation.Edit, error) { return e.save(r.Context(), &q) })
+// Save a correction batch
+//
+// Saves one or more corrections as an atomic correction group, optionally replacing an earlier group, and schedules timeline regeneration. UI saves
+// supply the preview token; API clients may omit it.
+func (h *handler) save(r *http.Request, userID uuid.UUID, q correctionRequest) (*changed, error) {
+	return h.apply(r.Context(), userID, func(e *editor) ([]*generation.Edit, error) { return e.save(r.Context(), &q.Body) })
 }
 
-func (h *handler) undo(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	return h.changeGroup(w, r, userID, func(e *editor, group uuid.UUID) ([]*generation.Edit, error) {
-		return e.undo(r.Context(), group, r.URL.Query().Get("cascade") == "true")
+// Undo a correction group
+//
+// Removes the group from the fold and schedules regeneration. With cascade=true, also undoes the later corrections that depend on it.
+func (h *handler) undo(r *http.Request, userID uuid.UUID, q undoRequest) (*changed, error) {
+	return h.apply(r.Context(), userID, func(e *editor) ([]*generation.Edit, error) {
+		return e.undo(r.Context(), q.ID, q.Cascade)
 	})
 }
 
-func (h *handler) restore(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	return h.changeGroup(w, r, userID, func(e *editor, group uuid.UUID) ([]*generation.Edit, error) { return e.restore(r.Context(), group) })
+// Restore a correction group
+//
+// Puts an undone group back into the fold and schedules regeneration.
+func (h *handler) restore(r *http.Request, userID uuid.UUID, q groupRequest) (*changed, error) {
+	return h.apply(r.Context(), userID, func(e *editor) ([]*generation.Edit, error) { return e.restore(r.Context(), q.ID) })
 }
 
-func (h *handler) changeGroup(w http.ResponseWriter, r *http.Request, userID uuid.UUID, change func(*editor, uuid.UUID) ([]*generation.Edit, error)) error {
-	group, err := uuid.Parse(r.PathValue("group"))
-	if err != nil {
-		return problem.NotFound("NOT_FOUND", "Resource not found")
-	}
-	return h.change(w, r, userID, func(e *editor) ([]*generation.Edit, error) { return change(e, group) })
-}
-
-// change saves a change and starts the rebuild that makes it visible.
-func (h *handler) change(w http.ResponseWriter, r *http.Request, userID uuid.UUID, change func(*editor) ([]*generation.Edit, error)) error {
-	response, err := h.apply(r.Context(), userID, change)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, response)
-}
-
+//openapi:schema Response
 type changed struct {
 	GroupID           uuid.UUID    `json:"groupId"`
 	Edits             []Correction `json:"edits"`
@@ -162,11 +190,7 @@ func (h *handler) apply(ctx context.Context, userID uuid.UUID, change func(*edit
 }
 
 // readReconstruction returns the request for the editor, which completes it with what is to be replaced.
-func readReconstruction(w http.ResponseWriter, r *http.Request) (func(*editor) (*request, error), error) {
-	var body reconstructionRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return nil, err
-	}
+func readReconstruction(r *http.Request, body reconstructionRequest) (func(*editor) (*request, error), error) {
 	q, err := body.request()
 	return func(e *editor) (*request, error) {
 		if q.TripID != nil {
@@ -187,22 +211,39 @@ func readReconstruction(w http.ResponseWriter, r *http.Request) (func(*editor) (
 	}, err
 }
 
-func (h *handler) previewReconstruction(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	ask, err := readReconstruction(w, r)
+// Preview a trip reconstruction
+//
+// Runs the correction fold for the stays and movements a reconstruction describes and returns the resulting events, warnings and a preview token.
+// Nothing is saved and no GPS points are created.
+func (h *handler) previewReconstruction(r *http.Request, userID uuid.UUID, q reconstructionRequest) (*reconstructionPreview, error) {
+	ask, err := readReconstruction(r, q)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	preview, err := h.previewOf(r.Context(), userID, ask)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, preview)
+	return (*reconstructionPreview)(preview), err
 }
 
-func (h *handler) saveReconstruction(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	ask, err := readReconstruction(w, r)
+//openapi:schema TripReconstructionPreviewDto
+type reconstructionPreview Preview
+
+//openapi:schema TripReconstructionCommitResponseDto
+type reconstructionCommit struct {
+	GroupID     uuid.UUID  `json:"groupId"`
+	Corrections int        `json:"corrections" openapi:"format=int64"`
+	From        Micros     `json:"regenerationStartTime"`
+	JobID       *uuid.UUID `json:"jobId" openapi:"as=string"`
+	Warning     *string    `json:"regenerationWarning"`
+}
+
+// Save a trip reconstruction
+//
+// Saves the reconstruction segments as one correction group scoped to the planned trip's dates and starts a timeline regeneration. No GPS points are
+// created or changed.
+func (h *handler) saveReconstruction(r *http.Request, userID uuid.UUID, body reconstructionRequest) (reconstructionCommit, error) {
+	ask, err := readReconstruction(r, body)
 	if err != nil {
-		return err
+		return reconstructionCommit{}, err
 	}
 	done, err := h.apply(r.Context(), userID, func(e *editor) ([]*generation.Edit, error) {
 		q, err := ask(e)
@@ -212,17 +253,11 @@ func (h *handler) saveReconstruction(w http.ResponseWriter, r *http.Request, use
 		return e.save(r.Context(), q)
 	})
 	if err != nil {
-		return err
+		return reconstructionCommit{}, err
 	}
-	response := struct {
-		GroupID     uuid.UUID  `json:"groupId"`
-		Corrections int        `json:"corrections"`
-		From        Micros     `json:"regenerationStartTime"`
-		JobID       *uuid.UUID `json:"jobId"`
-		Warning     *string    `json:"regenerationWarning"`
-	}{done.GroupID, len(done.Edits), minimum(done.Edits, func(c Correction) Micros { return c.AffectedFrom }), done.TimelineJobID, nil}
+	response := reconstructionCommit{done.GroupID, len(done.Edits), minimum(done.Edits, func(c Correction) Micros { return c.AffectedFrom }), done.TimelineJobID, nil}
 	if done.TimelineJobQueued {
 		response.Warning = new("A timeline regeneration is already running; this change is applied when it finishes.")
 	}
-	return web.WriteJSON(w, response)
+	return response, nil
 }

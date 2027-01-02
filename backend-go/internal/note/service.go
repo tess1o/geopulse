@@ -17,27 +17,31 @@ import (
 )
 
 // Note is one of ours or of the user's Memos server.
+//
+//openapi:schema NoteDto
 type Note struct {
-	ID              *int64     `json:"id,omitzero"` // nil for one from Memos
-	Source          source     `json:"source"`
-	ExternalID      string     `json:"externalId,omitzero"`
-	ExternalURL     string     `json:"externalUrl,omitzero"`
-	Title           *string    `json:"title,omitzero"`
-	ContentMarkdown string     `json:"contentMarkdown"`
-	Snippet         *string    `json:"snippet,omitzero"`
-	EventTime       time.Time  `json:"eventTime"`
-	Latitude        *float64   `json:"latitude,omitzero"`
-	Longitude       *float64   `json:"longitude,omitzero"`
-	LocationSource  string     `json:"locationSource"`
-	AnchorType      anchor     `json:"anchorType"`
-	AnchorID        *int64     `json:"anchorId,omitzero"` // of the stay or trip
-	Editable        bool       `json:"editable"`
-	Truncated       bool       `json:"truncated"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       *time.Time `json:"updatedAt,omitzero"`
+	ID              *int64         `json:"id,omitzero"` // nil for one from Memos
+	Source          source         `json:"source"`
+	ExternalID      string         `json:"externalId,omitzero"`
+	ExternalURL     string         `json:"externalUrl,omitzero"`
+	Title           *string        `json:"title,omitzero"`
+	ContentMarkdown string         `json:"contentMarkdown"`
+	Snippet         *string        `json:"snippet,omitzero"`
+	EventTime       time.Time      `json:"eventTime"`
+	Latitude        *float64       `json:"latitude,omitzero"`
+	Longitude       *float64       `json:"longitude,omitzero"`
+	LocationSource  locationSource `json:"locationSource"`
+	AnchorType      anchor         `json:"anchorType"`
+	AnchorID        *int64         `json:"anchorId,omitzero"` // of the stay or trip
+	Editable        bool           `json:"editable"`
+	Truncated       bool           `json:"truncated"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	UpdatedAt       *time.Time     `json:"updatedAt,omitzero"`
 }
 
 // source is where a note is stored.
+//
+//openapi:schema NoteSource
 type source string
 
 const (
@@ -46,6 +50,8 @@ const (
 )
 
 // anchor is what a note is about.
+//
+//openapi:schema NoteAnchorType
 type anchor string
 
 const (
@@ -55,13 +61,17 @@ const (
 )
 
 // How the location of a note is known.
+//
+//openapi:schema NoteLocationSource
+type locationSource string
+
 const (
-	noLocation       = "NONE"
-	explicit         = "EXPLICIT"
-	fromStay         = "DERIVED_STAY"
-	fromPoint        = "DERIVED_TRIP_GPS"
-	fromInterpolated = "DERIVED_TRIP_INTERPOLATED"
-	fromNeighbor     = "DERIVED_GAP_NEIGHBOR"
+	explicit         locationSource = "EXPLICIT"
+	fromStay         locationSource = "DERIVED_STAY"
+	fromPoint        locationSource = "DERIVED_TRIP_GPS"
+	fromInterpolated locationSource = "DERIVED_TRIP_INTERPOLATED"
+	fromNeighbor     locationSource = "DERIVED_GAP_NEIGHBOR"
+	noLocation       locationSource = "NONE"
 )
 
 type Service struct {
@@ -89,6 +99,8 @@ const (
 )
 
 // Found are notes with how many there are of each source.
+//
+//openapi:schema NoteSearchResponse
 type Found struct {
 	Notes []Note `json:"notes"`
 	Total int    `json:"totalCount"`
@@ -174,7 +186,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, n New) (*Note, e
 	if n.Destination != nil {
 		target = *n.Destination
 	} else if preferences.Enabled {
-		target = preferences.DefaultSaveDestination
+		target = source(preferences.DefaultSaveDestination)
 	}
 	var at *item
 	if n.AnchorID != nil && n.Anchor != atTime {
@@ -210,7 +222,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, n New) (*Note, e
 	return &note, store{s.db}.insert(ctx, userID, &note, at)
 }
 
-func (n *Note) setLocation(p point, source string) {
+func (n *Note) setLocation(p point, source locationSource) {
 	n.Latitude, n.Longitude, n.LocationSource = &p.Lat, &p.Lon, source
 }
 

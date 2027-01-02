@@ -28,6 +28,9 @@ func NewDiagnostics(db pg.DB, configs *timelineconfig.Store, settings *settings.
 	return &Diagnostics{db, configs, settings, geocoder, cfg, version}
 }
 
+//
+//openapi:schema -
+//openapi:opaque map
 type report struct {
 	Job         reportedJob     `json:"job"`
 	Summary     map[string]any  `json:"summary"`
@@ -38,6 +41,8 @@ type report struct {
 	Database    database        `json:"database"`
 }
 
+//
+//openapi:schema -
 type reportedJob struct {
 	ID           uuid.UUID  `json:"id"`
 	Type         string     `json:"type"`
@@ -48,6 +53,8 @@ type reportedJob struct {
 	ErrorMessage *string    `json:"errorMessage"`
 }
 
+//
+//openapi:schema -
 type application struct {
 	Version       string            `json:"version"`
 	Build         string            `json:"build"` // the Java backend has jvm or native here
@@ -55,23 +62,31 @@ type application struct {
 	MemoryOptions map[string]string `json:"memoryOptions"`
 }
 
+//
+//openapi:schema -
 type reportedOptions struct {
 	Threads   int                    `json:"timelineProcessingThreads"`
 	Geocoding geocodingOptions       `json:"geocoding"`
 	Timeline  *timelineconfig.Config `json:"timeline,omitempty"`
 }
 
+//
+//openapi:schema -
 type geocodingOptions struct {
 	Primary  string `json:"primaryProvider"`
 	Fallback string `json:"fallbackProvider"`
 	DelayMs  int64  `json:"delayBetweenExternalCallsMs"`
 }
 
+//
+//openapi:schema -
 type database struct {
 	PoolMax int32 `json:"poolMaxSize"`
 	*databaseSettings
 }
 
+//
+//openapi:schema -
 type databaseSettings struct {
 	Postgres       string `json:"postgresVersion"`
 	PostGIS        string `json:"postgisVersion"`
@@ -83,7 +98,7 @@ type databaseSettings struct {
 // of describes a job. What cannot be read is left out, because the rest is useful as well.
 func (d *Diagnostics) of(ctx context.Context, job *Job) (*report, error) {
 	r := &report{
-		Job:         reportedJob{job.JobID, job.Type, job.Status, job.StartTime, job.EndTime, job.DurationMs, job.ErrorMessage},
+		Job:         reportedJob{job.JobID, string(job.Type), string(job.Status), job.StartTime, job.EndTime, job.DurationMs, job.ErrorMessage},
 		Summary:     job.Summary,
 		Steps:       job.Steps,
 		Resources:   job.Resources,

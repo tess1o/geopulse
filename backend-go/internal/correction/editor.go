@@ -49,6 +49,8 @@ func (e *editor) group(id uuid.UUID) []*generation.Edit {
 }
 
 // Preview is what the timeline would look like with a correction.
+//
+//openapi:schema Preview
 type Preview struct {
 	Events    []Event   `json:"events"`
 	StartTime Micros    `json:"startTime"`
@@ -57,6 +59,7 @@ type Preview struct {
 	Token     string    `json:"token"` // saving with it fails if the timeline has changed since
 }
 
+//openapi:schema Event1
 type Event struct {
 	Type         string  `json:"type"`
 	Start        Micros  `json:"start"`
@@ -67,6 +70,8 @@ type Event struct {
 
 // Warning tells what else a correction changes. INFO is only to know, CONFIRM needs the group to be replaced to be
 // named in the request, and INVALID prevents saving.
+//
+//openapi:schema Warning1
 type Warning struct {
 	Code         string     `json:"code"`
 	Severity     string     `json:"severity"`
@@ -500,7 +505,7 @@ func (e *editor) beforeValues(ctx context.Context, edit *generation.Edit) (*gene
 		return nil, nil
 	}
 	event := events[i]
-	b := &generation.BeforeValues{Type: event.Kind.String(), Start: event.Start, End: event.End}
+	b := &generation.BeforeValues{Type: generation.EventType(event.Kind.String()), Start: event.Start, End: event.End}
 	switch event.Kind {
 	case generation.Stay:
 		b.LocationName, b.Latitude, b.Longitude = &event.Place.Name, &event.Lat, &event.Lon

@@ -14,6 +14,7 @@ const lookupRadius = 100
 const lookupBoundary = 15
 const lookupLimit = 5
 
+//openapi:schema LocationLookupResponseDTO
 type lookupResponse struct {
 	Latitude         float64          `json:"latitude"`
 	Longitude        float64          `json:"longitude"`
@@ -24,6 +25,7 @@ type lookupResponse struct {
 	LocationTimezone *geonames.Zone   `json:"locationTimezone,omitzero"`
 }
 
+//openapi:schema LocationLookupFavoriteDTO
 type lookupFavorite struct {
 	ID        int64      `json:"id"`
 	Name      string     `json:"name"`
@@ -37,6 +39,7 @@ type lookupFavorite struct {
 	HistoryID uuid.UUID  `json:"historyId"`
 }
 
+//openapi:schema LocationLookupVisitDTO
 type lookupVisit struct {
 	ID           int64     `json:"id"`
 	Timestamp    time.Time `json:"timestamp"`
@@ -51,6 +54,7 @@ type lookupVisit struct {
 	FavoriteName *string   `json:"-"`
 }
 
+//openapi:schema LocationLookupMatchDTO
 type lookupMatch struct {
 	SourceType  string        `json:"sourceType"`
 	FavoriteID  *int64        `json:"favoriteId"`
@@ -58,7 +62,7 @@ type lookupMatch struct {
 	Name        string        `json:"name"`
 	MatchReason string        `json:"matchReason"`
 	Distance    float64       `json:"nearestDistanceMeters"`
-	VisitCount  int           `json:"visitCount"`
+	VisitCount  int           `json:"visitCount" openapi:"format=int64"`
 	FirstVisit  time.Time     `json:"firstVisit"`
 	LastVisit   time.Time     `json:"lastVisit"`
 	Visits      []lookupVisit `json:"visits"`

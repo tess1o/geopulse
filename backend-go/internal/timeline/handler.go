@@ -29,27 +29,27 @@ func NewHandler(store *Store, itemLimit int, zones *geonames.Zones, paths Paths,
 }
 
 func (h *Handler) Routes(r *web.Router) {
-	r.User("GET /timeline", h.Get)
-	r.User("GET /timeline/count", h.Count)
-	r.User("GET /timeline/multi-user", h.compareUsers)
-	r.User("GET /timeline/location-lookup", h.locationLookup)
-	r.User("GET /timeline/stays/{id}/explanation", h.explanationOf("STAY"))
-	r.User("GET /timeline/trips/{id}/explanation", h.explanationOf("TRIP"))
-	r.User("GET /timeline/data-gaps/{id}/explanation", h.explanationOf("DATA_GAP"))
-	r.User("GET /users/me/status", h.currentStatus)
+	api := r.API("Timeline")
+	api.User("GET /timeline", "StreamingTimelineResource_getTimeline", h.Get)
+	api.User("GET /timeline/count", "StreamingTimelineResource_getTimelineCount", h.Count)
+	api.User("GET /timeline/multi-user", "StreamingTimelineResource_getMultiUserTimeline", h.compareUsers)
+	api.User("GET /timeline/location-lookup", "StreamingTimelineResource_lookupLocation", h.locationLookup, web.Internal)
+	api.User("GET /timeline/stays/{stayId}/explanation", "StreamingTimelineResource_explainStay", h.explainStay, web.Internal)
+	api.User("GET /timeline/trips/{tripId}/explanation", "StreamingTimelineResource_explainTrip", h.explainTrip, web.Internal)
+	api.User("GET /timeline/data-gaps/{gapId}/explanation", "StreamingTimelineResource_explainDataGap", h.explainGap, web.Internal)
+	api.User("GET /users/me/status", "CurrentStatusResource_getStatus", h.currentStatus)
 }
 
-// Get is GET /timeline.
-func (h *Handler) Get(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	from, to, err := web.TimeRange(r, "INVALID_TIMELINE_REQUEST")
+// Get the timeline
+//
+// Returns the stays, trips, and data gaps that overlap a time range, in chronological order. Items that start before `from` or end after `to` are
+// included. Large ranges can return many items; check the size first with `GET /api/v1/timeline/count`.
+func (h *Handler) Get(r *http.Request, userID uuid.UUID, q timelineRequest) (*Timeline, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	out, err := h.Between(r.Context(), userID, from, to, true, strings.EqualFold(r.URL.Query().Get("includeLocationTimezones"), "true"))
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
+	return h.Between(r.Context(), userID, from, to, true, q.IncludeZones)
 }
 
 // Between returns the timeline of a period. Only the owner sees that there are corrections.
@@ -61,86 +61,93 @@ func (h *Handler) Between(ctx context.Context, userID uuid.UUID, from, to time.T
 	return out, err
 }
 
-// Count is GET /timeline/count.
-func (h *Handler) Count(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	from, to, err := web.TimeRange(r, "INVALID_TIMELINE_REQUEST")
+// Count timeline items
+//
+// Returns the number of stays, trips, and data gaps in a time range, and the maximum number of items the web app shows at once. Use it to decide whether
+// a range is small enough to load.
+func (h *Handler) Count(r *http.Request, userID uuid.UUID, q countRequest) (Count, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return Count{}, err
 	}
 	count, err := h.store.Count(r.Context(), userID, from, to)
 	if err != nil {
-		return err
+		return Count{}, err
 	}
 	count.Limit = h.itemLimit
-	return web.WriteJSON(w, count)
+	return count, nil
 }
 
-func (h *Handler) locationLookup(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	lat, err := web.Number(r, "latitude")
-	if err != nil {
-		return err
-	}
-	lon, err := web.Number(r, "longitude")
-	if err != nil {
-		return err
-	}
+// Look up visits near a point
+//
+// Finds what you know about a map point: favorites that contain it, earlier stays matched to it, and the nearest stays, within a search radius.
+func (h *Handler) locationLookup(r *http.Request, userID uuid.UUID, q locationRequest) (*lookupResponse, error) {
+	lat, lon := q.Lat, q.Lon
 	if lat == nil || lon == nil {
-		return problem.BadRequest("INVALID_LOCATION_LOOKUP", "latitude and longitude are required")
+		return nil, problem.BadRequest("INVALID_LOCATION_LOOKUP", "latitude and longitude are required")
 	}
 	if !(math.Abs(*lat) <= 90 && math.Abs(*lon) <= 180) {
 		err := problem.BadRequest("INVALID_LOCATION_LOOKUP", "Invalid location")
 		if math.Abs(*lat) < math.Inf(1) && math.Abs(*lon) < math.Inf(1) {
 			err.With(map[string]any{"latitude": *lat, "longitude": *lon})
 		}
-		return err
+		return nil, err
 	}
-	out, err := h.locate(r.Context(), userID, *lat, *lon, strings.EqualFold(r.URL.Query().Get("includeLocationTimezones"), "true"))
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
+	return h.locate(r.Context(), userID, *lat, *lon, q.IncludeZones)
 }
 
-func (h *Handler) currentStatus(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	out, err := h.store.statusAt(r.Context(), userID, time.Now().UTC())
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
+// Get current status
+//
+// Returns what the signed-in user is doing now (`STAY`, `TRIP`, `DATA_GAP`, `UNKNOWN` when the timeline has not been generated yet, or `NO_DATA`), with
+// the place or trip, the latest GPS point, and totals for today in the user's timezone. Durations are counted to now. The timeline itself is updated
+// every few minutes, so a new stay or trip can appear with that delay. Meant for dashboards and home automation polling every minute or so; a client
+// that wants "stay started" or "trip ended" events compares successive responses.
+func (h *Handler) currentStatus(r *http.Request, userID uuid.UUID, _ web.None) (*currentStatus, error) {
+	return h.store.statusAt(r.Context(), userID, time.Now().UTC())
 }
 
-func (h *Handler) compareUsers(w http.ResponseWriter, r *http.Request, viewer uuid.UUID) error {
-	from, to, err := web.TimeRange(r, "INVALID_TIMELINE_REQUEST")
+// Get timelines of several users
+//
+// Returns the timelines of the signed-in user and of friends who share their timeline, for the same time range, so they can be compared. Without
+// `userIds`, includes the signed-in user and every friend who granted timeline access.
+func (h *Handler) compareUsers(r *http.Request, viewer uuid.UUID, q compareRequest) (*comparison, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var selected []uuid.UUID
-	if ids := r.URL.Query().Get("userIds"); strings.TrimSpace(ids) != "" {
+	if ids := q.Users; strings.TrimSpace(ids) != "" {
 		for raw := range strings.SplitSeq(strings.TrimRight(ids, ","), ",") {
 			id, err := uuid.Parse(strings.TrimSpace(raw))
 			if err != nil {
-				return problem.BadRequest("INVALID_TIMELINE_REQUEST", "Invalid user ID format")
+				return nil, problem.BadRequest("INVALID_TIMELINE_REQUEST", "Invalid user ID format")
 			}
 			selected = append(selected, id)
 		}
 	}
-	out, err := h.compare(r.Context(), viewer, selected, from, to)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, out)
+	return h.compare(r.Context(), viewer, selected, from, to)
 }
 
-func (h *Handler) explanationOf(kind string) web.UserHandler {
-	return func(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-		id, err := web.PathID(r, "id")
-		if err != nil {
-			return err
-		}
-		out, err := h.explain(r.Context(), userID, id, kind)
-		if err != nil {
-			return err
-		}
-		return web.WriteJSON(w, out)
-	}
+// Explain a stay
+//
+// Why the timeline engine created this stay as it is: its recorded reasons, its GPS points and a few before and after it, which points were left out for
+// their accuracy, and which points started and ended it.
+func (h *Handler) explainStay(r *http.Request, userID uuid.UUID, q stayRequest) (*explanationDetails, error) {
+	return h.explain(r.Context(), userID, q.ID, "STAY")
+}
+
+// Explain a trip
+//
+// Why the timeline engine created this trip as it is: its recorded reasons, its GPS points and a few before and after it, which points were left out for
+// their accuracy, and which points started and ended it. For why it has its movement type, see `GET /api/v1/trips/{tripId}/timeline/classification`.
+func (h *Handler) explainTrip(r *http.Request, userID uuid.UUID, q tripRequest) (*explanationDetails, error) {
+	return h.explain(r.Context(), userID, q.ID, "TRIP")
+}
+
+// Explain a data gap
+//
+// Why the timeline has a data gap here: its recorded reason, the last point before it and the first point after it, and any points inside it that were
+// left out for their accuracy.
+func (h *Handler) explainGap(r *http.Request, userID uuid.UUID, q gapRequest) (*explanationDetails, error) {
+	return h.explain(r.Context(), userID, q.ID, "DATA_GAP")
 }

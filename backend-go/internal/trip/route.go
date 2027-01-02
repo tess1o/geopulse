@@ -47,7 +47,7 @@ func (s *Service) Route(ctx context.Context, userID uuid.UUID, tripID int64) (*P
 	for i := range plan.Legs {
 		leg := &plan.Legs[i]
 		*leg = straight(&stops[i], &stops[i+1])
-		costing := costings[leg.ResolvedMode]
+		costing := costings[string(leg.ResolvedMode)]
 		if server == nil || costing == "" {
 			continue
 		}
@@ -69,7 +69,7 @@ func straight(from, to *Stop) Leg {
 	return leg
 }
 
-func travelMode(wanted *string, meters float64) string {
+func travelMode(wanted *mode, meters float64) mode {
 	switch {
 	case wanted != nil:
 		return *wanted

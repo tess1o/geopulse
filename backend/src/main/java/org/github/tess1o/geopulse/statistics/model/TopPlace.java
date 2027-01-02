@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 public class TopPlace {
-    private String icon;
     private String name;
     private long visits;
     private long duration;

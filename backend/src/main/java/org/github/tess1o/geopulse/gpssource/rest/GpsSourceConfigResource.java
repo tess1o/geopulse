@@ -25,6 +25,8 @@ import io.vertx.core.http.HttpServerRequest;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -214,7 +216,8 @@ public class GpsSourceConfigResource {
     }
 
     @POST
-    @APIResponse(responseCode = "201", description = "GPS source created")
+    @APIResponse(responseCode = "201", description = "GPS source created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = GpsSourceConfigDTO.class)))
     @Operation(summary = "Create a GPS source",
             description = "Creates a GPS source that a tracker app can send data to. Basic-auth sources (OwnTracks, "
                     + "GPSLogger, Colota) need a username and password; token sources (Overland, Traccar, Home "

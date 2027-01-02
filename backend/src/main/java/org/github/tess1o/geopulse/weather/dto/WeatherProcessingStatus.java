@@ -3,7 +3,6 @@ package org.github.tess1o.geopulse.weather.dto;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -15,8 +14,5 @@ public class WeatherProcessingStatus {
     private String phase;
     private String trigger;
     private String reason;
-    private UUID userId;
-    private Instant rangeStart;
-    private Instant rangeEnd;
     private Instant startedAt;
 }

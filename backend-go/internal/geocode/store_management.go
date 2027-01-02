@@ -10,6 +10,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
+//openapi:schema ReverseGeocodingDTO
 type result struct {
 	ID              int64     `json:"id"`
 	Longitude       float64   `json:"longitude"`

@@ -23,12 +23,17 @@ const (
 	debug     Format = "debug"
 )
 
-// Options say what of a file is imported.
+//openapi:schema ImportOptions
 type Options struct {
-	Types []string   `json:"dataTypes"` // of the native format; nil for all
-	From  *time.Time `json:"startTime"`
-	To    *time.Time `json:"endTime"`
-	Clear bool       `json:"clearDataBeforeImport"` // the data of the same period
+	// Data types to import from a GeoPulse export archive. Ignored by other formats. All data types found in the archive are imported when omitted.
+	Types []string `json:"dataTypes" example:"[\"rawgps\", \"favorites\"]"` // of the native format; nil for all
+	// Only import data at or after this time (ISO-8601 instant). Send together with endTime. No filtering when both are omitted.
+	From *time.Time `json:"startTime" example:"2026-01-01T00:00:00Z"`
+	// Only import data at or before this time (ISO-8601 instant). Send together with startTime. No filtering when both are omitted.
+	To *time.Time `json:"endTime" example:"2026-01-31T23:59:59Z"`
+	// Delete existing data in the imported date range before importing. Favorites are not time-based: when favorites are included, all existing favorites
+	// are replaced by the archive's favorites regardless of the date range, and the timeline is regenerated in full.
+	Clear bool `json:"clearDataBeforeImport" openapi:"default=false"` // the data of the same period
 }
 
 func (o *Options) check() error {
@@ -45,6 +50,7 @@ func (o *Options) includes(t time.Time) bool {
 	return o.From == nil || !t.Before(*o.From) && !t.After(*o.To)
 }
 
+//openapi:schema ImportStatus
 type status string
 
 const (
@@ -54,12 +60,16 @@ const (
 	failed     status = "failed"
 )
 
+//openapi:schema ImportPhase
 type phase string
 
 const (
-	importing  phase = "importing"
-	clearing   phase = "clearing_existing_data"
-	generating phase = "timeline_generation"
+	phaseValidating phase = "validating"
+	importing       phase = "importing"
+	clearing        phase = "clearing_existing_data"
+	generating      phase = "timeline_generation"
+	phaseCompleted  phase = "completed"
+	phaseFailed     phase = "failed"
 )
 
 // job imports one file. It is in the memory only: when the server stops, nothing of the file is saved.
@@ -123,10 +133,11 @@ func (j *job) finish(err error) {
 
 const estimate = 2 * time.Minute
 
+//openapi:schema ImportJobResponse
 type response struct {
 	ID        uuid.UUID        `json:"importJobId"`
 	Status    status           `json:"status"`
-	Phase     string           `json:"phase"`
+	Phase     phase            `json:"phase"`
 	Name      string           `json:"uploadedFileName"`
 	Size      int64            `json:"fileSizeBytes"`
 	Types     []string         `json:"detectedDataTypes,omitzero"`
@@ -137,19 +148,19 @@ type response struct {
 	CreatedAt time.Time        `json:"createdAt"`
 	EndedAt   *time.Time       `json:"completedAt,omitzero"`
 	Rebuild   *uuid.UUID       `json:"timelineJobId,omitzero"`
-	Coverage  string           `json:"coverageUpdate,omitzero"`
+	Coverage  coverageUpdate   `json:"coverageUpdate,omitzero"`
 }
 
 func (j *job) response() response {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	r := response{ID: j.id, Status: j.state, Phase: string(j.state), Name: j.name, Size: j.size, Types: j.types, Estimated: j.createdAt.Add(estimate), Progress: j.progress,
-		CreatedAt: j.createdAt, Rebuild: j.rebuild, Coverage: j.coverage}
+	r := response{ID: j.id, Status: j.state, Phase: phase(j.state), Name: j.name, Size: j.size, Types: j.types, Estimated: j.createdAt.Add(estimate), Progress: j.progress,
+		CreatedAt: j.createdAt, Rebuild: j.rebuild, Coverage: coverageUpdate(j.coverage)}
 	if j.state == completed {
 		r.EndedAt = j.ended
 	}
 	if j.state == processing {
-		r.Phase = string(j.phase)
+		r.Phase = j.phase
 	}
 	say := func(key, text string) *problem.Message {
 		if text == "" {
@@ -157,6 +168,26 @@ func (j *job) response() response {
 		}
 		return &problem.Message{Key: key, Parameters: map[string]any{"progress": j.progress}, Fallback: text}
 	}
-	r.Message, r.Error = say("imports.phase."+r.Phase, j.text), say("imports.failed", j.failure)
+	r.Message, r.Error = say("imports.phase."+string(r.Phase), j.text), say("imports.failed", j.failure)
 	return r
 }
+
+//openapi:schema -
+type fileFormat string
+
+const (
+	formOwnTracks fileFormat = "owntracks"
+	formGPX       fileFormat = "gpx"
+	formGoogle    fileFormat = "google-timeline"
+	formGeoJSON   fileFormat = "geojson"
+	formCSV       fileFormat = "csv"
+	formGeoPulse  fileFormat = "geopulse"
+)
+
+//openapi:schema ImportCoverageUpdate
+type coverageUpdate string
+
+const (
+	coverageUpdating coverageUpdate = "updating"
+	coverageOff      coverageUpdate = "off"
+)

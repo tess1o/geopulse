@@ -23,6 +23,8 @@ type Period struct {
 }
 
 // Statistics are what clients see.
+//
+//openapi:schema UserStatistics
 type Statistics struct {
 	Distance     float64          `json:"totalDistanceMeters"`
 	TimeMoving   int64            `json:"timeMoving"` // seconds
@@ -35,6 +37,7 @@ type Statistics struct {
 	Charts       map[string]Chart `json:"distanceChartsByTripType"`
 }
 
+//openapi:schema MostActiveDayDto
 type ActiveDay struct {
 	Date             string  `json:"date"`
 	Day              string  `json:"day"`
@@ -43,6 +46,7 @@ type ActiveDay struct {
 	LocationsVisited int64   `json:"locationsVisited"`
 }
 
+//openapi:schema TopPlace
 type Place struct {
 	Name        string    `json:"name"`
 	Visits      int64     `json:"visits"`
@@ -50,24 +54,26 @@ type Place struct {
 	Coordinates []float64 `json:"coordinates"` // latitude, longitude
 }
 
+//openapi:schema RoutesStatistics
 type RouteSummary struct {
-	Unique          int64       `json:"uniqueRoutesCount"`
+	Unique          int64       `json:"uniqueRoutesCount" openapi:"format=int32"`
 	LongestDuration float64     `json:"longestTripDurationSeconds"`
 	AverageDuration float64     `json:"avgTripDurationSeconds"`
 	LongestDistance float64     `json:"longestTripDistanceMeters"`
 	MostCommon      CommonRoute `json:"mostCommonRoute"`
 }
 
+//openapi:schema MostCommonRoute
 type CommonRoute struct {
 	Name  string `json:"name"`
-	Count int64  `json:"count"`
+	Count int64  `json:"count" openapi:"format=int32"`
 }
 
-// Chart has a bar for each day or week with a trip.
+//openapi:schema BarChartData
 type Chart struct {
 	Labels   []string  `json:"labels"`
-	Data     []float64 `json:"data"` // km
-	SortKeys []string  `json:"sortKeys"`
+	Data     []float64 `json:"data"`     // km
+	SortKeys []string  `json:"sortKeys"` // one bar per day or week with a trip
 }
 
 type Service struct{ db *pg.Pool }

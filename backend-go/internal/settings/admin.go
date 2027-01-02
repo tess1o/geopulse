@@ -232,6 +232,8 @@ func (v Values) shown(d *Definition) string {
 }
 
 // Info is a setting as administrators see it.
+//
+//openapi:schema SettingInfo
 type Info struct {
 	Key         string `json:"key"`
 	Value       string `json:"value"`

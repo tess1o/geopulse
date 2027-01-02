@@ -17,6 +17,9 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
@@ -90,6 +93,8 @@ public class TripPlanItemResource {
     }
 
     @POST
+    @APIResponse(responseCode = "201", description = "Plan item created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TripPlanItemDto.class)))
     @Operation(summary = "Add a plan item",
             description = "Adds a place to visit to a trip. Requires edit access to the trip.")
     public RestResponse<TripPlanItemDto> createPlanItem(

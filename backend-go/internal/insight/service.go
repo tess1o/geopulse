@@ -17,6 +17,7 @@ type Service struct {
 
 func NewService(db *pg.Pool, settings *settings.Store) *Service { return &Service{db, settings} }
 
+//openapi:schema JourneyInsights
 type Insights struct {
 	Geographic   Regions      `json:"geographic"`
 	Patterns     Patterns     `json:"timePatterns"`
@@ -25,6 +26,7 @@ type Insights struct {
 	Weather      *Weather     `json:"weather"` // nil without samples or when the weather is switched off
 }
 
+//openapi:schema Achievements
 type Achievements struct {
 	Badges []Badge `json:"badges"`
 }

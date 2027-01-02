@@ -13,6 +13,7 @@ type Paths interface {
 	Path(ctx context.Context, userID uuid.UUID, from, to time.Time, simplified bool) (*gps.Path, error)
 }
 
+//openapi:schema MultiUserTimelineDTO
 type comparison struct {
 	RequestingUserID uuid.UUID        `json:"requestingUserId"`
 	Timelines        []sharedTimeline `json:"timelines"`
@@ -28,6 +29,7 @@ type sharedProfile struct {
 	Avatar   *string   `json:"avatar"`
 }
 
+//openapi:schema UserTimelineDTO
 type sharedTimeline struct {
 	sharedProfile
 	Color    string            `json:"assignedColor"`
@@ -36,6 +38,7 @@ type sharedTimeline struct {
 	Stats    sharedStats       `json:"stats"`
 }
 
+//openapi:schema TimelineStats
 type sharedStats struct {
 	Stays    int   `json:"totalStays"`
 	Trips    int   `json:"totalTrips"`

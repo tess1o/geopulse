@@ -220,7 +220,7 @@ func (router *Router) onlyFor(route string, h UserHandler, allowed func(Identity
 		if router.cfg.Demo.Enabled && blockedForDemoUsers(route) && who.Role != RoleAdmin {
 			return errDemo(w)
 		}
-		if err := who.Require(w, scopes...); err != nil {
+		if err := who.Require(scopes...); err != nil {
 			return err
 		}
 		return h(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, who)), who.UserID)
@@ -257,7 +257,7 @@ func (router *Router) Legacy(route string, h Handler) {
 
 func (router *Router) register(route string, h Handler) {
 	router.mux.Handle(route, router.wrap(h))
-	if last := len(router.endpoints) - 1; last < 0 || router.endpoints[last].Route != route { // it was not registered with API, so nothing is known about it
+	if last := len(router.endpoints) - 1; last < 0 || cmp.Or(router.endpoints[last].Pattern, router.endpoints[last].Route) != route { // it was not registered with API, so nothing is known about it
 		router.endpoints = append(router.endpoints, Endpoint{Route: route})
 	}
 }
@@ -384,24 +384,25 @@ func (s *started) Write(data []byte) (int, error) {
 // Problem is the answer to a request that failed.
 //
 //openapi:schema ApiProblemResponse
+//openapi:about RFC 9457 problem details with stable GeoPulse extensions
 type Problem struct {
-	Type     string `json:"type"`
+	Type     string `json:"type" openapi:"format=uri"`
 	Title    string `json:"title"`
 	Status   int    `json:"status"`
 	Detail   string `json:"detail,omitzero"`
-	Instance string `json:"instance"`
+	Instance string `json:"instance" openapi:"format=uri"`
 	// Stable machine-readable error code
-	Code string `json:"code" example:"EXPORT_NOT_FOUND"`
+	Code string `json:"code" example:"EXPORT_NOT_FOUND" openapi:"required,as=ApiErrorCode"`
 	// Unique identifier for this error
-	ErrorID string `json:"errorId"`
+	ErrorID string `json:"errorId" openapi:"required"`
 	// Request correlation identifier
-	RequestID string `json:"requestId"`
-	// Request field that could not be read, when applicable
+	RequestID string `json:"requestId" openapi:"required"`
+	// Field of the request body that could not be read, when applicable
 	Field string `json:"field,omitzero"`
+	// Scope the API token lacks, when applicable
+	RequiredScope string `json:"requiredScope,omitzero"` // where Home Assistant looks for it
 	// Error-code specific parameters, used to format the detail
 	Parameters map[string]any `json:"parameters,omitempty"`
-	// What an API token would have to be allowed to do, when that is missing
-	RequiredScope any `json:"requiredScope,omitzero"` // where Home Assistant looks for it
 	// Validation failures, when applicable
 	Violations []problem.Violation `json:"violations,omitempty"`
 }
@@ -409,9 +410,13 @@ type Problem struct {
 func writeProblem(w http.ResponseWriter, r *http.Request, e *problem.Error, requestID string) {
 	errorID := uuid.New().String()
 	w.Header().Set("X-Error-Id", errorID)
+	scope, _ := e.Parameters["requiredScope"].(string)
+	if scope != "" {
+		w.Header().Set("X-GeoPulse-Required-Scope", scope)
+	}
 	writeJSON(w, e.Status, "application/problem+json", Problem{Type: "urn:geopulse:error:" + e.Code, Title: http.StatusText(e.Status), Status: e.Status, Detail: e.Detail,
 		Instance: strings.TrimPrefix(r.URL.EscapedPath(), apiRoot), Code: e.Code, ErrorID: errorID, RequestID: requestID, Field: e.Field, Parameters: e.Parameters,
-		RequiredScope: e.Parameters["requiredScope"], Violations: e.Violations})
+		RequiredScope: scope, Violations: e.Violations})
 }
 
 const (

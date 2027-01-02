@@ -92,6 +92,8 @@ public class UserResource {
     @POST
     @Tag(name = ApiTags.REGISTRATION)
     @Path("/registrations")
+    @APIResponse(responseCode = "201", description = "Account created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = UserResponse.class)))
     @Operation(summary = "Register an account",
             description = "Creates an account with email and password. Only available when password registration is "
                     + "enabled by the administrator; otherwise use an invitation link. The new user signs in "
@@ -211,7 +213,8 @@ public class UserResource {
     @POST
     @Path("/users/me/deletion")
     @RolesAllowed({"USER", "ADMIN"})
-    @APIResponse(responseCode = "202", description = "Deletion started")
+    @APIResponse(responseCode = "202", description = "Deletion started",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = UserDeletionResponse.class)))
     @Operation(summary = "Delete your account",
             description = "Starts permanently deleting the signed-in user's account and all of its data, and returns at "
                     + "once. Confirm with the current password, or with the account's email address when it has no "

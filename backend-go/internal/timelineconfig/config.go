@@ -14,16 +14,18 @@ import (
 )
 
 // Config is what applies to one user. Speeds are in km/h.
+//
+//openapi:schema TimelineConfig
 type Config struct {
-	StaypointRadiusMeters                  int     `json:"staypointRadiusMeters"`
-	StaypointMinDurationMinutes            int     `json:"staypointMinDurationMinutes"`
 	UseVelocityAccuracy                    bool    `json:"useVelocityAccuracy"`
 	StaypointVelocityThreshold             float64 `json:"staypointVelocityThreshold"`
 	StaypointMaxAccuracyThreshold          float64 `json:"staypointMaxAccuracyThreshold"`
-	TripDetectionAlgorithm                 string  `json:"tripDetectionAlgorithm"`
+	StaypointRadiusMeters                  int     `json:"staypointRadiusMeters"`
+	StaypointMinDurationMinutes            int     `json:"staypointMinDurationMinutes"`
 	IsMergeEnabled                         bool    `json:"isMergeEnabled"`
 	MergeMaxDistanceMeters                 int     `json:"mergeMaxDistanceMeters"`
 	MergeMaxTimeGapMinutes                 int     `json:"mergeMaxTimeGapMinutes"`
+	TripDetectionAlgorithm                 string  `json:"tripDetectionAlgorithm"`
 	PathSimplificationEnabled              bool    `json:"pathSimplificationEnabled"`
 	PathSimplificationTolerance            float64 `json:"pathSimplificationTolerance"`
 	PathMaxPoints                          int     `json:"pathMaxPoints"`

@@ -7,6 +7,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
+//openapi:schema WeatherIntegrationStatusResponse
 type Status struct {
 	Enabled        bool   `json:"enabled"`
 	Configured     bool   `json:"configured"`
@@ -14,28 +15,30 @@ type Status struct {
 	AttributionURL string `json:"attributionUrl"`
 }
 
+//openapi:schema WeatherSampleDTO
 type Sample struct {
-	ID                  int64     `json:"id"`
-	Provider            string    `json:"provider"`
-	Source              string    `json:"source"`
-	Latitude            float64   `json:"latitude"`
-	Longitude           float64   `json:"longitude"`
-	ObservedAt          time.Time `json:"observedAt"`
-	FetchedAt           time.Time `json:"fetchedAt"`
-	WeatherCode         *int      `json:"weatherCode"`
-	Temperature         pg.Float  `json:"temperature"`
-	ApparentTemperature pg.Float  `json:"apparentTemperature"`
-	Humidity            pg.Float  `json:"humidity"`
-	Precipitation       pg.Float  `json:"precipitation"`
-	Rain                pg.Float  `json:"rain"`
-	Snowfall            pg.Float  `json:"snowfall"`
-	CloudCover          pg.Float  `json:"cloudCover"`
-	WindSpeed           pg.Float  `json:"windSpeed"`
-	WindGust            pg.Float  `json:"windGust"`
-	WindDirection       pg.Float  `json:"windDirection"`
-	Pressure            pg.Float  `json:"pressure"`
+	ID                  int64        `json:"id"`
+	Provider            string       `json:"provider"`
+	Source              sampleSource `json:"source"`
+	Latitude            float64      `json:"latitude"`
+	Longitude           float64      `json:"longitude"`
+	ObservedAt          time.Time    `json:"observedAt"`
+	FetchedAt           time.Time    `json:"fetchedAt"`
+	WeatherCode         *int         `json:"weatherCode"`
+	Temperature         pg.Float     `json:"temperature"`
+	ApparentTemperature pg.Float     `json:"apparentTemperature"`
+	Humidity            pg.Float     `json:"humidity"`
+	Precipitation       pg.Float     `json:"precipitation"`
+	Rain                pg.Float     `json:"rain"`
+	Snowfall            pg.Float     `json:"snowfall"`
+	CloudCover          pg.Float     `json:"cloudCover"`
+	WindSpeed           pg.Float     `json:"windSpeed"`
+	WindGust            pg.Float     `json:"windGust"`
+	WindDirection       pg.Float     `json:"windDirection"`
+	Pressure            pg.Float     `json:"pressure"`
 }
 
+//openapi:schema WeatherSamplesResponse
 type sampleList struct {
 	Status
 	Units   map[string]string `json:"units"`
@@ -47,15 +50,15 @@ var units = map[string]string{
 	"snowfall": "cm", "cloudCover": "%", "windSpeed": "km/h", "windGust": "km/h", "windDirection": "°", "pressure": "hPa",
 }
 
-// report is what administrators see.
-type report struct {
+//openapi:schema WeatherStatusResponse
+type Report struct {
 	Enabled         bool             `json:"enabled"`
 	Configured      bool             `json:"configured"`
 	Provider        string           `json:"provider"`
 	DailyLimit      int              `json:"dailyRequestLimit"`
 	Reserve         int              `json:"ongoingReserve"`
-	Used            int              `json:"requestsUsedToday"`
-	Remaining       int              `json:"requestsRemainingToday"`
+	Used            int64            `json:"requestsUsedToday"`
+	Remaining       int64            `json:"requestsRemainingToday"`
 	Targets         map[string]int64 `json:"targetsByStatus"`
 	Claimable       int64            `json:"claimablePendingTargets"`
 	Blocked         *string          `json:"fetchBlockedReason"`
@@ -67,6 +70,7 @@ type report struct {
 	Health          *health.State    `json:"providerHealth"`
 }
 
+//openapi:schema WeatherReconciliationStatus
 type ranges struct {
 	Pending         int64      `json:"pendingUserRanges"`
 	Eligible        int64      `json:"eligibleUserRanges"`
@@ -76,6 +80,7 @@ type ranges struct {
 	EligibleThrough time.Time  `json:"eligibleThrough"`
 }
 
+//openapi:schema WeatherProcessingStatus
 type processing struct {
 	Running   bool       `json:"running"`
 	Waiting   int        `json:"waitingWorkers"`
@@ -85,8 +90,19 @@ type processing struct {
 	StartedAt *time.Time `json:"startedAt"`
 }
 
+//openapi:schema WeatherWorkAcceptedResponse
 type accepted struct {
 	Accepted       bool  `json:"accepted"`
 	AlreadyRunning bool  `json:"alreadyRunning"`
-	Queued         int64 `json:"queuedUserRanges"`
+	Queued         int64 `json:"queuedUserRanges" openapi:"format=int32"`
 }
+
+//openapi:schema WeatherTargetSource
+type sampleSource string
+
+const (
+	sampleOngoing    sampleSource = "ONGOING"
+	sampleImport     sampleSource = "IMPORT_BACKFILL"
+	sampleHistorical sampleSource = "HISTORICAL_BACKFILL"
+	sampleAdmin      sampleSource = "ADMIN_BACKFILL"
+)

@@ -3,6 +3,8 @@ package insight
 import "time"
 
 // Weather is what all samples of a user say.
+//
+//openapi:schema WeatherInsights
 type Weather struct {
 	Samples    int64      `json:"samplesCount"`
 	Coldest    *Sample    `json:"coldestTemperature"`
@@ -17,6 +19,7 @@ type Weather struct {
 	End        time.Time  `json:"weatherCoverageEnd"`
 }
 
+//openapi:schema WeatherSampleInsight
 type Sample struct {
 	ObservedAt    time.Time `json:"observedAt"`
 	Latitude      float64   `json:"latitude"`
@@ -29,11 +32,13 @@ type Sample struct {
 	WindSpeed     *float64  `json:"windSpeed"`
 }
 
+//openapi:schema WeatherDailyPrecipitationInsight
 type RainyDay struct {
 	Date          string  `json:"date"`
 	Precipitation float64 `json:"precipitation"`
 }
 
+//openapi:schema WeatherConditionInsight
 type Condition struct {
 	WeatherCode int    `json:"weatherCode"` // the lowest of those with this label
 	Label       string `json:"label"`

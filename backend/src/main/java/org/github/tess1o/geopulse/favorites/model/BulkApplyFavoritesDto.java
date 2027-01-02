@@ -20,18 +20,22 @@ import java.util.UUID;
 @Data
 public class BulkApplyFavoritesDto {
     @NotNull
+    @Schema(required = false)
     private List<@NotNull @Valid AddPointToFavoritesDto> points = List.of();
     @NotNull
+    @Schema(required = false)
     private List<@NotNull @Valid AddAreaToFavoritesDto> areas = List.of();
     @NotNull
+    @Schema(required = false)
     private List<@NotNull @Valid Update> updates = List.of();
     @NotNull
-    @Schema(description = "Changes of favorite histories, applied in this order after the edits.")
+    @Schema(required = false, description = "Changes of favorite histories, applied in this order after the edits.")
     private List<@NotNull @Valid Operation> operations = List.of();
     @NotNull
+    @Schema(required = false)
     private List<@NotNull @Positive Long> deleteIds = List.of();
     @NotNull
-    @Schema(description = "Loaded revisions to check. Required for every history targeted by temporal operations. "
+    @Schema(required = false, description = "Loaded revisions to check. Required for every history targeted by temporal operations. "
             + "For updates and deletions, omitted histories are locked without a revision check.")
     private Map<UUID, Long> historyRevisions = Map.of();
 

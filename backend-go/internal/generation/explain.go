@@ -11,20 +11,24 @@ import (
 )
 
 // TypeExplanation tells why a trip got its type: which types were considered, in the order of the decision, and what each would have needed.
+//
+//openapi:schema TripClassificationDetailsDTO
 type TypeExplanation struct {
 	TripID     int64      `json:"tripId"`
 	Timestamp  time.Time  `json:"timestamp"`
 	Seconds    int64      `json:"tripDurationSeconds"`
 	Distance   int64      `json:"distanceMeters"`
 	Current    string     `json:"currentClassification"`
-	Automatic  TripType   `json:"algorithmClassification"` // with the options as they are now
-	Source     string     `json:"movementTypeSource"`      // AUTO or MANUAL
+	Automatic  TripType   `json:"algorithmClassification" openapi:"as=string"` // with the options as they are now
+	Source     string     `json:"movementTypeSource"`                          // AUTO or MANUAL
 	Statistics tripFacts  `json:"statistics"`
 	Thresholds thresholds `json:"thresholds"`
 	Steps      []step     `json:"steps"`
 	Reason     string     `json:"finalReason"`
 }
 
+//
+//openapi:schema TripStatistics
 type tripFacts struct {
 	Average       *float64 `json:"avgGpsSpeedKmh"`
 	Highest       *float64 `json:"maxGpsSpeedKmh"`
@@ -40,6 +44,8 @@ type tripFacts struct {
 }
 
 // thresholds are the options that matter. Those of a type that is switched off are nil.
+//
+//openapi:schema ClassificationThresholds
 type thresholds struct {
 	WalkingMaxAvgSpeed float64 `json:"walkingMaxAvgSpeed"`
 	WalkingMaxMaxSpeed float64 `json:"walkingMaxMaxSpeed"`
@@ -47,7 +53,7 @@ type thresholds struct {
 	CarEnabled                  bool     `json:"carEnabled"`
 	MotorcycleEnabled           bool     `json:"motorcycleEnabled"`
 	PublicTransportationEnabled bool     `json:"publicTransportationEnabled"`
-	PreferredMotorizedType      TripType `json:"preferredMotorizedType"`
+	PreferredMotorizedType      TripType `json:"preferredMotorizedType" openapi:"as=string"`
 	CarMinAvgSpeed              *float64 `json:"carMinAvgSpeed"`
 	CarMinMaxSpeed              *float64 `json:"carMinMaxSpeed"`
 
@@ -122,14 +128,18 @@ func (o *options) thresholds() thresholds {
 }
 
 // step is one type that was considered, or not because it is switched off or another one had been found.
+//
+//openapi:schema ClassificationStep
 type step struct {
-	Type    TripType `json:"tripType"`
+	Type    TripType `json:"tripType" openapi:"as=string"`
 	Checked bool     `json:"checked"`
 	Passed  bool     `json:"passed"`
 	Reason  string   `json:"reason"`
 	Checks  []check  `json:"checks"`
 }
 
+//
+//openapi:schema ThresholdCheck
 type check struct {
 	Name      string   `json:"name"`
 	Operator  string   `json:"operator"`

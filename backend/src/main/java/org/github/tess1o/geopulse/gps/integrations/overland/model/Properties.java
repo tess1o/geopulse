@@ -27,7 +27,7 @@ public class Properties {
     private Double verticalAccuracy;
     private String wifi;
     private int course;
-    private int altitude;
+    private double altitude;
     @JsonProperty("course_accuracy")
     private double courseAccuracy;
     @JsonProperty("device_id")

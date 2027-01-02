@@ -107,6 +107,8 @@ type Optional[T any] struct {
 	Value *T // nil for null
 }
 
+func (Optional[T]) SchemaOf() any { return *new(T) }
+
 func (o *Optional[T]) UnmarshalJSONFrom(d *jsontext.Decoder) error {
 	o.Given = true
 	return json.UnmarshalDecode(d, &o.Value)

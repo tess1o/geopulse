@@ -1,6 +1,8 @@
 package favorite
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"math"
 	"strconv"
 	"strings"
@@ -8,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/tess1o/geopulse/backend-go/internal/geo"
+	"github.com/tess1o/geopulse/backend-go/internal/lenient"
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
@@ -17,11 +20,14 @@ const (
 	invalidShape = "VALID_AREA_BOUNDS"
 )
 
+//openapi:schema AddPointToFavoritesDto
 type pointRequest struct {
-	Name       string     `json:"name"`
-	Lat        float64    `json:"lat"`
-	Lon        float64    `json:"lon"`
-	ValidFrom  *time.Time `json:"validFrom"`
+	Name string  `json:"name" example:"Home"`
+	Lat  float64 `json:"lat" example:"50.4501"`
+	Lon  float64 `json:"lon" example:"30.5234"`
+	// When the favorite starts to apply, inclusive. Absent for a favorite that has always applied.
+	ValidFrom *time.Time `json:"validFrom" example:"2026-11-06T00:00:00Z"`
+	// When the favorite stops applying, exclusive. Absent for a favorite that still applies.
 	ValidUntil *time.Time `json:"validUntil"`
 }
 
@@ -35,10 +41,13 @@ func (q *pointRequest) favorite() New {
 	return New{q.Name, *position(q.Lat, q.Lon), q.ValidFrom, q.ValidUntil}
 }
 
+//openapi:schema AddAreaToFavoritesDto
 type areaRequest struct {
-	Name string `json:"name"`
+	Name string `json:"name" example:"Office campus"`
 	shape
-	ValidFrom  *time.Time `json:"validFrom"`
+	// When the favorite starts to apply, inclusive. Absent for a favorite that has always applied.
+	ValidFrom *time.Time `json:"validFrom" example:"2026-11-06T00:00:00Z"`
+	// When the favorite stops applying, exclusive. Absent for a favorite that still applies.
 	ValidUntil *time.Time `json:"validUntil"`
 }
 
@@ -60,12 +69,12 @@ func (q *areaRequest) favorite() New {
 
 // details are what can be changed about a version.
 type details struct {
-	Name      string   `json:"name"`
-	City      *string  `json:"city"`
-	Country   *string  `json:"country"`
+	Name    string  `json:"name"`
+	City    *string `json:"city"`
+	Country *string `json:"country"`
+	shape
 	Latitude  *float64 `json:"latitude"`
 	Longitude *float64 `json:"longitude"`
-	shape
 }
 
 func (q *details) Validate(c *problem.Check) {
@@ -97,27 +106,62 @@ func (q *details) changes() (Changes, error) {
 	return changes, nil
 }
 
+type editDetails struct {
+	Name    string  `json:"name" example:"Home"`
+	City    *string `json:"city" example:"Kyiv"`
+	Country *string `json:"country" example:"Ukraine"`
+	shape
+	// New position of a point favorite, with longitude; absent to keep it.
+	Latitude *float64 `json:"latitude" example:"50.4501"`
+	// New position of a point favorite, with latitude; absent to keep it.
+	Longitude *float64 `json:"longitude" example:"30.5234"`
+}
+
+//openapi:schema EditFavoriteDto
 type updateRequest struct {
-	details
+	editDetails
+	// Revision of the favorite's history the change is based on. When given, the change is refused if the history was changed since.
 	ExpectedRevision *int64 `json:"expectedRevision"`
 }
 
+//openapi:schema SplitFavoriteDto
 type splitRequest struct {
-	details
-	EffectiveFrom    *time.Time `json:"effectiveFrom"`
-	ExpectedRevision *int64     `json:"expectedRevision"`
+	// When the new version starts to apply; must fall inside the version's period.
+	EffectiveFrom *time.Time `json:"effectiveFrom" example:"2026-11-06T00:00:00Z"`
+	Name          string     `json:"name" example:"Vanilla Hair & Beauty"`
+	// City of the new version; the current one's when absent.
+	City *string `json:"city"`
+	// Country of the new version; the current one's when absent.
+	Country *string `json:"country"`
+	// Position of a point's new version, with longitude; the current one when absent.
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	// Shape of an area's new version; the current one when absent.
+	Geometry *polygon `json:"geometry"`
+	// Revision of the favorite's history the change is based on.
+	ExpectedRevision *int64 `json:"expectedRevision"`
+}
+
+func (q *splitRequest) details() details {
+	return details{Name: q.Name, City: q.City, Country: q.Country, Latitude: q.Latitude, Longitude: q.Longitude,
+		shape: shape{Geometry: q.Geometry}}
 }
 
 func (q *splitRequest) Validate(c *problem.Check) {
-	q.details.Validate(c)
+	details := q.details()
+	details.Validate(c)
 	c.Given("effectiveFrom", q.EffectiveFrom != nil, "The date the change applies from is required")
 	checkRevision(c, q.ExpectedRevision)
 }
 
+//openapi:schema FavoritePeriodDto
 type periodRequest struct {
-	ValidFrom        web.Optional[time.Time] `json:"validFrom"`
-	ValidUntil       web.Optional[time.Time] `json:"validUntil"`
-	ExpectedRevision *int64                  `json:"expectedRevision"`
+	// Start, inclusive; null when the version has always applied. Required key.
+	ValidFrom web.Optional[time.Time] `json:"validFrom" example:"2025-03-01T00:00:00Z" openapi:"nullable"`
+	// End, exclusive; null when the version still applies. Required key.
+	ValidUntil web.Optional[time.Time] `json:"validUntil" openapi:"nullable"`
+	// Revision of the favorite's history the change is based on.
+	ExpectedRevision *int64 `json:"expectedRevision"`
 }
 
 func (q *periodRequest) Validate(c *problem.Check) {
@@ -125,9 +169,11 @@ func (q *periodRequest) Validate(c *problem.Check) {
 	checkRevision(c, q.ExpectedRevision)
 }
 
+//openapi:schema FavoriteHistoryDateDto
 type resumeRequest struct {
-	At               *time.Time `json:"at"`
-	ExpectedRevision *int64     `json:"expectedRevision"`
+	At *time.Time `json:"at" example:"2026-11-06T00:00:00Z"`
+	// Revision of the favorite's history the change is based on.
+	ExpectedRevision *int64 `json:"expectedRevision"`
 }
 
 func (q *resumeRequest) Validate(c *problem.Check) {
@@ -135,28 +181,24 @@ func (q *resumeRequest) Validate(c *problem.Check) {
 	checkRevision(c, q.ExpectedRevision)
 }
 
+//openapi:schema FavoriteRevisionDto
 type undoRequest struct {
+	// Revision of the favorite's history the change is based on.
 	ExpectedRevision *int64 `json:"expectedRevision"`
 }
 
 func (q *undoRequest) Validate(c *problem.Check) { checkRevision(c, q.ExpectedRevision) }
 
+//openapi:schema BulkApplyFavoritesDto
 type batchRequest struct {
 	Points  []pointRequest `json:"points"`
 	Areas   []areaRequest  `json:"areas"`
-	Updates []struct {
-		FavoriteID int64    `json:"favoriteId"`
-		Changes    *details `json:"changes"`
-	} `json:"updates"`
-	Operations []struct {
-		Type       OperationType           `json:"type"`
-		FavoriteID int64                   `json:"favoriteId"`
-		At         *time.Time              `json:"at"`
-		ValidFrom  web.Optional[time.Time] `json:"validFrom"`
-		ValidUntil web.Optional[time.Time] `json:"validUntil"`
-		details
-	} `json:"operations"`
-	DeleteIDs        []int64             `json:"deleteIds"`
+	Updates []batchUpdate  `json:"updates"`
+	// Changes of favorite histories, applied in this order after the edits.
+	Operations []batchOperation `json:"operations"`
+	DeleteIDs  []int64          `json:"deleteIds"`
+	// Loaded revisions to check. Required for every history targeted by temporal operations. For updates and deletions, omitted histories are locked without
+	// a revision check.
 	HistoryRevisions map[uuid.UUID]int64 `json:"historyRevisions"`
 }
 
@@ -180,7 +222,7 @@ func (q *batchRequest) Validate(c *problem.Check) {
 			case SetPeriod:
 				c.True("bothBoundsGiven", o.ValidFrom.Given && o.ValidUntil.Given, "PERIOD requires both validFrom and validUntil; use null for an unbounded side")
 			case Split:
-				o.details.Validate(c)
+				o.details().Validate(c)
 			}
 		})
 	}
@@ -199,7 +241,7 @@ func (q *batchRequest) batch() (Batch, error) {
 		b.Updates = append(b.Updates, BatchUpdate{u.FavoriteID, changes})
 	}
 	for i, o := range q.Operations {
-		changes, err := o.details.changes()
+		changes, err := o.details().changes()
 		if err != nil {
 			return b, atOperation(err, i)
 		}
@@ -208,6 +250,7 @@ func (q *batchRequest) batch() (Batch, error) {
 	return b, nil
 }
 
+//openapi:schema BulkAddFavoritesDto
 type addAllRequest struct {
 	Points []pointRequest `json:"points"`
 	Areas  []areaRequest  `json:"areas"`
@@ -233,12 +276,13 @@ func newFavorites(points []pointRequest, areas []areaRequest) []New {
 	return favorites
 }
 
+//openapi:schema BulkUpdateFavoritesDto
 type citiesRequest struct {
-	FavoriteIDs   []int64 `json:"favoriteIds"`
-	UpdateCity    bool    `json:"updateCity"`
-	City          string  `json:"city"`
-	UpdateCountry bool    `json:"updateCountry"`
-	Country       string  `json:"country"`
+	FavoriteIDs   []int64 `json:"favoriteIds" example:"[12, 15]"`
+	UpdateCity    bool    `json:"updateCity" example:"true"`
+	City          string  `json:"city" example:"Kyiv"`
+	UpdateCountry bool    `json:"updateCountry" example:"false"`
+	Country       string  `json:"country" example:"Ukraine"`
 }
 
 func (q *citiesRequest) Validate(c *problem.Check) {
@@ -262,12 +306,13 @@ func (q *citiesRequest) values() (city, country *string) {
 	return city, country
 }
 
+//openapi:schema FavoriteReconcileRequest
 type reconcileRequest struct {
-	ProviderName       string  `json:"providerName"`
-	FavoriteIDs        []int64 `json:"favoriteIds"`
-	ReconcileAll       bool    `json:"reconcileAll"`
-	FilterByType       Type    `json:"filterByType"`
-	FilterBySearchText string  `json:"filterBySearchText"`
+	ProviderName       string  `json:"providerName" example:"Nominatim"`
+	FavoriteIDs        []int64 `json:"favoriteIds" example:"[12, 15]"`
+	ReconcileAll       bool    `json:"reconcileAll" example:"false"`
+	FilterByType       Type    `json:"filterByType" example:"POINT"`
+	FilterBySearchText string  `json:"filterBySearchText" example:"Kyiv"`
 }
 
 func (q *reconcileRequest) Validate(c *problem.Check) {
@@ -321,14 +366,16 @@ func position(lat, lon float64) *Location {
 
 // shape is an area as a polygon, or as the corners of a rectangle.
 type shape struct {
-	NorthEastLat *float64 `json:"northEastLat"`
-	NorthEastLon *float64 `json:"northEastLon"`
-	SouthWestLat *float64 `json:"southWestLat"`
-	SouthWestLon *float64 `json:"southWestLon"`
+	NorthEastLat *float64 `json:"northEastLat" example:"50.452"`
+	NorthEastLon *float64 `json:"northEastLon" example:"30.526"`
+	SouthWestLat *float64 `json:"southWestLat" example:"50.449"`
+	SouthWestLon *float64 `json:"southWestLon" example:"30.521"`
 	Geometry     *polygon `json:"geometry"`
 }
 
 // polygon is GeoJSON.
+//
+//openapi:schema AreaGeometry
 type polygon struct {
 	Type        string         `json:"type"`
 	Coordinates [][][]*float64 `json:"coordinates"`
@@ -387,3 +434,42 @@ func (p *polygon) area() (*Location, *problem.Error) {
 }
 
 func inRange(lon, lat float64) bool { return math.Abs(lon) <= 180 && math.Abs(lat) <= 90 }
+
+//openapi:schema Update
+type batchUpdate struct {
+	FavoriteID int64         `json:"favoriteId" openapi:"required"`
+	Changes    *batchChanges `json:"changes" openapi:"required,as=EditFavoriteDto"`
+}
+
+//openapi:schema Operation
+type batchOperation struct {
+	Type OperationType `json:"type" openapi:"required"`
+	// The version the change applies to; an existing favorite.
+	FavoriteID int64                   `json:"favoriteId" openapi:"required"`
+	At         *time.Time              `json:"at"`
+	ValidFrom  web.Optional[time.Time] `json:"validFrom"`
+	ValidUntil web.Optional[time.Time] `json:"validUntil"`
+	Name       string                  `json:"name"`
+	City       *string                 `json:"city"`
+	Country    *string                 `json:"country"`
+	Latitude   *float64                `json:"latitude"`
+	Longitude  *float64                `json:"longitude"`
+	Geometry   *polygon                `json:"geometry"`
+}
+
+func (q *batchOperation) details() *details {
+	return &details{Name: q.Name, City: q.City, Country: q.Country, Latitude: q.Latitude, Longitude: q.Longitude, shape: shape{Geometry: q.Geometry}}
+}
+
+type batchChanges updateRequest
+
+func (q *batchChanges) UnmarshalJSONFrom(in *jsontext.Decoder) error {
+	// Batch revisions are supplied in historyRevisions, so ignore a single-edit revision here.
+	return json.UnmarshalDecode(in, &q.editDetails, lenient.Values)
+}
+
+func (q *batchChanges) changes() (Changes, error) { return (*details)(&q.editDetails).changes() }
+
+func (q *batchChanges) Validate(c *problem.Check) { (*updateRequest)(q).Validate(c) }
+
+func (q *updateRequest) Validate(c *problem.Check) { (*details)(&q.editDetails).Validate(c) }

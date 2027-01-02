@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.admin.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.github.tess1o.geopulse.admin.deletion.UserDeletionResponse;
 import lombok.Builder;
 import lombok.Data;
@@ -15,6 +16,7 @@ public class UserDetailsResponse {
     private String email;
     private String fullName;
     private String role;
+    @JsonProperty("active")
     private boolean isActive;
     private boolean emailVerified;
     private String avatar;

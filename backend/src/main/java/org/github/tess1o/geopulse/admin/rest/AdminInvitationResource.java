@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -98,6 +101,8 @@ public class AdminInvitationResource {
      */
     @POST
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "201", description = "Invitation created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = CreateInvitationResponse.class)))
     @Operation(summary = "Create an invitation",
             description = "Creates a single-use registration invitation, optionally with an expiration time. The "
                     + "response contains the invitation token; the link is `<base URL>/register/invite/<token>`. "

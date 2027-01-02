@@ -18,7 +18,7 @@ type Violation struct {
 	// Request location containing the field
 	In string `json:"in"`
 	// Stable machine-readable validation code
-	Code string `json:"code"`
+	Code string `json:"code" openapi:"as=ApiViolationCode"`
 	// Primitive values used to format the validation message
 	Parameters map[string]any `json:"parameters,omitempty"`
 	// Localizable validation message
@@ -29,9 +29,12 @@ type Violation struct {
 //
 //openapi:schema MessageDescriptor
 type Message struct {
-	Key        string         `json:"key"`
+	// Stable frontend translation key
+	Key string `json:"key"`
+	// Primitive values used to format the message
 	Parameters map[string]any `json:"parameters"`
-	Fallback   string         `json:"fallback"`
+	// English fallback text
+	Fallback string `json:"fallback"`
 }
 
 // Check collects what is wrong with a request, so that clients learn everything at once.

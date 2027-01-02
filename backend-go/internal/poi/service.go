@@ -83,6 +83,8 @@ func (a area) key() string {
 }
 
 // Place is a sight with what the licence of its photo wants to be shown.
+//
+//openapi:schema PoiDto
 type Place struct {
 	ID            int64   `json:"id"`
 	ExternalID    string  `json:"externalId"`

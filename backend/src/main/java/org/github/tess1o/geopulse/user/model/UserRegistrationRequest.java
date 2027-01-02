@@ -18,7 +18,7 @@ public class UserRegistrationRequest {
     @Email(message = "Invalid email format")
     @NotBlank(message = "Email is required")
     @Size(max = 254, message = "Email cannot exceed 254 characters")
-    @Schema(examples = "jane@example.com")
+    @Schema(examples = "jane@example.com", format = "email")
     private String email;
 
     @NotBlank(message = "Password is required")

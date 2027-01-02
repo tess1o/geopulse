@@ -14,6 +14,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.auth.model.ApiTokenScope;
 import org.github.tess1o.geopulse.auth.security.RequiresApiTokenScope;
@@ -67,7 +68,7 @@ public class TimelineCorrectionResource {
     @Operation(summary = "List timeline corrections",
             description = "Every correction of the signed-in user, oldest first. Optionally restricted to "
                     + "corrections whose affected range intersects [from, to).")
-    public List<TimelineEditDTO> list(@QueryParam("from") String from, @QueryParam("to") String to) {
+    public List<TimelineEditDTO> list(@Parameter(description = "Start of the time range, as an ISO-8601 instant.") @QueryParam("from") String from, @Parameter(description = "End of the time range, as an ISO-8601 instant.") @QueryParam("to") String to) {
         Instant fromInstant = parseInstant(from);
         Instant toInstant = parseInstant(to);
         var all = edits.list(currentUser.getCurrentUserId());
@@ -128,8 +129,8 @@ public class TimelineCorrectionResource {
     @Operation(summary = "Undo a correction group",
             description = "Removes the group from the fold and schedules regeneration. With cascade=true, also undoes "
                     + "the later corrections that depend on it.")
-    public Response undo(@PathParam("groupId") UUID groupId,
-                         @QueryParam("cascade") @DefaultValue("false") boolean cascade) {
+    public Response undo(@Parameter(description = "ID of the correction group.") @PathParam("groupId") UUID groupId,
+                         @Parameter(description = "Also undo later corrections that depend on this group.") @QueryParam("cascade") @DefaultValue("false") boolean cascade) {
         return checked(() -> schedule(corrections.changeStatus(currentUser.getCurrentUserId(), groupId, false, cascade)));
     }
 
@@ -138,7 +139,7 @@ public class TimelineCorrectionResource {
     @RequiresApiTokenScope(ApiTokenScope.WRITE)
     @Operation(summary = "Restore a correction group",
             description = "Puts an undone group back into the fold and schedules regeneration.")
-    public Response restore(@PathParam("groupId") UUID groupId) {
+    public Response restore(@Parameter(description = "ID of the correction group.") @PathParam("groupId") UUID groupId) {
         return checked(() -> schedule(corrections.changeStatus(currentUser.getCurrentUserId(), groupId, true)));
     }
 

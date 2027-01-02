@@ -28,15 +28,19 @@ func open(ctx context.Context, db pg.DB, userID uuid.UUID) (s store, found bool,
 func (s store) args() pg.Args { return pg.Args{"user": s.userID, "zone": s.zone} }
 
 // City is one with a stay.
+//
+//openapi:schema City
 type City struct {
 	Name   string `json:"name"`
-	Visits int64  `json:"visits"`
+	Visits int64  `json:"visits" openapi:"format=int32"`
 }
 
+//openapi:schema Country
 type Country struct {
 	Name string `json:"name"`
 }
 
+//openapi:schema GeographicInsights
 type Regions struct {
 	Countries []Country `json:"countries"`
 	Cities    []City    `json:"cities"`
@@ -164,13 +168,15 @@ func (s store) weatherFirsts(ctx context.Context) (*weatherFirsts, error) {
 }
 
 // Badge is a badge as it was calculated last.
+//
+//openapi:schema Badge
 type Badge struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
 	Description string     `json:"description"`
 	Icon        string     `json:"icon"`
 	Earned      bool       `json:"earned"`
-	EarnedDate  *time.Time `json:"earnedDate"`
+	EarnedDate  *time.Time `json:"earnedDate" openapi:"as=string"`
 	Progress    *int       `json:"progress"`
 	Current     *int       `json:"current"`
 	Target      *int       `json:"target"`

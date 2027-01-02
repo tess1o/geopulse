@@ -39,7 +39,7 @@ type place struct {
 }
 
 func (p *place) geometry() Geometry {
-	g := Geometry{Type: "point", Latitude: p.Latitude, Longitude: p.Longitude, Coordinates: p.Outline}
+	g := Geometry{Type: "point", Latitude: p.Latitude, Longitude: p.Longitude, Coordinates: placeOutline(p.Outline)}
 	if p.IsArea {
 		g.Type = "area"
 	}

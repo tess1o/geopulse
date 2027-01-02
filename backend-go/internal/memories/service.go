@@ -71,7 +71,7 @@ func (s *Service) Ready(ctx context.Context, userID uuid.UUID, profile *time.Loc
 	}
 	n := 0
 	for i := range r.Cards {
-		if r.Cards[i].Subject != subjects[week] {
+		if r.Cards[i].Subject != memorySubject(subjects[week]) {
 			n++
 		}
 	}
@@ -340,9 +340,9 @@ func (s *Service) Hide(ctx context.Context, userID uuid.UUID, r Rule) (*Rule, bo
 	case r.Label == "" || length(r.Label) > mostLabel:
 		return nil, false, errRule("label must be 1 to 500 characters")
 	case !dated && (r.DateFrom != nil || r.DateTo != nil):
-		return nil, false, errRule(r.Kind + " rules have no dates")
+		return nil, false, errRule(string(r.Kind) + " rules have no dates")
 	case dated && (r.DateFrom == nil || r.DateTo == nil):
-		return nil, false, errRule(r.Kind + " rules need dateFrom and dateTo")
+		return nil, false, errRule(string(r.Kind) + " rules need dateFrom and dateTo")
 	case dated && *r.DateFrom > *r.DateTo:
 		return nil, false, errRule("dateFrom must not be after dateTo")
 	}

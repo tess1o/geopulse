@@ -130,7 +130,7 @@ func TestEveryTracker(t *testing.T) {
 		{"OWNTRACKS", "/owntracks", "/api/owntracks", location(50, 30, tst), "[]", []any{"Unknown Device", "5.00", "80.00", "10.00", "100.00"}},
 		{"GPSLOGGER", "/gpslogger", "/api/gpslogger", location(50, 30, tst), "[]", []any{"Unknown Device", "5.00", "80.00", "36.00", "100.00"}},
 		{"COLOTA", "/colota", "/api/colota", location(50, 30, tst), "[]", []any{"Colota", "5.00", "80.00", "36.00", "100.00"}},
-		{"OVERLAND", "/overland", "/api/overland", M{"locations": []M{feature(50, 30, at)}}, `{"result":"ok"}`, []any{"phone", "5.00", "84.00", "36.00", "104.00"}},
+		{"OVERLAND", "/overland", "/api/overland", M{"locations": []M{feature(50, 30, at)}}, `{"result":"ok"}`, []any{"phone", "5.00", "84.00", "36.00", "104.60"}},
 		{"DAWARICH", "/dawarich/points", "/api/dawarich/api/v1/points", M{"locations": []M{feature(50, 30, at)}}, "", []any{"phone", "5.00", "-1.00", "36.00", "105.00"}},
 		{"HOME_ASSISTANT", "/home-assistant", "/api/homeassistant", fromHA(50, 30, at), "", []any{"phone", "5.00", "85.00", "36.00", "105.00"}},
 		{"TRACCAR", "/traccar", "/api/traccar", fromTraccar(50, 30, at), "", []any{"phone", "5.00", "86.00", "18.52", "104.60"}},

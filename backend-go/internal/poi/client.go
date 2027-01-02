@@ -236,6 +236,8 @@ func (s *Service) download(ctx context.Context, o options, p photo) (*Image, err
 }
 
 // tested is what came out of asking both servers.
+//
+//openapi:schema PoiTestResponse
 type tested struct {
 	Success         bool    `json:"success"`
 	Wikidata        bool    `json:"wikidataSuccess"`

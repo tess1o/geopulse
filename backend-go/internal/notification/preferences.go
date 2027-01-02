@@ -15,7 +15,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
-// Preferences say what a user wants to be told, and where.
+//openapi:schema NotificationPreferencesDto
 type Preferences struct {
 	GpsHealthEnabled  bool    `json:"gpsHealthEnabled"` // when their phone stops sending points
 	GpsSilenceMinutes int     `json:"gpsSilenceMinutes"`
@@ -27,14 +27,14 @@ type Preferences struct {
 	WhatsNewEnabled   bool    `json:"whatsNewEnabled"`
 }
 
-// Channel is where notifications of one kind go.
+//openapi:schema Channel
 type Channel struct {
-	InAppEnabled     bool         `json:"inAppEnabled"`
-	AppriseEnabled   bool         `json:"appriseEnabled"`
-	RoutingMode      apprise.Mode `json:"routingMode"`
-	Destination      *string      `json:"destination"`
-	AppriseConfigKey *string      `json:"appriseConfigKey"`
-	AppriseTag       *string      `json:"appriseTag"`
+	InAppEnabled     bool         `json:"inAppEnabled" example:"true"`
+	AppriseEnabled   bool         `json:"appriseEnabled" example:"false"`
+	RoutingMode      apprise.Mode `json:"routingMode" example:"URLS"`
+	Destination      *string      `json:"destination" example:"tgram://bottoken/ChatID"`
+	AppriseConfigKey *string      `json:"appriseConfigKey" example:"geopulse"`
+	AppriseTag       *string      `json:"appriseTag" example:"family"`
 }
 
 func inApp() Channel { return Channel{InAppEnabled: true, RoutingMode: apprise.URLs} }

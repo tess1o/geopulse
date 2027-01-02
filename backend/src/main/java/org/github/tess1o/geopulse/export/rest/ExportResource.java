@@ -216,6 +216,8 @@ public class ExportResource {
                             schema = @Schema(type = SchemaType.STRING, format = "binary")),
                     @Content(mediaType = "application/gpx+xml",
                             schema = @Schema(type = SchemaType.STRING, format = "binary")),
+                    @Content(mediaType = "application/geo+json",
+                            schema = @Schema(type = SchemaType.STRING, format = "binary")),
                     @Content(mediaType = "text/csv",
                             schema = @Schema(type = SchemaType.STRING, format = "binary"))
             })

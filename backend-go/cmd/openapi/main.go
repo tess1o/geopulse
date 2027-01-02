@@ -39,9 +39,9 @@ func write(ctx context.Context, version, directory string) error {
 	if err != nil {
 		return err
 	}
-	document, err := openapi.New(backend.Endpoints, version)
-	if err != nil {
-		return err
+	document, problems := openapi.New(backend.Endpoints, version)
+	if document == nil {
+		return problems
 	}
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return err
@@ -56,5 +56,5 @@ func write(ctx context.Context, version, directory string) error {
 		}
 	}
 	fmt.Printf("%d endpoints, %d not described\n", len(backend.Endpoints)-len(document.Missing), len(document.Missing))
-	return nil
+	return problems // the files have what could be described, which helps while endpoints are being changed
 }

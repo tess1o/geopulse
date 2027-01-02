@@ -199,15 +199,20 @@ func (s store) firstVisits(ctx context.Context) ([]firstVisit, error) {
 		pg.Args{"user": s.userID})
 }
 
-// Rule is something the user does not want to be reminded of.
+//openapi:schema HiddenMemoryDto
+//openapi:about A rule that hides memories.
 type Rule struct {
-	ID         int64     `json:"id"`
-	Kind       string    `json:"kind"` // MEMORY, EVENT, PLACE, CITY, COUNTRY or DATES
-	SubjectKey string    `json:"subjectKey"`
-	Label      string    `json:"label"`
-	DateFrom   *day      `json:"dateFrom"`
-	DateTo     *day      `json:"dateTo"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID   int64    `json:"id" example:"12"`
+	Kind ruleKind `json:"kind"` // MEMORY, EVENT, PLACE, CITY, COUNTRY or DATES
+	// What the rule hides, as given by a card's hide targets.
+	SubjectKey string `json:"subjectKey" example:"city:Portugal:Lisbon"`
+	// How the rule is shown in the hidden list.
+	Label string `json:"label" example:"Lisbon"`
+	// First local date, for EVENT and DATES rules.
+	DateFrom *day `json:"dateFrom" example:"2023-12-14"`
+	// Last local date (inclusive), for EVENT and DATES rules.
+	DateTo    *day      `json:"dateTo" example:"2023-12-17"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 const selectRules = `SELECT id, kind, subject_key, label, date_from - date '1970-01-01' AS date_from, date_to - date '1970-01-01' AS date_to, created_at FROM memory_hidden WHERE user_id = @user `

@@ -13,30 +13,33 @@ func message(key, text string) *problem.Message {
 	return &problem.Message{Key: key, Parameters: map[string]any{}, Fallback: text}
 }
 
-// Status is what administrators see while a backup or a restore is going on, and afterwards.
+//openapi:schema AdminBackupStatusDto
 type Status struct {
-	OperationID        *string          `json:"operationId"`
-	StagingDatabase    *string          `json:"stagingDatabase"`
-	PreviousDatabase   *string          `json:"previousDatabase"`
-	State              *State           `json:"state"` // of a restore
-	RestartRequired    bool             `json:"restartRequired"`
-	BackupRunning      bool             `json:"backupRunning"`
-	RestoreRunning     bool             `json:"restoreRunning"`
-	RestoreRequired    bool             `json:"restoreRequired"`
-	EnvironmentBlocked bool             `json:"environmentBlocked"`
-	Status             string           `json:"status"`
-	Operation          *string          `json:"operation"`
-	FileName           *string          `json:"fileName"`
-	SizeBytes          *int64           `json:"sizeBytes"`
-	BytesWritten       *int64           `json:"bytesWritten"`
-	Transfer           *string          `json:"downloadTransfer"`
-	Transferred        *int64           `json:"downloadTransferredBytes"`
-	Phase              *string          `json:"phase"`
-	Message            *problem.Message `json:"message"`
-	Progress           *int             `json:"progressPercent"`
-	StartedAt          *time.Time       `json:"startedAt"`
-	CompletedAt        *time.Time       `json:"completedAt"`
-	Error              *string          `json:"error"`
+	OperationID        *string `json:"operationId"`
+	StagingDatabase    *string `json:"stagingDatabase"`
+	PreviousDatabase   *string `json:"previousDatabase"`
+	State              *State  `json:"state" openapi:"as=string"` // of a restore
+	RestartRequired    bool    `json:"restartRequired"`
+	BackupRunning      bool    `json:"backupRunning"`
+	RestoreRunning     bool    `json:"restoreRunning"`
+	RestoreRequired    bool    `json:"restoreRequired"`
+	EnvironmentBlocked bool    `json:"environmentBlocked"`
+	Status             string  `json:"status"`
+	Operation          *string `json:"operation"`
+	FileName           *string `json:"fileName"`
+	SizeBytes          *int64  `json:"sizeBytes"`
+	// Bytes written to the archive while a backup is running.
+	BytesWritten *int64 `json:"bytesWritten"`
+	// Browser download transfer state after the archive is built: running, completed, or failed.
+	Transfer *string `json:"downloadTransfer"`
+	// Bytes streamed to the browser for the current download transfer.
+	Transferred *int64           `json:"downloadTransferredBytes"`
+	Phase       *string          `json:"phase"`
+	Message     *problem.Message `json:"message"`
+	Progress    *int             `json:"progressPercent"`
+	StartedAt   *time.Time       `json:"startedAt"`
+	CompletedAt *time.Time       `json:"completedAt"`
+	Error       *string          `json:"error"`
 }
 
 // status is that of the restore, unless a backup came later.
@@ -68,7 +71,7 @@ func (s *Service) status() Status {
 	return st
 }
 
-// maintenanceStatus is what everybody may know.
+//openapi:schema MaintenanceStatusDto
 type maintenanceStatus struct {
 	State           string           `json:"state"`
 	Blocked         bool             `json:"blocked"`
@@ -97,19 +100,19 @@ func (s *Service) maintenanceStatus() maintenanceStatus {
 	return st
 }
 
-// Config are the settings of backups. The password is only accepted, and never shown.
+//openapi:schema AdminBackupConfigDto
 type Config struct {
-	Password           *string      `json:"password"`
-	PasswordConfigured bool         `json:"passwordConfigured"`
-	Scheduled          bool         `json:"scheduledEnabled"`
-	Cron               string       `json:"scheduledCron"`
-	Path               string       `json:"localPath"`
-	Keep               int          `json:"retentionCount"`
-	TimeoutMinutes     int          `json:"operationTimeoutMinutes"`
-	MaxAgeDays         int          `json:"healthMaxAgeDays"`
-	Apprise            bool         `json:"healthAppriseEnabled"`
-	Mode               apprise.Mode `json:"healthAppriseRoutingMode"`
-	Destination        string       `json:"healthAppriseDestination"`
-	ConfigKey          string       `json:"healthAppriseConfigKey"`
-	Tag                string       `json:"healthAppriseTag"`
+	Password           *string      `json:"password" example:"a-long-backup-passphrase" openapi:"writeOnly"`
+	PasswordConfigured bool         `json:"passwordConfigured" example:"true"`
+	Scheduled          bool         `json:"scheduledEnabled" example:"true"`
+	Cron               string       `json:"scheduledCron" example:"0 0 3 * * ?"`
+	Path               string       `json:"localPath" example:"/data/geopulse-backups"`
+	Keep               int          `json:"retentionCount" example:"7"`
+	TimeoutMinutes     int          `json:"operationTimeoutMinutes" example:"120"`
+	MaxAgeDays         int          `json:"healthMaxAgeDays" example:"2"`
+	Apprise            bool         `json:"healthAppriseEnabled" example:"false"`
+	Mode               apprise.Mode `json:"healthAppriseRoutingMode" example:"URLS"`
+	Destination        string       `json:"healthAppriseDestination" example:"tgram://bottoken/ChatID"`
+	ConfigKey          string       `json:"healthAppriseConfigKey" example:"geopulse"`
+	Tag                string       `json:"healthAppriseTag" example:"admins"`
 }

@@ -1,0 +1,26 @@
+{
+  "points": [
+    {
+      "timestamp": "2025-06-07T09:15:30Z",
+      "coordinates": {
+        "lat": 49.8419,
+        "lng": 24.0315
+      },
+      "accuracy": 8.0,
+      "battery": 82.0,
+      "velocity": 1.4,
+      "altitude": 296.0
+    },
+    {
+      "timestamp": "2025-06-07T09:16:30Z",
+      "coordinates": {
+        "lat": 49.8412,
+        "lng": 24.0331
+      },
+      "accuracy": 6.0,
+      "battery": 82.0,
+      "velocity": 1.5,
+      "altitude": 294.0
+    }
+  ]
+}

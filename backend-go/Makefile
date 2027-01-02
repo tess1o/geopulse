@@ -1,4 +1,4 @@
-.PHONY: build whats-new openapi test test-one test-unit test-clean check check-code check-map migrations parity-map
+.PHONY: build whats-new openapi openapi-check test test-one test-unit test-clean check check-code check-map migrations parity-map
 
 build: ## bin/geopulse for this machine. For another one: make build GOOS=linux GOARCH=arm64; with a version: make build VERSION=2.7.0
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(or $(VERSION),dev)" -o bin/geopulse ./cmd/geopulse
@@ -35,5 +35,8 @@ parity-map: ## adds new Java tests to parity/test-map.toml and prints what is po
 	python3 parity/test-map.py
 	UPDATE=1 go test -count=1 -run EnvironmentVariables -v ./internal/app | grep variables
 
-openapi: ## writes openapi/openapi.json and .yaml from the code; a version is optional: make openapi VERSION=2.7.0
-	go run ./cmd/openapi $(or $(VERSION),dev) openapi
+openapi: ## writes bin/openapi/openapi.json and .yaml from the code; a version is optional: make openapi VERSION=2.7.0
+	go run ./cmd/openapi $(or $(VERSION),dev) bin/openapi
+
+openapi-check: openapi ## the schema must be the same as that of Java, which "make openapi" in the root makes
+	python3 parity/openapi.py

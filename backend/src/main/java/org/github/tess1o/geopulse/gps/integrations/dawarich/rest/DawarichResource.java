@@ -26,8 +26,10 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
+import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirements;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiExtensions;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -67,7 +69,9 @@ public class DawarichResource {
                     + "returns `200`; the `X-Dawarich-Response` header says whether the supplied token is valid.")
     @APIResponse(responseCode = "200", description = "Dawarich-compatible health response",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                    schema = @Schema(type = SchemaType.OBJECT)))
+                    schema = @Schema(type = SchemaType.OBJECT,
+                            properties = @SchemaProperty(name = "status", type = SchemaType.STRING))))
+    @SecurityRequirements // anyone may ask, the token only changes a header
     @Extension(name = ApiExtensions.INTERNAL, value = "true", parseValue = true)
     public Response handleDawarichHealth(Request request, @HeaderParam("Authorization") String authHeader) {
         log.debug("Received Dawarich health request");

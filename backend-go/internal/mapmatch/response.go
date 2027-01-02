@@ -7,30 +7,34 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//openapi:schema MapMatchingResolutionResponse
 type Resolutions struct {
 	Enabled  bool         `json:"enabled"`
 	Provider string       `json:"provider"`
 	Trips    []Resolution `json:"trips"`
 }
 
-// Resolution is what is known about the way of a trip.
+//openapi:schema MapMatchingTripResolutionDTO
 type Resolution struct {
 	TripID      *int64           `json:"tripId"`
 	Status      resolutionStatus `json:"status"`
 	TargetID    *int64           `json:"targetId"`
 	Error       *problem.Message `json:"error"`
-	Source      *source          `json:"source"`
+	Source      *source          `json:"source" openapi:"as=string"`
 	RetryAt     *time.Time       `json:"retryAt"`
 	CompletedAt *time.Time       `json:"completedAt"`
-	PollAfter   *int64           `json:"pollAfterMs"`
+	PollAfter   *int             `json:"pollAfterMs"`
 	Ways        [][]position     `json:"segments"`
 }
 
+//openapi:schema MapMatchingResolutionStatus
 type resolutionStatus string
 
 const (
 	queued        resolutionStatus = "QUEUED"
+	workingResult resolutionStatus = "PROCESSING"
 	completed     resolutionStatus = "COMPLETED"
+	failedResult  resolutionStatus = "FAILED"
 	skippedResult resolutionStatus = "SKIPPED"
 	noResult      resolutionStatus = "UNAVAILABLE"
 )
@@ -46,14 +50,14 @@ const (
 )
 
 func (r *result) resolution(now time.Time) Resolution {
-	answer := Resolution{TripID: r.TripID, TargetID: &r.ID, Status: resolutionStatus(r.Status), Source: &r.Source, CompletedAt: r.CompletedAt, PollAfter: new(int64(0))}
+	answer := Resolution{TripID: r.TripID, TargetID: &r.ID, Status: resolutionStatus(r.Status), Source: &r.Source, CompletedAt: r.CompletedAt, PollAfter: new(0)}
 	if r.LastError != nil {
 		answer.Error = message("mapMatching.error.failed", *r.LastError)
 	}
 	switch r.Status {
 	case pending:
 		answer.Status, answer.RetryAt = queued, &r.NextAttemptAt
-		*answer.PollAfter = min(pollAtMost, max(pollAtLeast, r.NextAttemptAt.Sub(now).Milliseconds()))
+		*answer.PollAfter = min(pollAtMost, max(pollAtLeast, int(r.NextAttemptAt.Sub(now).Milliseconds())))
 	case processing:
 		*answer.PollAfter = pollWhileRunning
 	case matched:
@@ -67,7 +71,7 @@ func (r *result) resolution(now time.Time) Resolution {
 	return answer
 }
 
-// State is what administrators see.
+//openapi:schema MapMatchingAdminStatusDTO
 type State struct {
 	Enabled     bool        `json:"enabled"`
 	Configured  bool        `json:"configured"`
@@ -77,6 +81,7 @@ type State struct {
 	Diagnostics diagnostics `json:"diagnostics"`
 }
 
+//openapi:schema Worker
 type workerState struct {
 	Running      bool       `json:"running"`
 	Phase        string     `json:"phase"`
@@ -86,6 +91,7 @@ type workerState struct {
 	LastError    *string    `json:"lastError"`
 }
 
+//openapi:schema Backfill
 type progress struct {
 	Enabled        bool    `json:"enabled"`
 	TotalTrips     int64   `json:"totalTrips"`
@@ -107,12 +113,14 @@ func (p *progress) calculate() {
 	}
 }
 
+//openapi:schema Queue
 type queueState struct {
 	Queued     int64      `json:"queued"`
 	Processing int64      `json:"processing"`
 	Oldest     *time.Time `json:"oldestQueuedAt"`
 }
 
+//openapi:schema Diagnostics
 type diagnostics struct {
 	LastCompleted  *time.Time       `json:"lastWorkerCycleCompletedAt"`
 	OldestCursor   *time.Time       `json:"oldestReconciliationCursorAt"`
@@ -123,13 +131,15 @@ type diagnostics struct {
 	BySource       map[string]int64 `json:"targetsBySource"`
 }
 
+//openapi:schema MapMatchingRebuildResponse
 type rebuilt struct {
-	Mode     string `json:"mode"`
-	Users    int64  `json:"queuedUsers"`
-	Affected int64  `json:"affectedTargets"`
-	Purged   int64  `json:"purgedDetachedTargets"`
+	Mode     rebuildMode `json:"mode"`
+	Users    int64       `json:"queuedUsers"`
+	Affected int64       `json:"affectedTargets"`
+	Purged   int64       `json:"purgedDetachedTargets"`
 }
 
+//openapi:schema MapMatchingProviderTestResponse
 type tested struct {
 	Success  bool    `json:"success"`
 	Status   int     `json:"statusCode"`

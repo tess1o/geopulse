@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -43,4 +44,6 @@ public class OwnTracksLocationMessage {
     private Map<String, Object> ext;
     @JsonProperty("created_at")
     private Long createdAt;
+    @Schema(description = "Encrypted message, when `_type` is `encrypted`.")
+    private String data;
 }

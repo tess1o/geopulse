@@ -28,7 +28,7 @@ type row struct {
 
 func (r *row) note() Note {
 	return Note{ID: &r.ID, Source: geopulse, Title: r.Title, ContentMarkdown: r.ContentMarkdown, Snippet: r.Snippet, EventTime: r.EventTime,
-		Latitude: r.Latitude, Longitude: r.Longitude, LocationSource: r.LocationSource, AnchorType: anchor(r.AnchorType), AnchorID: r.AnchorID,
+		Latitude: r.Latitude, Longitude: r.Longitude, LocationSource: locationSource(r.LocationSource), AnchorType: anchor(r.AnchorType), AnchorID: r.AnchorID,
 		Editable: true, CreatedAt: r.CreatedAt, UpdatedAt: &r.UpdatedAt}
 }
 

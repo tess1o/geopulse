@@ -231,27 +231,39 @@ func (s *Service) abort(u *upload) {
 	_ = os.RemoveAll(u.directory)
 }
 
+//openapi:schema ChunkedUploadStatusResponse
 type uploadStatus struct {
-	ID        uuid.UUID `json:"uploadId"`
-	Name      string    `json:"fileName"`
-	Size      int64     `json:"fileSize"`
-	Parts     int       `json:"totalChunks"`
-	Received  int       `json:"receivedChunks"`
-	Progress  int       `json:"progress"`
-	State     string    `json:"status"`
-	Complete  bool      `json:"complete"`
-	Expired   bool      `json:"expired"`
-	ExpiresAt time.Time `json:"expiresAt"`
-	Indexes   []int     `json:"receivedChunkIndices"`
+	ID        uuid.UUID   `json:"uploadId"`
+	Name      string      `json:"fileName"`
+	Size      int64       `json:"fileSize"`
+	Parts     int         `json:"totalChunks"`
+	Received  int         `json:"receivedChunks"`
+	Progress  int         `json:"progress"`
+	State     uploadState `json:"status"`
+	Complete  bool        `json:"complete"`
+	Expired   bool        `json:"expired"`
+	ExpiresAt time.Time   `json:"expiresAt"`
+	Indexes   []int       `json:"receivedChunkIndices" openapi:"unique"`
 }
 
 func (u *upload) status() uploadStatus {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	st := uploadStatus{u.id, u.name, u.size, u.parts, len(u.received), len(u.received) * 100 / max(1, u.parts), u.state, len(u.received) == u.parts, u.expired(), u.expiresAt, []int{}}
+	st := uploadStatus{u.id, u.name, u.size, u.parts, len(u.received), len(u.received) * 100 / max(1, u.parts), uploadState(u.state), len(u.received) == u.parts, u.expired(), u.expiresAt, []int{}}
 	for part := range u.received {
 		st.Indexes = append(st.Indexes, part)
 	}
 	slices.Sort(st.Indexes)
 	return st
 }
+
+//openapi:schema UploadStatus
+type uploadState string
+
+const (
+	uploadingState  uploadState = "uploading"
+	assemblingState uploadState = "assembling"
+	completedState  uploadState = "completed"
+	failedState     uploadState = "failed"
+	expiredState    uploadState = "expired"
+)

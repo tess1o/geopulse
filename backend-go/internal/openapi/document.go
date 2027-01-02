@@ -1,6 +1,10 @@
-// Package openapi makes the OpenAPI schema from the code: the routes and the types of the handlers (web.API), the checks of requests (problem.Rules), and
-// the comments. It is not part of the server. The comment above a handler is the summary, and after an empty line the description. The comment above a field
-// is its description, and notes for developers stand behind it. "//openapi:schema Name" names a type, "//openapi:answer Text" says what an endpoint answers.
+// Package openapi makes the OpenAPI schema from the code. It is not part of the server, and works in two steps like the build of the Java backend:
+//
+//   - New describes what the code says: the routes and types of the handlers (web.API), the checks of requests (problem.Rules) and the comments.
+//   - enrich (filter.go) adds what is the same everywhere, like GeoPulseOpenApiFilter: tags and their groups, security, who may call, usual errors.
+//
+// The comment above a handler is the summary, and after an empty line the description. The comment above a field is its description, and notes for developers
+// stand behind it. "//openapi:schema Name" names a type, "//openapi:answer Text" says what an endpoint answers. ARCHITECTURE.md has the rest.
 package openapi
 
 import (
@@ -8,6 +12,8 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
+
+	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
 type Document struct {
@@ -19,8 +25,9 @@ type Document struct {
 	Paths      Map[*pathItem]        `json:"paths"`
 	Components components            `json:"components"`
 	Missing    []string              `json:"-"` // routes that are not registered with web.API
-	routes     map[string]*operation // by "GET /path/{id}"
-	mux        *http.ServeMux        // finds the route of an address, see Check
+	routes     map[string]*described // by "GET /path/{id}"
+	problem    *Schema
+	mux        *http.ServeMux // finds the route of an address, see Check
 }
 
 type info struct {
@@ -90,7 +97,24 @@ type response struct {
 }
 
 type media struct {
-	Schema *Schema `json:"schema"`
+	Schema   *Schema         `json:"schema,omitzero"`
+	Examples Map[example]    `json:"examples,omitempty"`
+	Encoding map[string]part `json:"encoding,omitempty"`
+}
+
+type example struct {
+	Value any `json:"value"`
+}
+
+type part struct {
+	ContentType string `json:"contentType"`
+}
+
+// described is an endpoint with its part of the document.
+type described struct {
+	web.Endpoint
+	operation *operation
+	answer    *Schema // also where the document does not say it, see undescribed
 }
 
 type components struct {
@@ -128,7 +152,14 @@ type Schema struct {
 	Items            *Schema      `json:"items,omitzero"`
 	Required         []string     `json:"required,omitempty"`
 	Properties       Map[*Schema] `json:"properties,omitempty"`
-	Additional       *Schema      `json:"additionalProperties,omitzero"`
+	Additional       any          `json:"additionalProperties,omitzero"` // a *Schema, or true
+	WriteOnly        bool         `json:"writeOnly,omitzero"`
+	UniqueItems      bool         `json:"uniqueItems,omitzero"`
+
+	// What the code knows, but the document does not say, as in Java. Check uses it.
+	always []string     // fields an answer always has
+	null   bool         // the value may be null
+	hidden Map[*Schema] // fields of a type with the directive opaque
 }
 
 // Map is a JSON object that keeps its order.

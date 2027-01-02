@@ -12,7 +12,7 @@ import (
 	"uuid"
 )
 
-// File is a backup on the disk of the server.
+//openapi:schema AdminBackupFileDto
 type File struct {
 	Name     string    `json:"fileName"`
 	Size     int64     `json:"sizeBytes"`

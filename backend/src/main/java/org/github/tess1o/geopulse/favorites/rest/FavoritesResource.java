@@ -20,6 +20,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -217,7 +219,8 @@ public class FavoritesResource {
 
     @POST
     @Path("/points")
-    @APIResponse(responseCode = "201", description = "Point favorite created")
+    @APIResponse(responseCode = "201", description = "Point favorite created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = FavoriteMutationResult.class)))
     @Operation(summary = "Add a favorite point",
             description = "Creates a favorite at a single location, optionally applying only from `validFrom` and/or "
                     + "until `validUntil`. Stays near the point that start in its period use the favorite's name. "
@@ -230,7 +233,8 @@ public class FavoritesResource {
 
     @POST
     @Path("/areas")
-    @APIResponse(responseCode = "201", description = "Area favorite created")
+    @APIResponse(responseCode = "201", description = "Area favorite created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = FavoriteMutationResult.class)))
     @Operation(summary = "Add a favorite area",
             description = "Creates a favorite covering a polygon or rectangle, such as a campus or a park, optionally "
                     + "applying only from `validFrom` and/or until `validUntil`. Stays inside the area that start in "
@@ -245,6 +249,8 @@ public class FavoritesResource {
     @POST
     @Path("/bulk-apply")
     @APIResponse(responseCode = "409", description = "A history changed since its revision, or periods would overlap")
+    @APIResponse(responseCode = "200", description = "Changes applied",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = FavoriteMutationResult.class)))
     @Operation(summary = "Apply queued favorite changes",
             description = "Atomically creates, edits, changes histories of and deletes favorites, in that order; "
                     + "history changes apply in the given order. Any failure rolls back all changes; a failing "
@@ -258,7 +264,8 @@ public class FavoritesResource {
 
     @POST
     @Path("/bulk")
-    @APIResponse(responseCode = "201", description = "Favorites created")
+    @APIResponse(responseCode = "201", description = "Favorites created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = BulkAddFavoritesResult.class)))
     @Operation(summary = "Add several favorites",
             description = "Creates several favorite points and areas in one request, each optionally with a period. "
                     + "The response reports which ones succeeded. A single timeline regeneration job is started for "

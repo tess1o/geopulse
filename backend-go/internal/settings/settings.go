@@ -18,12 +18,13 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/secret"
 )
 
+//openapi:schema ValueType
 type Type string
 
 const (
 	Text    Type = "STRING"
-	Integer Type = "INTEGER"
 	Boolean Type = "BOOLEAN"
+	Integer Type = "INTEGER"
 	Secret  Type = "ENCRYPTED" // encrypted in the database
 )
 

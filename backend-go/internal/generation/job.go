@@ -200,19 +200,21 @@ const (
 )
 
 // Counts is how many jobs are known, by what they do.
+//
+//openapi:schema TimelineJobStatistics
 type Counts struct {
-	Total     int `json:"totalJobs"`
-	Queued    int `json:"queuedJobs"`
-	Running   int `json:"runningJobs"`
-	Completed int `json:"completedJobs"`
-	Failed    int `json:"failedJobs"`
-	Users     int `json:"activeUserJobs"` // with a job that has not ended
+	Total     int64 `json:"totalJobs"`
+	Queued    int64 `json:"queuedJobs"`
+	Running   int64 `json:"runningJobs"`
+	Completed int64 `json:"completedJobs"`
+	Failed    int64 `json:"failedJobs"`
+	Users     int64 `json:"activeUserJobs"` // with a job that has not ended
 }
 
 func (r *Runner) Counts() Counts {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	c := Counts{Total: len(r.jobs)}
+	c := Counts{Total: int64(len(r.jobs))}
 	for _, f := range r.jobs {
 		j := f.snapshot()
 		if j.Active {

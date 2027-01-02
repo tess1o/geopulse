@@ -93,6 +93,7 @@ func (g *Geocoder) bulkUpdate(ctx context.Context, userID uuid.UUID, q bulkUpdat
 	return out, nil
 }
 
+//openapi:schema BulkUpdateGeocodingResult
 type bulkUpdateResult struct {
 	TotalRequested int              `json:"totalRequested"`
 	SuccessCount   int              `json:"successCount"`
@@ -100,6 +101,7 @@ type bulkUpdateResult struct {
 	Failures       map[int64]string `json:"failures"`
 }
 
+//openapi:schema GeocodingProviderDTO
 type providerInfo struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"displayName"`

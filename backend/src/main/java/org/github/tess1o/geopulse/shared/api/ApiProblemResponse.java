@@ -37,6 +37,14 @@ public final class ApiProblemResponse {
     public String requestId;
 
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @Schema(description = "Field of the request body that could not be read, when applicable")
+    public String field;
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @Schema(description = "Scope the API token lacks, when applicable")
+    public String requiredScope;
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     @Schema(description = "Error-code specific parameters, used to format the detail")
     public Map<String, Object> parameters;
 

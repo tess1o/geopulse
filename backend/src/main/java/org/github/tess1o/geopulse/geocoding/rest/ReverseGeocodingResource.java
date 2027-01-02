@@ -24,6 +24,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
@@ -82,7 +85,7 @@ public class ReverseGeocodingResource {
                     + "Returns a preview ID and candidate IDs for selection. The preview expires after ten minutes "
                     + "or when the user requests another preview.")
     public GeocodingCandidatePreview previewCandidates(
-            @PathParam("id") Long id,
+            @Parameter(description = "Geocoding result ID.") @PathParam("id") Long id,
             @Valid @jakarta.validation.constraints.NotNull GeocodingCandidateRequest request) {
         return reconciliationService.previewCandidates(currentUserService.getCurrentUserId(), id, request.providerName());
     }
@@ -93,7 +96,7 @@ public class ReverseGeocodingResource {
             description = "Applies a candidate from the user's current preview to the geocoding entry and their linked "
                     + "stays. Rejects expired previews or entries changed since preview, and preserves other users' "
                     + "data when the entry is shared.")
-    public ReverseGeocodingDTO selectCandidate(@PathParam("id") Long id,
+    public ReverseGeocodingDTO selectCandidate(@Parameter(description = "Geocoding result ID.") @PathParam("id") Long id,
             @Valid @jakarta.validation.constraints.NotNull GeocodingCandidateSelection selection) {
         return reconciliationService.selectCandidate(currentUserService.getCurrentUserId(), id, selection);
     }
@@ -219,6 +222,8 @@ public class ReverseGeocodingResource {
 
     @POST
     @Path("/normalization-rules")
+    @APIResponse(responseCode = "201", description = "Normalization rule created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = NormalizationRuleDto.class)))
     @Operation(summary = "Create a normalization rule",
             description = "Creates a rule that renames a country (`ruleType: COUNTRY`) or a city within a country "
                     + "(`ruleType: CITY`). New favorites and re-resolved locations use the rule automatically; "

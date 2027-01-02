@@ -4,45 +4,57 @@ import "time"
 
 const maxPhotos = 5000 // of an answer that has a limit
 
-type found struct {
+//openapi:schema ImmichPhotoSearchResponse
+type Found struct {
 	Photos    []Photo `json:"photos"`
 	Total     int     `json:"totalCount"`
 	Truncated bool    `json:"truncated,omitzero"`
 }
 
 // Limited are the first photos, with how many there are. A limit of 0 is none.
-func (p Photos) Limited(limit int) found {
+func (p Photos) Limited(limit int) Found {
 	list := p.List
 	if limit > 0 {
 		list = list[:min(len(list), limit, maxPhotos)]
 	}
-	return found{list, len(p.List), p.Truncated}
+	return Found{list, len(p.List), p.Truncated}
 }
 
+//openapi:schema ImmichConfigResponse
 type connection struct {
 	ServerURL *string `json:"serverUrl"`
 	Enabled   bool    `json:"enabled"`
 	APIKey    *string `json:"apiKey"`
 }
 
+//openapi:schema ImmichTimelineImportPreview
 type planned struct {
-	Found   int           `json:"photosFound"`
-	Used    int           `json:"photosUsed"`
-	Skipped Skipped       `json:"skipped"`
-	Count   int           `json:"stayCount"`
-	Days    int           `json:"daysFilled"`
-	First   *string       `json:"firstDay"`
-	Last    *string       `json:"lastDay"`
-	Stays   []plannedStay `json:"stays"` // the first ones
+	// Photos Immich returned for the request.
+	Found int `json:"photosFound"`
+	// Photos that become stays.
+	Used int `json:"photosUsed"`
+	// Photos left out, by reason.
+	Skipped Skipped `json:"skipped"`
+	// Number of planned stays.
+	Count int `json:"stayCount"`
+	// Days, in the user's time zone, that the stays fill.
+	Days  int     `json:"daysFilled"`
+	First *string `json:"firstDay" openapi:"as=LocalDate"`
+	Last  *string `json:"lastDay" openapi:"as=LocalDate"`
+	// The planned stays in time order, at most 500; stayCount has the total.
+	Stays []plannedStay `json:"stays"` // the first ones
 }
 
+//openapi:schema Stay
 type plannedStay struct {
-	Start     time.Time `json:"startTime"`
+	Start time.Time `json:"startTime"`
+	// End of the stay; a short stay is extended to the minimum stay duration.
 	End       time.Time `json:"endTime"`
 	Latitude  float64   `json:"latitude"`
 	Longitude float64   `json:"longitude"`
 	Photos    int       `json:"photoCount"`
-	PhotoID   string    `json:"photoId"` // one of them
+	// One of the stay's photos, for a thumbnail.
+	PhotoID string `json:"photoId"` // one of them
 }
 
 func (p *Plan) answer() planned {

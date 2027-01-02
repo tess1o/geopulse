@@ -128,7 +128,7 @@
         </button>
 
         <div class="gp-user-menu-version">
-          <span>{{ t('nav.version') }} {{ appVersion }}</span>
+          <span>{{ t('nav.version') }} {{ appVersion }}{{ isGoBackend ? ' (Go)' : '' }}</span>
           <a
             v-if="updateAvailable && latestVersion"
             :href="releaseUrl"
@@ -178,6 +178,7 @@ const open = ref(false)
 const panelId = `gp-user-menu-${Math.random().toString(36).slice(2, 10)}`
 
 const appVersion = ref('')
+const isGoBackend = ref(false)
 const latestVersion = ref('')
 const updateAvailable = ref(false)
 const DEFAULT_RELEASE_URL = 'https://github.com/tess1o/geopulse/releases'
@@ -255,6 +256,7 @@ const fetchVersionStatus = async () => {
   try {
     const response = await versionStore.fetchStatus()
     appVersion.value = response.currentVersion || response.version || 'Unknown'
+    isGoBackend.value = response.backend === 'go'
     latestVersion.value = response.latestVersion || ''
     updateAvailable.value = response.updateAvailable === true
     releaseUrl.value = response.releaseUrl || DEFAULT_RELEASE_URL
@@ -267,6 +269,7 @@ const fetchVersionStatus = async () => {
     try {
       const response = await versionStore.fetchVersion()
       appVersion.value = response.version || 'Unknown'
+      isGoBackend.value = response.backend === 'go'
     } catch (fallbackError) {
       console.warn('Failed to fetch app version fallback:', fallbackError)
       appVersion.value = 'Unknown'

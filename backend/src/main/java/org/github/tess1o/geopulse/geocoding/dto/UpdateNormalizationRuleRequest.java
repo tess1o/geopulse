@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.geocoding.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -36,6 +37,7 @@ public class UpdateNormalizationRuleRequest {
     @Schema(examples = "Kyiv")
     private String targetCity;
 
+    @JsonIgnore
     @AssertTrue(message = "Country rule requires sourceCountry and targetCountry")
     public boolean isCountryRuleValid() {
         if (ruleType != NormalizationRuleType.COUNTRY) {
@@ -44,6 +46,7 @@ public class UpdateNormalizationRuleRequest {
         return hasText(sourceCountry) && hasText(targetCountry);
     }
 
+    @JsonIgnore
     @AssertTrue(message = "City rule requires sourceCity and targetCity")
     public boolean isCityRuleValid() {
         if (ruleType != NormalizationRuleType.CITY) {

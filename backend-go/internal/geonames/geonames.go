@@ -14,6 +14,8 @@ import (
 )
 
 // Status tells whether there is a time zone, and why not.
+//
+//openapi:schema Status
 type Status string
 
 const (
@@ -23,13 +25,19 @@ const (
 	Invalid  Status = "INVALID_TIMEZONE" // GeoNames has a name nobody knows
 )
 
-// Zone is the time zone at a coordinate, and the city it is taken from.
+//openapi:schema LocationTimezoneDTO
+//openapi:about Local timezone of a location, resolved from the nearest GeoNames city.
 type Zone struct {
-	Timezone    string   `json:"timezone,omitzero"`
-	Status      Status   `json:"status"`
-	NearestCity string   `json:"nearestCity,omitzero"`
-	CountryCode string   `json:"countryCode,omitzero"`
-	DistanceKm  *float64 `json:"distanceKm,omitzero"`
+	// IANA timezone id. Absent when the timezone could not be resolved; clients then fall back to the profile timezone.
+	Timezone string `json:"timezone,omitzero" example:"Europe/Warsaw"`
+	// Whether the timezone was resolved, and why not if it wasn't.
+	Status Status `json:"status"`
+	// Nearest GeoNames city the timezone was taken from.
+	NearestCity string `json:"nearestCity,omitzero" example:"Przemy\u015bl"`
+	// ISO 3166-1 alpha-2 country code of the nearest city.
+	CountryCode string `json:"countryCode,omitzero" example:"PL"`
+	// Approximate distance to the nearest city, in kilometers.
+	DistanceKm *float64 `json:"distanceKm,omitzero" example:"12.4"`
 }
 
 // Zones finds the time zones of coordinates. Clients that want to show local times ask for them.

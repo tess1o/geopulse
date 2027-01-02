@@ -11,185 +11,272 @@ import (
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /gps/sources", h.list)
-	r.User("GET /gps/sources/current", h.current, web.ScopeRead, web.ScopeIngest)
-	r.User("GET /gps/sources/defaults", h.showDefaults)
-	r.User("GET /gps/sources/owntracks/mqtt-config", h.broker)
-	r.User("GET /gps/sources/telemetry/{type}", h.fields)
-	r.User("PUT /gps/sources/telemetry/{type}", h.changeFields)
-	r.User("DELETE /gps/sources/telemetry/{type}", h.resetFields)
-	r.User("POST /gps/sources", h.add)
-	r.User("PUT /gps/sources/{id}", h.update)
-	r.User("PATCH /gps/sources/{id}/status", h.activate)
-	r.User("DELETE /gps/sources/{id}", h.delete)
+	h, api := handler{service}, r.API("GPS Sources")
+	api.User("GET /gps/sources", "GpsSourceConfigResource_getGpsSourceConfigs", h.list)
+	api.User("GET /gps/sources/current", "GpsSourceConfigResource_getConnectedSource", h.current, web.Scopes(web.ScopeRead, web.ScopeIngest))
+	api.User("GET /gps/sources/defaults", "GpsSourceConfigResource_getDefaultFilteringValues", h.showDefaults)
+	api.User("GET /gps/sources/owntracks/mqtt-config", "GpsSourceConfigResource_getOwnTracksMqttConfig", h.broker)
+	api.User("GET /gps/sources/telemetry/{sourceType}", "GpsSourceConfigResource_getTelemetryMapping", h.fields)
+	api.User("PUT /gps/sources/telemetry/{sourceType}", "GpsSourceConfigResource_upsertTelemetryMapping", h.changeFields)
+	api.User("DELETE /gps/sources/telemetry/{sourceType}", "GpsSourceConfigResource_resetTelemetryMapping", h.resetFields)
+	api.User("POST /gps/sources", "GpsSourceConfigResource_addGpsSourceConfig", h.add, web.Created)
+	api.User("PUT /gps/sources/{id}", "GpsSourceConfigResource_updateGpsConfigSource", h.update)
+	api.User("PATCH /gps/sources/{id}/status", "GpsSourceConfigResource_updateStatus", h.activate)
+	api.User("DELETE /gps/sources/{id}", "GpsSourceConfigResource_deleteGpsSourceConfig", h.delete)
 }
 
-func (h handler) list(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+type sourceTypeRequest struct{ SourceType string }
+
+func (q *sourceTypeRequest) Read(p *web.Parameters) {
+	p.Path("sourceType", &q.SourceType, "GPS source type, for example `OWNTRACKS`, `OVERLAND`, `TRACCAR`, `HOME_ASSISTANT`, `GPSLOGGER`, `COLOTA`, or `DAWARICH`. Case-insensitive.", "OWNTRACKS")
+}
+
+type changeFieldsRequest struct {
+	sourceTypeRequest
+	Fields []*Field
+}
+
+func (q *changeFieldsRequest) Read(p *web.Parameters) {
+	p.Body(&q.Fields)
+	q.sourceTypeRequest.Read(p)
+}
+
+type updateSourceRequest struct {
+	ID   string
+	Body updateRequest
+}
+
+func (q *updateSourceRequest) Read(p *web.Parameters) {
+	p.Body(&q.Body)
+	p.Path("id", &q.ID, "GPS source ID.")
+}
+
+type sourceID struct{ ID uuid.UUID }
+
+func (q *sourceID) Read(p *web.Parameters) {
+	p.Path("id", &q.ID, "GPS source ID.")
+}
+
+//openapi:schema UpdateGpsSourceConfigStatusDto
+type statusBody struct {
+	Status bool `json:"status" example:"false"`
+}
+
+type activateRequest struct {
+	sourceID
+	Body statusBody
+}
+
+func (q *activateRequest) Read(p *web.Parameters) {
+	q.sourceID.Read(p)
+	p.Body(&q.Body)
+}
+
+type deleteSourceRequest struct {
+	sourceID
+	Revoke *bool
+}
+
+func (q *deleteSourceRequest) Read(p *web.Parameters) {
+	q.sourceID.Read(p)
+	p.QueryWith("revokeApiToken", &q.Revoke, func(text string) error {
+		q.Revoke = new(text == "true")
+		return nil
+	}, "Also revoke the API token the source is connected to. Needs a signed-in session or a full-access token.")
+}
+
+//openapi:schema ConnectedGpsSourceDTO
+type connectedSource struct {
+	ID   uuid.UUID `json:"id"`
+	Type Type      `json:"type" example:"HOME_ASSISTANT" openapi:"as=string"`
+	// False when the user disabled the source; locations sent with the token are then rejected with `GPS_SOURCE_DISABLED`.
+	Active bool `json:"active"`
+	// Latest ingest activity; null until the first location arrives.
+	IngestStatus *Status `json:"ingestStatus"`
+}
+
+//openapi:schema OwnTracksMqttConfigDTO
+type mqttSettings struct {
+	Enabled bool   `json:"mqttEnabled"`
+	Host    string `json:"brokerHost"`
+	Port    int    `json:"brokerPort"`
+	TLS     bool   `json:"tlsEnabled"`
+}
+
+// List GPS sources
+//
+// Returns the GPS sources of the signed-in user: type, credentials (username or token), device filter, active status, and point filtering settings. For
+// an API token without full access, source tokens are left out (`token` is null).
+func (h handler) list(r *http.Request, userID uuid.UUID, _ web.None) ([]Source, error) {
 	sources, err := store{h.db}.sources(r.Context(), userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !web.WhoIs(r).Allows() { // a limited API token must not learn the tokens of other trackers
 		for i := range sources {
 			sources[i].Token = nil
 		}
 	}
-	return web.WriteJSON(w, sources)
+	return sources, nil
 }
 
-// current describes the source of the API token that is sent, without anything secret.
-func (h handler) current(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+// Get the source of the calling API token
+//
+// Returns the location source connected to the API token used for this request (a Home Assistant source set up with a personal API token) with its
+// ingest status: when data last arrived and why the last point was skipped. Never returns credentials. Works with a token that has `read` or
+// `gps:ingest`. Returns 404 when the token is not connected to a source yet, or the request is not authenticated with an API token.
+func (h handler) current(r *http.Request, userID uuid.UUID, _ web.None) (connectedSource, error) {
 	token := web.WhoIs(r).Token
 	if token == nil {
-		return problem.NotFound("GPS_SOURCE_NOT_FOUND", "This request is not authenticated with an API token")
+		return connectedSource{}, problem.NotFound("GPS_SOURCE_NOT_FOUND", "This request is not authenticated with an API token")
 	}
 	s, err := store{h.db}.ofAPIToken(r.Context(), userID, *token)
 	if err != nil {
-		return err
+		return connectedSource{}, err
 	}
 	if s == nil {
-		return problem.NotFound("GPS_SOURCE_NOT_FOUND", "No location source is connected to this API token yet")
+		return connectedSource{}, problem.NotFound("GPS_SOURCE_NOT_FOUND", "No location source is connected to this API token yet")
 	}
-	return web.WriteJSON(w, struct {
-		ID           uuid.UUID `json:"id"`
-		Type         Type      `json:"type"`
-		Active       bool      `json:"active"`
-		IngestStatus *Status   `json:"ingestStatus"`
-	}{s.ID, s.Type, s.Active, s.IngestStatus})
+	return connectedSource{s.ID, s.Type, s.Active, s.IngestStatus}, nil
 }
 
-func (h handler) showDefaults(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) error {
-	return web.WriteJSON(w, h.defaults)
+// Get default point filters
+//
+// Returns the server defaults for filtering inaccurate points (maximum accuracy and speed) and detecting duplicates. New GPS sources start with these
+// values.
+func (h handler) showDefaults(_ *http.Request, _ uuid.UUID, _ web.None) (Filter, error) {
+	return h.defaults, nil
 }
 
-func (h handler) broker(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) error {
-	return web.WriteJSON(w, map[string]any{"mqttEnabled": h.mqtt.Enabled, "brokerHost": h.mqtt.Host, "brokerPort": h.mqtt.Port, "tlsEnabled": h.mqtt.TLS.Enabled})
+// Get OwnTracks MQTT settings
+//
+// Returns whether the built-in MQTT broker for OwnTracks is enabled, and the host, port, and TLS setting to configure in the OwnTracks app.
+func (h handler) broker(_ *http.Request, _ uuid.UUID, _ web.None) (mqttSettings, error) {
+	return mqttSettings{h.mqtt.Enabled, h.mqtt.Host, h.mqtt.Port, h.mqtt.TLS.Enabled}, nil
 }
 
+//openapi:schema GpsSourceTypeTelemetryConfigDTO
 type fieldsResponse struct {
-	SourceType Type    `json:"sourceType"`
+	SourceType Type    `json:"sourceType" openapi:"as=string"`
 	Customized bool    `json:"customized"`
 	Mapping    []Field `json:"mapping"`
 }
 
-func (h handler) fields(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	t, err := parseType(r.PathValue("type"))
+// Get telemetry mapping
+//
+// Returns how extra fields sent by a GPS source type (such as battery level or charging state) are labeled, typed, and shown in GeoPulse. Returns the
+// user's customized mapping, or the defaults when none is saved.
+func (h handler) fields(r *http.Request, userID uuid.UUID, q sourceTypeRequest) (fieldsResponse, error) {
+	t, err := parseType(q.SourceType)
 	if err != nil {
-		return err
+		return fieldsResponse{}, err
 	}
 	response := fieldsResponse{SourceType: t, Mapping: usualFields(t)}
 	rows, err := store{h.db}.fields(r.Context(), userID)
 	if err != nil {
-		return err
+		return fieldsResponse{}, err
 	}
 	for _, row := range rows {
 		if row.SourceType == t {
 			response.Customized, response.Mapping = true, tidy(row.Mapping)
 		}
 	}
-	return web.WriteJSON(w, response)
+	return response, nil
 }
 
-func (h handler) changeFields(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var fields []*Field
-	if err := web.ReadJSON(w, r, &fields); err != nil {
-		return err
-	}
-	t, err := parseType(r.PathValue("type"))
+// Save telemetry mapping
+//
+// Replaces the telemetry mapping of a GPS source type for the signed-in user. Each entry maps a payload field (`key`) to a label, type (`boolean`,
+// `number`, or `string`), unit, and where it is displayed.
+func (h handler) changeFields(r *http.Request, userID uuid.UUID, q changeFieldsRequest) (fieldsResponse, error) {
+	t, err := parseType(q.SourceType)
 	if err != nil {
-		return err
+		return fieldsResponse{}, err
 	}
 	var wanted []Field
-	for _, f := range fields {
+	for _, f := range q.Fields {
 		if f != nil {
 			wanted = append(wanted, *f)
 		}
 	}
 	wanted = tidy(wanted)
 	if err := (store{h.db}).saveFields(r.Context(), userID, t, wanted); err != nil {
-		return err
+		return fieldsResponse{}, err
 	}
-	return web.WriteJSON(w, fieldsResponse{t, true, wanted})
+	return fieldsResponse{t, true, wanted}, nil
 }
 
-func (h handler) resetFields(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	t, err := parseType(r.PathValue("type"))
+// Reset telemetry mapping
+//
+// Deletes the customized telemetry mapping of a GPS source type so the defaults are used again.
+//
+//openapi:answer Telemetry mapping reset
+func (h handler) resetFields(r *http.Request, userID uuid.UUID, q sourceTypeRequest) (web.None, error) {
+	t, err := parseType(q.SourceType)
 	if err != nil {
-		return err
+		return web.None{}, err
 	}
-	if err := (store{h.db}).deleteFields(r.Context(), userID, t); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+	return web.None{}, (store{h.db}).deleteFields(r.Context(), userID, t)
 }
 
-func (h handler) add(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q addRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
+// Create a GPS source
+//
+// Creates a GPS source that a tracker app can send data to. Basic-auth sources (OwnTracks, GPSLogger, Colota) need a username and password; token
+// sources (Overland, Traccar, Home Assistant, Dawarich) need a token. A Home Assistant source for the GeoPulse Home Assistant integration uses a
+// personal API token instead: pass `apiTokenId` to connect an existing token with the `gps:ingest` scope, or `newApiToken` to create one (its secret is
+// returned once in `apiTokenSecret`).
+//
+//openapi:answer GPS source created
+func (h handler) add(r *http.Request, userID uuid.UUID, q addRequest) (*Source, error) {
 	if q.NewAPIToken != nil {
-		if err := web.WhoIs(r).Require(w, web.ScopeAll); err != nil {
-			return err
+		if err := web.WhoIs(r).Require(web.ScopeAll); err != nil {
+			return nil, err
 		}
 	}
-	added, err := h.Add(r.Context(), userID, q.source(), web.ClientIP(r))
-	if err != nil {
-		return err
-	}
-	return web.WriteCreated(w, added)
+	return h.Add(r.Context(), userID, q.source(), web.ClientIP(r))
 }
 
-func (h handler) update(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q updateRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
-	id, err := uuid.Parse(r.PathValue("id"))
+// Update a GPS source
+//
+// Updates the credentials, device filter, and point filtering settings of a GPS source.
+//
+//openapi:answer GPS source updated
+func (h handler) update(r *http.Request, userID uuid.UUID, q updateSourceRequest) (web.None, error) {
+	id, err := uuid.Parse(q.ID)
 	if err != nil {
-		return invalid("The ID of the source is not valid")
+		return web.None{}, invalid("The ID of the source is not valid")
 	}
-	if err := h.Update(r.Context(), userID, id, q.update()); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+	return web.None{}, h.Update(r.Context(), userID, id, q.Body.update())
 }
 
-func (h handler) activate(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathUUID(r, "id")
+// Enable or disable a GPS source
+//
+// Turns a GPS source on or off. Data sent to a disabled source is rejected.
+//
+//openapi:answer GPS source status updated
+func (h handler) activate(r *http.Request, userID uuid.UUID, q activateRequest) (web.None, error) {
+	found, err := store{h.db}.activate(r.Context(), userID, q.ID, q.Body.Status)
 	if err != nil {
-		return err
-	}
-	var q struct {
-		Status bool `json:"status"`
-	}
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
-	found, err := store{h.db}.activate(r.Context(), userID, id, q.Status)
-	if err != nil {
-		return err
+		return web.None{}, err
 	}
 	if !found {
-		return errNotFound(id)
+		return web.None{}, errNotFound(q.ID)
 	}
-	return web.NoContent(w)
+	return web.None{}, nil
 }
 
-func (h handler) delete(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathUUID(r, "id")
-	if err != nil {
-		return err
-	}
-	revoke := r.URL.Query().Get("revokeApiToken") == "true"
+// Delete a GPS source
+//
+// Deletes a GPS source. Its credentials stop working immediately. GPS points already received are kept. For a source connected to a personal API token,
+// set `revokeApiToken` to also revoke that token; otherwise locations sent with it create the source again.
+//
+//openapi:answer GPS source deleted
+func (h handler) delete(r *http.Request, userID uuid.UUID, q deleteSourceRequest) (web.None, error) {
+	revoke := q.Revoke != nil && *q.Revoke
 	if revoke {
-		if err := web.WhoIs(r).Require(w, web.ScopeAll); err != nil {
-			return err
+		if err := web.WhoIs(r).Require(web.ScopeAll); err != nil {
+			return web.None{}, err
 		}
 	}
-	if err := h.Delete(r.Context(), userID, id, revoke, web.ClientIP(r)); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+	return web.None{}, h.Delete(r.Context(), userID, q.ID, revoke, web.ClientIP(r))
 }

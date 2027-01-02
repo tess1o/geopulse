@@ -31,28 +31,45 @@ func NewService(db *pg.Pool, cfg config.Coverage, background *background.Group) 
 }
 
 // Status is what a run does, or what is left to do.
+//
+//openapi:schema CoverageStatus
 type Status struct {
 	Enabled       bool       `json:"userEnabled"`
 	Processing    bool       `json:"processing"`
 	HasCells      bool       `json:"hasCells"`
 	LastProcessed *time.Time `json:"lastProcessed"`
 	StartedAt     *time.Time `json:"processingStartedAt"`
-	Progress      *Progress  `json:"progress"`
-	Revision      int64      `json:"revision"`   // changes with the tiles of all time
-	Rebuilding    bool       `json:"rebuilding"` // the tiles of all time are not complete
-	LastFailure   *Failure   `json:"lastFailure"`
+	// Progress while months are being rebuilt, the map is being updated or new points are being added, also while processing is stopped; null when there is
+	// nothing to do.
+	Progress *Progress `json:"progress"`
+	// Changes whenever the coverage map or the area total changes.
+	Revision int64 `json:"revision" example:"42"` // changes with the tiles of all time
+	// Whether the lifetime coverage is being rebuilt as a whole, as after enabling coverage or an update. The map shows the previous coverage meanwhile and
+	// the summary is unavailable.
+	Rebuilding bool `json:"rebuilding"` // the tiles of all time are not complete
+	// How the last run ended with an error; null when it did not. The work left stays marked, and the next run, started by the scheduler or by turning
+	// coverage on, continues it.
+	LastFailure *Failure `json:"lastFailure"`
 }
 
+//openapi:schema CoverageProgress
 type Progress struct {
-	Phase      phase   `json:"phase"`
-	MonthsLeft int64   `json:"monthsRemaining"`
-	Month      *string `json:"month"` // 2026-01-01
+	// What processing is doing. While processing is false, the phase it stopped in.
+	Phase phase `json:"phase"`
+	// Months of history still to rebuild. New GPS changes can raise it.
+	MonthsLeft int64 `json:"monthsRemaining" example:"122"`
+	// First day of the UTC month being rebuilt; null outside the REBUILDING phase.
+	Month *string `json:"month" example:"2016-03-01" openapi:"as=LocalDate"` // 2026-01-01
 }
 
+//openapi:schema CoverageFailure
 type Failure struct {
-	At    time.Time `json:"failedAt"`
-	Phase *phase    `json:"phase"`
-	Month *string   `json:"month"`
+	// When the run failed.
+	At time.Time `json:"failedAt"`
+	// What the run was doing when it failed.
+	Phase *phase `json:"phase"`
+	// First day of the UTC month it was rebuilding; null outside the REBUILDING phase.
+	Month *string `json:"month" example:"2016-03-01" openapi:"as=LocalDate"`
 }
 
 func (s *Service) Status(ctx context.Context, userID uuid.UUID) (*Status, error) {
@@ -198,6 +215,7 @@ func (s *Service) open(ctx context.Context, userID uuid.UUID) (store, error) {
 	return db, err
 }
 
+//openapi:schema CoverageSummary
 type Summary struct {
 	Grid  int     `json:"gridMeters"`
 	Cells int64   `json:"totalCells"`

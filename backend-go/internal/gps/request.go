@@ -1,8 +1,6 @@
 package gps
 
 import (
-	"errors"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -16,10 +14,16 @@ func invalidQuery(detail string) *problem.Error {
 	return problem.BadRequest("INVALID_GPS_QUERY", detail)
 }
 
-// period reads from and to. They default to all time until now.
-func period(r *http.Request) (from, to time.Time, err error) {
+// The bounds default to all time until now.
+func (q rangeRequest) period() (from, to time.Time, err error) {
 	from, to = time.Unix(0, 0).UTC(), time.Now().UTC()
-	if err := errors.Join(web.Instant(r, "from", &from), web.Instant(r, "to", &to)); err != nil {
+	if q.From != "" {
+		from, err = time.Parse(time.RFC3339, q.From)
+	}
+	if err == nil && q.To != "" {
+		to, err = time.Parse(time.RFC3339, q.To)
+	}
+	if err != nil {
 		return from, to, invalidQuery("Invalid time format. Use ISO-8601 format (e.g., 2023-01-01T00:00:00Z)")
 	}
 	return from, to, nil
@@ -43,16 +47,17 @@ func (f *Filter) narrows() bool {
 	return f.AccuracyMin != nil || f.AccuracyMax != nil || f.SpeedMin != nil || f.SpeedMax != nil || len(f.Sources) > 0 || len(f.IDs) > 0
 }
 
-// readFilter ignores times and sources it does not know, as the Java backend does.
-func readFilter(r *http.Request) (f Filter, err error) {
-	for name, value := range map[string]**float64{"accuracyMin": &f.AccuracyMin, "accuracyMax": &f.AccuracyMax, "speedMin": &f.SpeedMin, "speedMax": &f.SpeedMax} {
-		if *value, err = web.Number(r, name); err != nil {
-			return f, err
-		}
+// The filter ignores dates and source types it does not recognize.
+func (q filterRequest) filter() (Filter, error) {
+	if q.err != nil {
+		return Filter{}, q.err
 	}
 	const lastSecond = 24*time.Hour - time.Second
-	f.From, f.To = instantOrDay(r, "from", 0), instantOrDay(r, "to", lastSecond)
-	for name := range strings.SplitSeq(r.URL.Query().Get("sourceTypes"), ",") {
+	f := Filter{
+		From: instantOrDay(q.From, 0), To: instantOrDay(q.To, lastSecond),
+		AccuracyMin: q.AccuracyMin, AccuracyMax: q.AccuracyMax, SpeedMin: q.SpeedMin, SpeedMax: q.SpeedMax,
+	}
+	for name := range strings.SplitSeq(q.Sources, ",") {
 		if name = strings.TrimSpace(name); name == "" {
 			continue
 		}
@@ -65,8 +70,8 @@ func readFilter(r *http.Request) (f Filter, err error) {
 	return f, nil
 }
 
-func instantOrDay(r *http.Request, name string, later time.Duration) *time.Time {
-	text := strings.TrimSpace(r.URL.Query().Get(name))
+func instantOrDay(text string, later time.Duration) *time.Time {
+	text = strings.TrimSpace(text)
 	if t, err := time.Parse(time.RFC3339, text); err == nil {
 		return &t
 	}
@@ -76,8 +81,8 @@ func instantOrDay(r *http.Request, name string, later time.Duration) *time.Time 
 	return nil
 }
 
-func readIDs(r *http.Request) (ids []int64, err error) {
-	for text := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
+func readIDs(text string) (ids []int64, err error) {
+	for text := range strings.SplitSeq(text, ",") {
 		if text = strings.TrimSpace(text); text == "" {
 			continue
 		}
@@ -104,11 +109,8 @@ type pageQuery struct {
 	page, size int
 }
 
-func readPage(r *http.Request) (*pageQuery, error) {
-	q := &pageQuery{page: 1, size: 50, Order: Order{By: "timestamp"}}
-	if err := errors.Join(web.Int(r, "page", &q.page), web.Int(r, "size", &q.size)); err != nil {
-		return nil, problem.NotFound("NOT_FOUND", "A parameter has an invalid value")
-	}
+func (in pageRequest) search() (*pageQuery, error) {
+	q := &pageQuery{page: in.Page, size: in.Size, Order: Order{By: "timestamp"}}
 	const most = 1000
 	switch {
 	case q.page < 1:
@@ -116,11 +118,11 @@ func readPage(r *http.Request) (*pageQuery, error) {
 	case q.size < 1 || q.size > most:
 		return nil, badLimit(most)
 	}
-	switch by := column(strings.ToLower(r.URL.Query().Get("sortBy"))); by {
+	switch by := column(strings.ToLower(in.By)); by {
 	case "timestamp", "altitude", "battery", "velocity", "accuracy":
 		q.By = by
 	}
-	switch direction := r.URL.Query().Get("sortDirection"); strings.ToLower(direction) {
+	switch direction := in.Direction; strings.ToLower(direction) {
 	case "asc":
 		q.Ascending = true
 	case "desc", "":
@@ -128,17 +130,15 @@ func readPage(r *http.Request) (*pageQuery, error) {
 		return nil, invalidQuery("Sort order must be 'asc' or 'desc'").With(map[string]any{"sortOrder": direction})
 	}
 	var err error
-	q.Filter, err = readFilter(r)
+	q.Filter, err = in.filter()
 	return q, err
 }
 
+//openapi:schema EditGpsPointDto
 type editRequest struct {
-	Coordinates *struct {
-		Lat *float64 `json:"lat"`
-		Lng *float64 `json:"lng"`
-	} `json:"coordinates"`
-	Velocity *float64 `json:"velocity"`
-	Accuracy *float64 `json:"accuracy"`
+	Coordinates *editCoordinates `json:"coordinates" openapi:"required"`
+	Velocity    *float64         `json:"velocity" example:"4.8"`
+	Accuracy    *float64         `json:"accuracy" example:"12.0"`
 }
 
 func (q *editRequest) Validate(c *problem.Check) {
@@ -159,11 +159,20 @@ func (q *editRequest) edit(id int64) Edit {
 	return Edit{id, *q.Coordinates.Lat, *q.Coordinates.Lng, q.Velocity, q.Accuracy}
 }
 
+//openapi:schema GpsPointEditItem
+type editItem struct {
+	editRequest
+	ID *int64 `json:"id" example:"101" openapi:"required"`
+}
+
+//openapi:schema BulkEditGpsPointsDto
 type editsRequest struct {
-	Edits []struct {
-		ID *int64 `json:"id"`
-		editRequest
-	} `json:"edits"`
+	Edits []editItem `json:"edits"`
+}
+
+func (q *editItem) Validate(c *problem.Check) {
+	q.editRequest.Validate(c)
+	c.Given("id", q.ID != nil, "GPS point ID is required")
 }
 
 func (q *editsRequest) Validate(c *problem.Check) {
@@ -174,13 +183,14 @@ func (q *editsRequest) Validate(c *problem.Check) {
 		e := &q.Edits[i]
 		c.In("edits["+strconv.Itoa(i)+"]", func(c *problem.Check) {
 			c.Given("id", e.ID != nil, "GPS point ID is required")
-			e.Validate(c)
+			e.editRequest.Validate(c)
 		})
 	}
 }
 
+//openapi:schema BulkDeleteGpsPointsDto
 type deleteRequest struct {
-	IDs []*int64 `json:"gpsPointIds"`
+	IDs []*int64 `json:"gpsPointIds" example:"[101, 102, 103]"`
 }
 
 func (q *deleteRequest) Validate(c *problem.Check) {
@@ -194,4 +204,141 @@ func (q *deleteRequest) ids() (ids []int64) {
 		}
 	}
 	return ids
+}
+
+//openapi:schema CoordinatesDto
+type editCoordinates struct {
+	Lat *float64 `json:"lat" openapi:"required" example:"50.4501"`
+	Lng *float64 `json:"lng" openapi:"required" example:"30.5234"`
+}
+
+type rangeRequest struct{ From, To string }
+
+func (q *rangeRequest) Read(p *web.Parameters) {
+	p.Query("from", &q.From, "Start of the time range, as an ISO-8601 instant. Defaults to the earliest data.", "2025-06-01T00:00:00Z")
+	p.Query("to", &q.To, "End of the time range, as an ISO-8601 instant. Defaults to now.", "2025-06-30T23:59:59Z")
+}
+
+type pathRequest struct {
+	rangeRequest
+	Simplify bool
+}
+
+func (q *pathRequest) Read(p *web.Parameters) {
+	q.rangeRequest.Read(p)
+	q.Simplify = true
+	p.Query("simplify", &q.Simplify, "Simplify the path to fewer points. Defaults to `true`.")
+}
+
+type dotsRequest struct {
+	rangeRequest
+	Limit int
+}
+
+func (q *dotsRequest) Read(p *web.Parameters) {
+	q.Limit = 10_000
+	p.Query("limit", &q.Limit, "Maximum number of points to return, from 1 to 25000. Defaults to 10000.")
+	q.rangeRequest.Read(p)
+}
+
+type filterRequest struct {
+	rangeRequest
+	AccuracyMin, AccuracyMax, SpeedMin, SpeedMax *float64
+	Sources                                      string
+	err                                          error
+}
+
+func (q *filterRequest) Read(p *web.Parameters) {
+	p.Query("from", &q.From, "Start of the time range: an ISO-8601 instant, or a date (`YYYY-MM-DD`, start of day UTC).", "2025-06-01")
+	p.Query("to", &q.To, "End of the time range: an ISO-8601 instant, or a date (`YYYY-MM-DD`, end of day UTC).", "2025-06-30")
+	p.QueryWith("accuracyMin", &q.AccuracyMin, q.number("accuracyMin", &q.AccuracyMin), "Minimum reported accuracy, in meters.")
+	p.QueryWith("accuracyMax", &q.AccuracyMax, q.number("accuracyMax", &q.AccuracyMax), "Maximum reported accuracy, in meters.")
+	p.QueryWith("speedMin", &q.SpeedMin, q.number("speedMin", &q.SpeedMin), "Minimum speed, in km/h.")
+	p.QueryWith("speedMax", &q.SpeedMax, q.number("speedMax", &q.SpeedMax), "Maximum speed, in km/h.")
+	p.Query("sourceTypes", &q.Sources, "Comma-separated source types to include: `OWNTRACKS`, `GPSLOGGER`, `OVERLAND`, `TRACCAR`, `GOOGLE_TIMELINE`, `GPX`, `DAWARICH`, `HOME_ASSISTANT`, `GEOJSON`, `CSV`, `COLOTA`, `MANUAL`, `MOBILE_APP`.", "OWNTRACKS,GPX")
+}
+
+// Save the error so the page and sort checks still run first.
+func (q *filterRequest) number(name string, dst **float64) func(string) error {
+	return func(text string) error {
+		n, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			if q.err == nil {
+				q.err = problem.NotFound("NOT_FOUND", "Invalid value for "+name)
+			}
+		} else {
+			*dst = &n
+		}
+		return nil
+	}
+}
+
+type csvRequest struct {
+	filterRequest
+	IDs string
+}
+
+func (q *csvRequest) Read(p *web.Parameters) {
+	q.filterRequest.Read(p)
+	p.Query("ids", &q.IDs, "Comma-separated GPS point IDs to export.", "101,102,103")
+}
+
+type pageRequest struct {
+	filterRequest
+	Page, Size    int
+	By, Direction string
+	IncludeZones  bool
+}
+
+func (q *pageRequest) Read(p *web.Parameters) {
+	q.Page, q.Size, q.By, q.Direction = 1, 50, "timestamp", "desc"
+	p.QueryWith("page", &q.Page, pageNumber(&q.Page), "Page number, starting at 1.")
+	p.QueryWith("size", &q.Size, pageNumber(&q.Size), "Page size, from 1 to 1000. Defaults to 50.")
+	p.Query("sortBy", &q.By, "Sort field: `timestamp`, `altitude`, `battery`, `velocity`, or `accuracy`. Defaults to `timestamp`.")
+	p.Query("sortDirection", &q.Direction, "Sort direction: `asc` or `desc`. Defaults to `desc`.")
+	p.Query("includeLocationTimezones", &q.IncludeZones, "Add the local timezone of each point (`locationTimezone`), resolved from the nearest GeoNames city. Defaults to `false`.")
+	q.filterRequest.Read(p)
+}
+
+func pageNumber(out *int) func(string) error {
+	return func(text string) error {
+		n, err := strconv.ParseInt(text, 10, 32)
+		if err != nil {
+			return problem.NotFound("NOT_FOUND", "A parameter has an invalid value")
+		}
+		*out = int(n)
+		return nil
+	}
+}
+
+type pointID struct{ ID int64 }
+
+func (q *pointID) Read(p *web.Parameters) {
+	p.Path("pointId", &q.ID, "GPS point ID.")
+}
+
+type placeRequest struct {
+	pointID
+	IncludeZones bool
+}
+
+func (q *placeRequest) Read(p *web.Parameters) {
+	q.pointID.Read(p)
+	p.Query("includeLocationTimezones", &q.IncludeZones, "Add the local timezone (`locationTimezone`), resolved from the nearest GeoNames city. Defaults to `false`.")
+}
+
+type pointEdit struct {
+	pointID
+	Body editRequest
+}
+
+func (q *pointEdit) Read(p *web.Parameters) {
+	q.pointID.Read(p)
+	p.Body(&q.Body)
+}
+
+type sourceRequest struct{ Type string }
+
+func (q *sourceRequest) Read(p *web.Parameters) {
+	p.Path("sourceType", &q.Type, "Source type, for example IMMICH.")
 }

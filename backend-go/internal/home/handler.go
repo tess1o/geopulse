@@ -17,6 +17,7 @@ import (
 //go:embed *.json
 var files embed.FS
 
+//openapi:schema Tip
 type tip struct {
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
@@ -26,11 +27,13 @@ type tip struct {
 	Audiences   []string `json:"audiences"` // admin, non_admin or all
 }
 
+//openapi:schema TipLink
 type link struct {
 	Label string `json:"label"`
 	URL   string `json:"url"`
 }
 
+//openapi:schema WhatsNewItem
 type news struct {
 	Version    string   `json:"version"`
 	Title      string   `json:"title"`
@@ -38,12 +41,14 @@ type news struct {
 	ReleaseURL string   `json:"releaseUrl"`
 }
 
+//openapi:schema HomeContentResponse
 type content struct {
 	Tips []tip  `json:"tips"`
 	News []news `json:"whatsNew"`
 	Meta meta   `json:"meta"`
 }
 
+//openapi:schema Meta
 type meta struct {
 	Source    string `json:"source"`
 	UpdatedAt string `json:"updatedAt"`
@@ -95,19 +100,37 @@ func load() (tips map[string][]tip, all []news, err error) {
 	return tips, all, nil
 }
 
+type localeQuery struct{ Locale string }
+
+func (q *localeQuery) Read(p *web.Parameters) {
+	p.Query("locale", &q.Locale, "UI locale for translated tips (e.g. en, uk); defaults to en")
+}
+
+type handler struct {
+	tips  map[string][]tip
+	news  []news
+	begun string
+}
+
 func Routes(r *web.Router) error {
 	tips, all, err := load()
 	if err != nil {
 		return err
 	}
-	begun := time.Now().UTC().Format(time.RFC3339Nano)
-	r.Public("GET /home-content", func(w http.ResponseWriter, r *http.Request) error {
-		language := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("locale")))
-		language, _, _ = strings.Cut(strings.ReplaceAll(language, "_", "-"), "-")
-		if len(tips[language]) == 0 {
-			language = usual
-		}
-		return web.WriteJSON(w, content{tips[language], all, meta{"bundled", begun}})
-	})
+	h := handler{tips, all, time.Now().UTC().Format(time.RFC3339Nano)}
+	api := r.API("Home")
+	api.Public("GET /home-content", "HomeContentResource_getHomeContent", h.content, web.Internal)
 	return nil
+}
+
+// Get home page content
+//
+// Returns the tips and "What's new" release highlights shown on the GeoPulse home page, translated to the given locale.
+func (h handler) content(_ *http.Request, q localeQuery) (content, error) {
+	language := strings.ToLower(strings.TrimSpace(q.Locale))
+	language, _, _ = strings.Cut(strings.ReplaceAll(language, "_", "-"), "-")
+	if len(h.tips[language]) == 0 {
+		language = usual
+	}
+	return content{h.tips[language], h.news, meta{"bundled", h.begun}}, nil
 }

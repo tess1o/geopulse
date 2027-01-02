@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.github.tess1o.geopulse.admin.service.SystemSettingsService;
+import org.github.tess1o.geopulse.version.dto.GeoPulseVersionResponse;
 import org.github.tess1o.geopulse.version.dto.VersionStatusResponse;
 
 import java.io.IOException;
@@ -109,6 +110,7 @@ public class VersionStatusService {
                 log.warn("Failed to load latest GitHub release info and no cache is available: {}", exception.getMessage());
                 return new VersionStatusResponse(
                         safeCurrentVersion(),
+                        GeoPulseVersionResponse.BACKEND,
                         null,
                         false,
                         effectiveDefaultReleaseUrl,
@@ -154,6 +156,7 @@ public class VersionStatusService {
         boolean updateAvailable = isNewerVersion(snapshot.latestVersion(), current);
         return new VersionStatusResponse(
                 current,
+                GeoPulseVersionResponse.BACKEND,
                 snapshot.latestVersion(),
                 updateAvailable,
                 snapshot.releaseUrl(),

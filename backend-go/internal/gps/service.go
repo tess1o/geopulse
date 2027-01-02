@@ -40,6 +40,8 @@ func NewService(db *pg.Pool, configs *timelineconfig.Store, timeline *generation
 }
 
 // PathPoint is a point of the line on the map. A range can have many thousands, so it holds no pointers for numbers.
+//
+//openapi:schema GpsPointPathPointDTO
 type PathPoint struct {
 	ID                    int64            `json:"id"`
 	Longitude             float64          `json:"longitude"`
@@ -55,6 +57,7 @@ type PathPoint struct {
 	TelemetryCurrentPopup []TelemetryValue `json:"telemetryCurrentPopup,omitzero" db:"-"`
 }
 
+//openapi:schema GpsPointPathDTO
 type Path struct {
 	UserID     uuid.UUID     `json:"userId"`
 	Points     []PathPoint   `json:"points"`
@@ -152,6 +155,8 @@ func splitAtGaps(points []PathPoint, gap time.Duration) [][]PathPoint {
 }
 
 // Point is a point in the table.
+//
+//openapi:schema GpsPointDTO
 type Point struct {
 	ID                    int64            `json:"id"`
 	Timestamp             time.Time        `json:"timestamp"`
@@ -169,6 +174,7 @@ type Point struct {
 	LocationTimezone      *geonames.Zone   `json:"locationTimezone,omitzero" db:"-"`
 }
 
+//openapi:schema CoordinatesDTO
 type Coordinates struct {
 	Lat float64 `json:"lat"`
 	Lng float64 `json:"lng"`
@@ -234,6 +240,8 @@ func (s *Service) Page(ctx context.Context, userID uuid.UUID, f Filter, o Order,
 }
 
 // Place is where a point is.
+//
+//openapi:schema RawGpsPointLocationDTO
 type Place struct {
 	LocationName     string         `json:"locationName"`
 	SourceType       string         `json:"sourceType"` // favorite, geocoding or unknown

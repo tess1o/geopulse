@@ -41,7 +41,10 @@ The version is a build argument, so no file has to change for a release. `releas
 
 ## Test
 
-`.github/workflows/backend-go-ci.yml` builds and runs everything for pull requests.
+`.github/workflows/backend-go-ci.yml` builds and runs everything; PR CI calls it for each pull request, and runs the smoke tests in the browser with both backends.
+
+The OpenAPI schema is made from the code and must be the same as that of Java, which is the one that is published. `make openapi` here writes `bin/openapi`, and `make openapi-check` compares it with what `make openapi` in the
+root has made before. PR CI and `release.sh` do the same.
 
 Browser tests with Go alone, in the root of the repository (once before: `cd tests && npm ci && npx playwright install chromium`):
 

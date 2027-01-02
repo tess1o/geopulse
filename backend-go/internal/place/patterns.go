@@ -9,11 +9,13 @@ import (
 const visitsForPatterns = 10
 
 // Patterns are the habits of the user at a place.
+//
+//openapi:schema PlaceVisitPatternsDTO
 type Patterns struct {
 	MostCommonDayOfWeek               string   `json:"mostCommonDayOfWeek"`
-	MostCommonDayVisitCount           int      `json:"mostCommonDayVisitCount"`
+	MostCommonDayVisitCount           int      `json:"mostCommonDayVisitCount" openapi:"format=int64"`
 	MostCommonArrivalPeriod           string   `json:"mostCommonArrivalPeriod"`
-	MostCommonArrivalPeriodVisitCount int      `json:"mostCommonArrivalPeriodVisitCount"`
+	MostCommonArrivalPeriodVisitCount int      `json:"mostCommonArrivalPeriodVisitCount" openapi:"format=int64"`
 	AverageDaysBetweenVisits          *float64 `json:"averageDaysBetweenVisits"`
 	MinimumVisitsRequired             int      `json:"minimumVisitsRequired"`
 }

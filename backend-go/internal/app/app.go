@@ -205,10 +205,10 @@ func New(ctx context.Context, cfg *config.Config, db *pg.Pool, version string) (
 	level := logging.NewLevel(values)
 	values.OnChange("system.logging.", level.Changed)
 	state := system.NewService(db, cfg.Metrics, values, level, measured, system.Features{
-		Weather:      func(ctx context.Context) (any, error) { return weathers.Report(ctx) },
-		Geocoding:    func(ctx context.Context) (any, error) { return addresses.Health(ctx) },
-		MapMatching:  func(ctx context.Context) (any, error) { return matches.Health(ctx) },
-		Timelines:    func() any { return jobs.Counts() },
+		Weather:      weathers.Report,
+		Geocoding:    addresses.Health,
+		MapMatching:  matches.Health,
+		Timelines:    jobs.Counts,
 		LatestBackup: backup.Latest,
 	}, version)
 	system.Routes(r, state)

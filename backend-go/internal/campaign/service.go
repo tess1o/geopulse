@@ -36,31 +36,35 @@ func NewService(db *pg.Pool, jobs *generation.Runner, cfg config.Campaigns) *Ser
 }
 
 // Campaign is what administrators see of one.
+//
+//openapi:schema TimelineRegenerationCampaignSummaryDTO
 type Campaign struct {
-	ID             uuid.UUID  `json:"id"`
-	CampaignKey    string     `json:"campaignKey"`
-	AffectedFrom   time.Time  `json:"affectedFrom"`
-	Reason         string     `json:"reason"`
-	Source         string     `json:"source"` // RELEASE or ADMIN
-	Status         string     `json:"status"` // ACTIVE, COMPLETED or CANCELLED
-	TotalUsers     int        `json:"totalUsers"`
-	PendingUsers   int        `json:"pendingUsers"`
-	RunningUsers   int        `json:"runningUsers"`
-	CompletedUsers int        `json:"completedUsers"`
-	FailedUsers    int        `json:"failedUsers"`
-	SkippedUsers   int        `json:"skippedUsers"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
-	CompletedAt    *time.Time `json:"completedAt"`
+	ID             uuid.UUID      `json:"id"`
+	CampaignKey    string         `json:"campaignKey"`
+	AffectedFrom   time.Time      `json:"affectedFrom"`
+	Reason         string         `json:"reason"`
+	Source         campaignSource `json:"source"` // RELEASE or ADMIN
+	Status         campaignStatus `json:"status"` // ACTIVE, COMPLETED or CANCELLED
+	TotalUsers     int            `json:"totalUsers"`
+	PendingUsers   int            `json:"pendingUsers"`
+	RunningUsers   int            `json:"runningUsers"`
+	CompletedUsers int            `json:"completedUsers"`
+	FailedUsers    int            `json:"failedUsers"`
+	SkippedUsers   int            `json:"skippedUsers"`
+	CreatedAt      time.Time      `json:"createdAt"`
+	UpdatedAt      time.Time      `json:"updatedAt"`
+	CompletedAt    *time.Time     `json:"completedAt"`
 }
 
 // User is the state of a user in a campaign.
+//
+//openapi:schema TimelineRegenerationCampaignUserDTO
 type User struct {
 	ID            int64      `json:"id"`
 	UserID        uuid.UUID  `json:"userId"`
 	Email         string     `json:"email"`
 	FullName      string     `json:"fullName"`
-	Status        string     `json:"status"`
+	Status        userStatus `json:"status"`
 	JobID         *uuid.UUID `json:"jobId"`
 	Attempts      int        `json:"attempts"`
 	LastError     *string    `json:"lastError"`
@@ -71,6 +75,7 @@ type User struct {
 	UpdatedAt     time.Time  `json:"updatedAt"`
 }
 
+//openapi:schema TimelineRegenerationCampaignDetailDTO
 type details struct {
 	Campaign   *Campaign `json:"campaign"`
 	InProgress []User    `json:"inProgressUsers"`
@@ -257,3 +262,31 @@ func (s *Service) RebuildNext(ctx context.Context) (bool, error) {
 
 // retryDelay is 1, 2, 4, 8, 16 and then always 32 minutes.
 func retryDelay(attempts int) time.Duration { return time.Minute << min(5, max(0, attempts-1)) }
+
+//openapi:schema TimelineRegenerationCampaignSource
+type campaignSource string
+
+const (
+	releaseSource campaignSource = "RELEASE"
+	adminSource   campaignSource = "ADMIN"
+)
+
+//openapi:schema TimelineRegenerationCampaignStatus
+type campaignStatus string
+
+const (
+	campaignActive    campaignStatus = "ACTIVE"
+	campaignCompleted campaignStatus = "COMPLETED"
+	campaignCancelled campaignStatus = "CANCELLED"
+)
+
+//openapi:schema TimelineRegenerationCampaignUserStatus
+type userStatus string
+
+const (
+	userPending   userStatus = "PENDING"
+	userRunning   userStatus = "RUNNING"
+	userCompleted userStatus = "COMPLETED"
+	userFailed    userStatus = "FAILED"
+	userSkipped   userStatus = "SKIPPED"
+)

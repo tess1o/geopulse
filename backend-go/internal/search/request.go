@@ -24,13 +24,14 @@ const (
 	maxText      = 200
 )
 
+//openapi:schema TimelineSearchRequest
 type request struct {
 	Query  *Query  `json:"query"`
 	Cursor *string `json:"cursor"`
 	Limit  *int    `json:"limit"`
 }
 
-// Query is what a day must have. The parts are alternatives within a list, and must all be true otherwise.
+//openapi:schema TimelineSearchQuery
 type Query struct {
 	Version  *int         `json:"version"`
 	FromDate *string      `json:"fromDate,omitzero"`
@@ -45,6 +46,7 @@ type Query struct {
 	Photos   *PhotoFilter `json:"photos,omitzero"`
 }
 
+//openapi:schema Place
 type Place struct {
 	Type    placeType `json:"type,omitzero"`
 	ID      int64     `json:"id,omitzero"`
@@ -53,31 +55,51 @@ type Place struct {
 	noID    bool
 }
 
+//openapi:schema Stay1
 type Stay struct {
 	MinSeconds *int64 `json:"minDurationSeconds,omitzero"`
 }
 
+//openapi:schema Trip
 type Trip struct {
 	Types      list[tripType] `json:"types,omitzero"`
 	MinMeters  *int64         `json:"minDistanceMeters,omitzero"`
 	MinSeconds *int64         `json:"minDurationSeconds,omitzero"`
 }
 
+//openapi:schema Weather
 type Weather struct {
 	Conditions list[condition] `json:"conditions,omitzero"`
 	MinTemp    *float64        `json:"minTempC,omitzero"`
 	MaxTemp    *float64        `json:"maxTempC,omitzero"`
 }
 
+//openapi:schema Photos
 type PhotoFilter struct {
 	HasPhotos *bool   `json:"hasPhotos,omitzero"`
 	Text      *string `json:"text,omitzero"`
 }
 
-type (
-	placeType string
-	tripType  string
-	condition string
+//openapi:schema PlaceType
+type placeType string
+
+//openapi:schema TripType
+type tripType string
+
+//openapi:schema WeatherCondition
+type condition string
+
+const (
+	walking         tripType = "WALK"
+	cycling         tripType = "BICYCLE"
+	running         tripType = "RUNNING"
+	driving         tripType = "CAR"
+	motorcycling    tripType = "MOTORCYCLE"
+	publicTransport tripType = "PUBLIC_TRANSPORT"
+	train           tripType = "TRAIN"
+	flight          tripType = "FLIGHT"
+	boat            tripType = "BOAT"
+	unknownTrip     tripType = "UNKNOWN"
 )
 
 const (
@@ -104,7 +126,7 @@ func (c *condition) UnmarshalText(text []byte) error {
 }
 
 func (t *tripType) UnmarshalText(text []byte) error {
-	return web.OneOf(t, text, "WALK", "BICYCLE", "RUNNING", "CAR", "MOTORCYCLE", "PUBLIC_TRANSPORT", "TRAIN", "FLIGHT", "BOAT", "UNKNOWN")
+	return web.OneOf(t, text, walking, cycling, running, driving, motorcycling, publicTransport, train, flight, boat, unknownTrip)
 }
 
 // list has every value once, and is nil when it is empty.
@@ -160,24 +182,29 @@ func invalid(field, detail string) error {
 	return problem.BadRequest("INVALID_TIMELINE_REQUEST", detail).With(map[string]any{"field": field})
 }
 
-// read is strict: a misspelled or wrong filter must not be ignored, because the result would look right.
-func read(w http.ResponseWriter, r *http.Request) (*request, error) {
-	var q request
-	_, err := web.ReadStrictJSON(w, r, &q)
+type searchInput struct{ Body request }
+
+func (q *searchInput) Read(p *web.Parameters) {
+	p.BodyWith(&q.Body, q.read)
+}
+
+func (q *searchInput) read(w http.ResponseWriter, r *http.Request) error {
+	// Reject misspelled and invalid filters so the result does not look valid.
+	_, err := web.ReadStrictJSON(w, r, &q.Body)
 	if p, ok := errors.AsType[*problem.Error](err); ok {
-		return nil, p
+		return p
 	}
 	if e, ok := errors.AsType[*json.SemanticError](err); ok {
 		field := fieldName(e.JSONPointer)
 		if field == "" {
 			field = "request"
 		}
-		return nil, invalid(field, field+" has an invalid value")
+		return invalid(field, field+" has an invalid value")
 	}
 	if err != nil {
-		return nil, problem.BadRequest("BAD_REQUEST", "Malformed request body")
+		return problem.BadRequest("BAD_REQUEST", "Malformed request body")
 	}
-	return &q, nil
+	return nil
 }
 
 // fieldName turns /query/places/0/type into query.places.type.

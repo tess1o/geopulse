@@ -9,6 +9,9 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.github.tess1o.geopulse.auth.security.SecurityRoles;
@@ -43,6 +46,8 @@ public class AdminWeatherResource {
     @POST
     @Path("/backfill")
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "202", description = "Backfill accepted",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = WeatherWorkAcceptedResponse.class)))
     @Operation(summary = "Backfill weather data",
             description = "Queues fetching historical weather for GPS data in a time range, for one user (`userId`) "
                     + "or for all users, and wakes the weather worker. Returns `202 Accepted` with the number of "
@@ -73,6 +78,8 @@ public class AdminWeatherResource {
     @POST
     @Path("/process-now")
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "202", description = "Processing accepted",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = WeatherWorkAcceptedResponse.class)))
     @Operation(summary = "Process the weather queue now",
             description = "Wakes the weather worker to process queued work immediately, for example after a provider "
                     + "quota resets.")

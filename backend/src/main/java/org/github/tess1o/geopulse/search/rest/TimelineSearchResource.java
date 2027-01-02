@@ -14,6 +14,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.auth.model.ApiTokenScope;
 import org.github.tess1o.geopulse.auth.security.RequiresApiTokenScope;
@@ -46,7 +47,8 @@ public class TimelineSearchResource {
 
     @GET
     @Path("/capabilities")
-    @Operation(summary = "List the available timeline search filters")
+    @Operation(summary = "List the available timeline search filters",
+            description = "Returns whether weather and photo filters are available for the signed-in user.")
     public TimelineSearchCapabilities capabilities() {
         var user = currentUser.getCurrentUser();
         return new TimelineSearchCapabilities(weatherConfiguration.isEnabled(), photos.isConfigured(user), photos.hasSmartSearch(user));
@@ -55,7 +57,8 @@ public class TimelineSearchResource {
     @POST
     @RequiresApiTokenScope(ApiTokenScope.READ)
     @CustomDeserialization(TimelineSearchRequestReader.class)
-    @Operation(summary = "Find matching days in the authenticated user's timeline")
+    @Operation(summary = "Find matching days in the authenticated user's timeline",
+            description = "Searches recorded days using the requested filters and returns matching days with evidence and a pagination cursor.")
     public TimelineSearchResponse search(TimelineSearchRequest request) {
         return search.search(currentUser.getCurrentUser(), request);
     }
@@ -63,8 +66,9 @@ public class TimelineSearchResource {
     @GET
     @Path("/text-match")
     @RequiresApiTokenScope(ApiTokenScope.READ)
-    @Operation(summary = "Check whether a text-only search finds any day, without loading results or photos")
-    public TimelineSearchTextMatch textMatch(@QueryParam("text") String text) {
+    @Operation(summary = "Check whether a text-only search finds any day, without loading results or photos",
+            description = "Returns whether the text matches at least one recorded day in the signed-in user’s timeline.")
+    public TimelineSearchTextMatch textMatch(@Parameter(description = "Text to match.") @QueryParam("text") String text) {
         return search.textMatch(currentUser.getCurrentUser(), text);
     }
 

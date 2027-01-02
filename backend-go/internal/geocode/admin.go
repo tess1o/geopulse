@@ -292,25 +292,28 @@ func (g *Geocoder) enabledNames(ctx context.Context, db pg.DB, v settings.Values
 }
 
 // Health tells whether the providers that are used answer.
+//
+//openapi:schema GeocodingHealthResponse
 type Health struct {
-	Status    string           `json:"status"` // HEALTHY, DEGRADED, CIRCUIT_OPEN, UNKNOWN or NOT_CONFIGURED
+	Status    overallStatus    `json:"status"` // HEALTHY, DEGRADED, CIRCUIT_OPEN, UNKNOWN or NOT_CONFIGURED
 	Providers []providerHealth `json:"providers"`
 }
 
+//openapi:schema GeocodingProviderHealthResponse
 type providerHealth struct {
-	Name          string     `json:"name"`
-	DisplayName   string     `json:"displayName"`
-	Primary       bool       `json:"primary"`
-	Fallback      bool       `json:"fallback"`
-	Status        string     `json:"status"`
-	LastSuccessAt *time.Time `json:"lastSuccessAt"`
-	LastFailureAt *time.Time `json:"lastFailureAt"`
-	LastError     *string    `json:"lastErrorMessage"`
-	CircuitOpenAt *time.Time `json:"circuitBreakerObservedOpenAt"`
+	Name          string         `json:"name"`
+	DisplayName   string         `json:"displayName"`
+	Primary       bool           `json:"primary"`
+	Fallback      bool           `json:"fallback"`
+	Status        providerStatus `json:"status"`
+	LastSuccessAt *time.Time     `json:"lastSuccessAt"`
+	LastFailureAt *time.Time     `json:"lastFailureAt"`
+	LastError     *string        `json:"lastErrorMessage"`
+	CircuitOpenAt *time.Time     `json:"circuitBreakerObservedOpenAt"`
 }
 
 func (g *Geocoder) Health(ctx context.Context) (*Health, error) {
-	const good, bad, open, unknown = "HEALTHY", "DEGRADED", "CIRCUIT_OPEN", "UNKNOWN"
+
 	v, err := g.settings.Get(ctx)
 	if err != nil {
 		return nil, err
@@ -319,13 +322,13 @@ func (g *Geocoder) Health(ctx context.Context) (*Health, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &Health{Status: "NOT_CONFIGURED", Providers: []providerHealth{}}
+	h := &Health{Status: overallNotConfigured, Providers: []providerHealth{}}
 	is := func(p *provider, setting string) bool {
 		return strings.EqualFold(p.key, strings.TrimSpace(v.String(setting)))
 	}
-	var states []string // that of the primary provider first
+	var states []providerStatus // that of the primary provider first
 	for _, p := range all {
-		one := providerHealth{Name: p.id(), DisplayName: p.name, Primary: is(p, primaryKey), Fallback: is(p, fallbackKey), Status: unknown}
+		one := providerHealth{Name: p.id(), DisplayName: p.name, Primary: is(p, primaryKey), Fallback: is(p, fallbackKey), Status: providerUnknown}
 		if !one.Primary && !one.Fallback {
 			continue
 		}
@@ -337,24 +340,24 @@ func (g *Geocoder) Health(ctx context.Context) (*Health, error) {
 			one.LastSuccessAt, one.LastFailureAt, one.LastError = state.LastSuccessAt, state.LastFailureAt, state.LastErrorMessage
 			switch state.Status {
 			case health.Healthy:
-				one.Status = good
+				one.Status = providerHealthy
 			case health.CircuitOpen:
-				one.Status, one.CircuitOpenAt = open, state.LastFailureAt
+				one.Status, one.CircuitOpenAt = providerCircuitOpen, state.LastFailureAt
 			default:
-				one.Status = bad
+				one.Status = providerDegraded
 			}
 		}
 		h.Providers = append(h.Providers, one)
 		if one.Primary {
-			states = append([]string{one.Status}, states...)
+			states = append([]providerStatus{one.Status}, states...)
 		} else {
 			states = append(states, one.Status)
 		}
 	}
 	if len(states) > 0 {
-		h.Status = states[0]
-		if (h.Status == bad || h.Status == open) && len(states) > 1 && states[1] == good { // the fallback does the work
-			h.Status = bad
+		h.Status = overallStatus(states[0])
+		if (h.Status == overallDegraded || h.Status == overallCircuitOpen) && len(states) > 1 && states[1] == providerHealthy { // the fallback does the work
+			h.Status = overallDegraded
 		}
 	}
 	return h, nil
@@ -379,6 +382,8 @@ func (g *Geocoder) PurgeUnused(ctx context.Context, by uuid.UUID, ip string) (de
 }
 
 // customResponse shows the names of headers, but not their values.
+//
+//openapi:schema CustomGeocodingProviderResponse
 type customResponse struct {
 	ID          int64             `json:"id"`
 	Name        string            `json:"name"`
@@ -404,3 +409,24 @@ func (g *Geocoder) response(c *Custom) (*customResponse, error) {
 	}
 	return &customResponse{c.ID, c.Name, c.DisplayName, c.Type, c.URL, c.Enabled, c.Language, hidden, c.DelayMS, c.CreatedAt, c.UpdatedAt}, nil
 }
+
+//openapi:schema Status1
+type overallStatus string
+
+const (
+	overallHealthy       overallStatus = "HEALTHY"
+	overallDegraded      overallStatus = "DEGRADED"
+	overallCircuitOpen   overallStatus = "CIRCUIT_OPEN"
+	overallUnknown       overallStatus = "UNKNOWN"
+	overallNotConfigured overallStatus = "NOT_CONFIGURED"
+)
+
+//openapi:schema Status2
+type providerStatus string
+
+const (
+	providerHealthy     providerStatus = "HEALTHY"
+	providerDegraded    providerStatus = "DEGRADED"
+	providerCircuitOpen providerStatus = "CIRCUIT_OPEN"
+	providerUnknown     providerStatus = "UNKNOWN"
+)

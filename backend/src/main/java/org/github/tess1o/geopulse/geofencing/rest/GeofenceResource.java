@@ -22,6 +22,8 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -112,7 +114,8 @@ public class GeofenceResource {
 
     @POST
     @Path("/rules")
-    @APIResponse(responseCode = "201", description = "Geofence rule created")
+    @APIResponse(responseCode = "201", description = "Geofence rule created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = GeofenceRuleDto.class)))
     @Operation(summary = "Create a geofence rule",
             description = "Creates a rule that watches a rectangular area for one or more people (yourself or "
                     + "friends who share their live location with you) and records an event when they enter, leave, "
@@ -277,7 +280,8 @@ public class GeofenceResource {
 
     @POST
     @Path("/templates")
-    @APIResponse(responseCode = "201", description = "Notification template created")
+    @APIResponse(responseCode = "201", description = "Notification template created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = NotificationTemplateDto.class)))
     @Operation(summary = "Create a notification template",
             description = "Creates a notification template. The title and body can contain placeholders filled in "
                     + "from the event, such as `{{subjectName}}`, `{{eventVerb}}`, `{{geofenceName}}`, "

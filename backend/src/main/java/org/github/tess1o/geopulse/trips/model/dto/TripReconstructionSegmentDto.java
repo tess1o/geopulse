@@ -45,9 +45,6 @@ public class TripReconstructionSegmentDto {
     @Schema(examples = "24.0297")
     private Double longitude;
 
-    private Long favoriteId;
-    private Long geocodingId;
-
     @Schema(examples = "TRAIN")
     private String movementType;
 

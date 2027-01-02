@@ -18,11 +18,13 @@ type pendingPreview struct {
 	candidates []Candidate
 }
 
+//openapi:schema GeocodingCandidatePreview
 type candidatePreview struct {
 	ID         uuid.UUID      `json:"previewId"`
 	Candidates []candidateRow `json:"candidates"`
 }
 
+//openapi:schema Candidate
 type candidateRow struct {
 	ID          int      `json:"id"`
 	DisplayName string   `json:"displayName"`

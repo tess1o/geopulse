@@ -40,6 +40,7 @@ type Operation struct {
 	Changes     Changes    // for Split
 }
 
+//openapi:schema OperationType
 type OperationType string
 
 const (

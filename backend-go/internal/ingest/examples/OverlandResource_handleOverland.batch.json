@@ -1,0 +1,31 @@
+{
+  "locations": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          24.0315,
+          49.8419
+        ]
+      },
+      "properties": {
+        "timestamp": "2025-06-07T09:15:30Z",
+        "altitude": 296,
+        "speed": 2.7,
+        "horizontal_accuracy": 8,
+        "vertical_accuracy": 3,
+        "speed_accuracy": 0.5,
+        "course": 135,
+        "course_accuracy": 10,
+        "motion": [
+          "walking"
+        ],
+        "battery_state": "unplugged",
+        "battery_level": 0.82,
+        "wifi": "",
+        "device_id": "jane-iphone"
+      }
+    }
+  ]
+}

@@ -229,9 +229,12 @@ func (s *Service) DeleteOld(ctx context.Context) error {
 	return err
 }
 
+//openapi:schema MapMatchingRebuildMode
+type rebuildMode string
+
 const (
-	unsuccessful = "UNSUCCESSFUL"
-	all          = "ALL"
+	unsuccessful rebuildMode = "UNSUCCESSFUL"
+	all          rebuildMode = "ALL"
 )
 
 // Rebuild matches the whole history again: only what had no result, or everything.
@@ -247,7 +250,7 @@ func (s *Service) Rebuild(ctx context.Context, mode string, adminID uuid.UUID, i
 	case !o.hasServer():
 		return nil, problem.BadRequest("MAP_MATCHING_PROVIDER_NOT_CONFIGURED", "Valhalla is not configured")
 	}
-	done := &rebuilt{Mode: strings.ToUpper(strings.TrimSpace(mode))}
+	done := &rebuilt{Mode: rebuildMode(strings.ToUpper(strings.TrimSpace(mode)))}
 	entry := audit.Entry{Admin: &adminID, Action: "MAP_MATCHING_HISTORICAL_REBUILD", Target: "SETTING", TargetID: "map-matching.historical-rebuild", IP: ip}
 	switch done.Mode {
 	case "":
@@ -341,6 +344,8 @@ func (s *Service) Test(ctx context.Context) (*tested, error) {
 }
 
 // Health is what the dashboard of administrators shows.
+//
+//openapi:schema MapMatchingHealth
 type Health struct {
 	Enabled        bool          `json:"enabled"`
 	Configured     bool          `json:"configured"`

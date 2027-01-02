@@ -9,11 +9,11 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/geo"
 )
 
-// Photo is one of a user, with the addresses of its files here.
+//openapi:schema ImmichPhotoDto
 type Photo struct {
 	ID        string    `json:"id"`
 	Name      *string   `json:"originalFileName,omitzero"`
-	TakenAt   time.Time `json:"takenAt,omitzero"` // zero when Immich does not know
+	TakenAt   time.Time `json:"takenAt,omitzero" openapi:"as=OffsetDateTime"` // zero when Immich does not know
 	Latitude  *float64  `json:"latitude,omitzero"`
 	Longitude *float64  `json:"longitude,omitzero"`
 	Width     *int      `json:"width,omitzero"`
@@ -116,15 +116,16 @@ func spread(photos []Photo, count int) []Photo {
 	return picked
 }
 
-// Marker stands for the photos at one place on the map.
+//openapi:schema ImmichPhotoMapMarkerDto
 type Marker struct {
 	Latitude  float64    `json:"latitude"`
 	Longitude float64    `json:"longitude"`
 	Count     int        `json:"count"`
-	Latest    *time.Time `json:"latestTakenAt"`
+	Latest    *time.Time `json:"latestTakenAt" openapi:"as=OffsetDateTime"`
 	Single    *Photo     `json:"singlePhoto"` // when it is only one
 }
 
+//openapi:schema ImmichPhotoMapMarkersResponse
 type Markers struct {
 	Markers []Marker `json:"markers"`
 	Total   int      `json:"totalPhotos"`

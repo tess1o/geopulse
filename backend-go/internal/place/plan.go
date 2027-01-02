@@ -13,6 +13,8 @@ import (
 )
 
 // PlanPlace is a place that can become a stop of a planned trip.
+//
+//openapi:schema PlanSearchResultDto
 type PlanPlace struct {
 	SourceType     string     `json:"sourceType"` // favorite-point, favorite-area, geocoding or external-search
 	Title          string     `json:"title"`
@@ -29,11 +31,13 @@ type PlanPlace struct {
 }
 
 // PlanPlaces also tells why nothing came from the geocoding provider, which is not the same as that it has found nothing.
+//
+//openapi:schema PlanSearchResponseDto
 type PlanPlaces struct {
-	Results          []PlanPlace `json:"results"`
-	ExternalStatus   string      `json:"externalStatus"` // OK, DISABLED or FAILED
-	ExternalProvider string      `json:"externalProvider"`
-	ExternalMessage  *string     `json:"externalMessage"`
+	Results          []PlanPlace    `json:"results"`
+	ExternalStatus   externalStatus `json:"externalStatus"` // OK, DISABLED or FAILED
+	ExternalProvider string         `json:"externalProvider"`
+	ExternalMessage  *string        `json:"externalMessage"`
 }
 
 const (
@@ -82,7 +86,7 @@ func (s *Service) SearchForPlan(ctx context.Context, userID uuid.UUID, text stri
 	return out, nil
 }
 
-func explainFailure(err error) (status string, message *string) {
+func explainFailure(err error) (status externalStatus, message *string) {
 	unusable, onPublicServer := geocode.Unusable(err)
 	switch {
 	case geocode.Paused(err):
@@ -126,6 +130,8 @@ func joined(parts ...*string) *string {
 }
 
 // PlanSuggestion is what a coordinate could be called.
+//
+//openapi:schema PlanSuggestionDto
 type PlanSuggestion struct {
 	Title        *string `json:"title"`
 	Latitude     float64 `json:"latitude"`
@@ -158,3 +164,12 @@ func (s *Service) Suggest(ctx context.Context, userID uuid.UUID, lat, lon float6
 	}
 	return suggestion, nil
 }
+
+//openapi:schema PlanSearchExternalStatus
+type externalStatus string
+
+const (
+	externalOK       externalStatus = "OK"
+	externalDisabled externalStatus = "DISABLED"
+	externalFailed   externalStatus = "FAILED"
+)

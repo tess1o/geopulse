@@ -45,6 +45,8 @@ public class ActivityCorrectionService {
     @Data
     @EqualsAndHashCode(callSuper = true)
     public static class Activity extends TripReconstructionSegmentDto {
+        private Long favoriteId;
+        private Long geocodingId;
         @Valid
         private Place startPlace;
         @Valid

@@ -21,6 +21,8 @@ const (
 )
 
 // Replay is a film of a period, with at most one journey or trip for each of its parts.
+//
+//openapi:schema DigestReplay
 type Replay struct {
 	Year  int       `json:"year"`
 	Month *int      `json:"month"`
@@ -28,6 +30,8 @@ type Replay struct {
 }
 
 // Chapter is a trip of the timeline (TRIP), or several of them (JOURNEY): those of a planned trip or of a time away from home.
+//
+//openapi:schema DigestReplayTrip
 type Chapter struct {
 	Kind           string       `json:"kind"`
 	ID             int64        `json:"id"` // of the longest trip
@@ -51,6 +55,8 @@ type Chapter struct {
 	DepartureIndex *int         `json:"departurePathIndex"`
 }
 
+//
+//openapi:schema DigestReplayDestination
 type Destination struct {
 	Name      string    `json:"name"`
 	City      *string   `json:"city"`
@@ -61,6 +67,8 @@ type Destination struct {
 	Departure time.Time `json:"departureTime"`
 }
 
+//
+//openapi:schema DigestReplayPathPoint
 type PathPoint struct {
 	Latitude  float64    `json:"latitude"`
 	Longitude float64    `json:"longitude"`

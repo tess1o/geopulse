@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -238,6 +239,7 @@ public class AdminSettingsResource {
     @Path("/bulk")
     @Transactional
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "204", description = "Settings saved")
     @Operation(summary = "Update several settings",
             description = "Saves several settings in one transaction. Geocoding and weather changes are validated "
                     + "together (for example, enabling a provider together with its API key); if any value is "

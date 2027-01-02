@@ -17,6 +17,8 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -67,7 +69,8 @@ public class FriendInvitationResource {
 
     @POST
     @Transactional
-    @APIResponse(responseCode = "201", description = "Friend invitation created")
+    @APIResponse(responseCode = "201", description = "Friend invitation created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = FriendInvitationDTO.class)))
     @Operation(summary = "Send a friend invitation",
             description = "Invites another user of this GeoPulse server, identified by email, to become friends.")
     public RestResponse<FriendInvitationDTO> sendInvitation(@NotNull @Valid SendFriendInvitationDTO request) {

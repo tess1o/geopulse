@@ -155,7 +155,7 @@ var described struct {
 // schema makes the OpenAPI schema once for all tests of a package. Every answer is compared with it.
 func schema(b *Backend) *openapi.Document {
 	described.once.Do(func() { described.document, described.err = openapi.New(b.Endpoints, "test") })
-	if described.err != nil {
+	if described.document == nil { // what is missing in it is reported by TestRoutesAreInTheSchema only
 		b.t.Fatal(described.err)
 	}
 	return described.document

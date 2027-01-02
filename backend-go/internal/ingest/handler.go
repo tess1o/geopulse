@@ -1,7 +1,6 @@
 package ingest
 
 import (
-	"encoding/json/jsontext"
 	"net/http"
 	"strings"
 	"uuid"
@@ -16,29 +15,28 @@ type handler struct {
 }
 
 func Routes(r *web.Router, service *Service, authenticate web.Authenticator) {
-	h := handler{service, authenticate}
-	// Trackers sign in with the credentials of their source. Many in the field still use the old addresses.
-	for _, route := range []struct {
-		method, path, old string
-		handler           web.Handler
-	}{
-		{"POST", "/owntracks", "/api/owntracks", h.fromOwnTracks},
-		{"POST", "/gpslogger", "/api/gpslogger", h.fromGPSLogger},
-		{"POST", "/colota", "/api/colota", h.fromColota},
-		{"POST", "/overland", "/api/overland", h.fromOverland},
-		{"POST", "/traccar", "/api/traccar", h.fromTraccar},
-		{"POST", "/home-assistant", "/api/homeassistant", h.fromHomeAssistant},
-		{"POST", "/home-assistant/batch", "", h.queueOfHomeAssistant},
-		{"POST", "/dawarich/points", "/api/dawarich/api/v1/points", h.fromDawarich},
-		{"GET", "/dawarich/health", "/api/dawarich/api/v1/health", h.dawarichHealth},
-		{"GET", "/dawarich/stats", "/api/dawarich/api/v1/stats", h.dawarichStats},
-	} {
-		r.Public(route.method+" /gps/ingest"+route.path, route.handler)
-		if route.old != "" {
-			r.Legacy(route.method+" "+route.old, route.handler)
-		}
-	}
-	r.User("POST /gps/points", h.fromApp)
+	h, api := handler{service, authenticate}, r.API("GPS Tracker Ingest")
+	fromOwnTracks := api.Public("POST /gps/ingest/owntracks", "OwnTracksResource_handleOwnTracks", h.fromOwnTracks, web.Accepts(web.GPSSourceBasic))
+	r.Legacy("POST /api/owntracks", fromOwnTracks)
+	fromGPSLogger := api.Public("POST /gps/ingest/gpslogger", "GpsLoggerResource_handleGpsLogger", h.fromGPSLogger, web.Accepts(web.GPSSourceBasic))
+	r.Legacy("POST /api/gpslogger", fromGPSLogger)
+	fromColota := api.Public("POST /gps/ingest/colota", "ColotaResource_handleColota", h.fromColota, web.Accepts(web.GPSSourceBasic))
+	r.Legacy("POST /api/colota", fromColota)
+	fromOverland := api.Public("POST /gps/ingest/overland", "OverlandResource_handleOverland", h.fromOverland, web.Accepts(web.GPSSourceToken))
+	r.Legacy("POST /api/overland", fromOverland)
+	fromTraccar := api.Public("POST /gps/ingest/traccar", "TraccarResource_handleTraccar", h.fromTraccar, web.Accepts(web.GPSSourceToken), web.Status(200))
+	r.Legacy("POST /api/traccar", fromTraccar)
+	fromHomeAssistant := api.Public("POST /gps/ingest/home-assistant", "HomeAssistantResource_handleHA", h.fromHomeAssistant, web.Accepts(web.GPSSourceToken, web.APIToken), web.Status(200))
+	r.Legacy("POST /api/homeassistant", fromHomeAssistant)
+	api.Public("POST /gps/ingest/home-assistant/batch", "HomeAssistantResource_handleHABatch", h.queueOfHomeAssistant, web.Accepts(web.GPSSourceToken, web.APIToken), web.Fails(413, "More than 1000 locations in one request"))
+	fromDawarich := api.Public("POST /gps/ingest/dawarich/points", "DawarichResource_handleDawarichGet", h.fromDawarich, web.Accepts(web.GPSSourceToken), web.Status(200))
+	r.Legacy("POST /api/dawarich/api/v1/points", fromDawarich)
+	dawarichHealth := api.Public("GET /gps/ingest/dawarich/health", "DawarichResource_handleDawarichHealth", h.dawarichHealth, web.Internal)
+	r.Legacy("GET /api/dawarich/api/v1/health", dawarichHealth)
+	dawarichStats := api.Public("GET /gps/ingest/dawarich/stats", "DawarichResource_handleDawarichStats", h.dawarichStats, web.Accepts(web.GPSSourceQueryKey), web.Internal)
+	r.Legacy("GET /api/dawarich/api/v1/stats", dawarichStats)
+	points := r.API("GPS Points")
+	points.User("POST /gps/points", "GpsPointResource_ingestMobileAppPoints", h.fromApp)
 }
 
 const maxBody = 32 << 20 // trackers that were offline for long send everything at once
@@ -81,206 +79,216 @@ func (h handler) withToken(r *http.Request, sourceType, token string) ([]Source,
 	return sources, err
 }
 
-// done is the answer of most trackers.
-func done(w http.ResponseWriter) error {
-	w.WriteHeader(http.StatusOK)
-	return nil
-}
-
-// fromOwnTracks answers with an empty list, whatever happens to the message: the app repeats messages that fail.
-func (h handler) fromOwnTracks(w http.ResponseWriter, r *http.Request) error {
-	var message jsontext.Value
-	given, err := read(w, r, &message)
-	if err != nil {
-		return err
+// Ingest OwnTracks location
+//
+// Receives an OwnTracks HTTP-mode message and stores location updates as GPS points for the user who owns the OwnTracks GPS source. Encrypted payloads
+// are decrypted with the source's encryption key. Messages other than `location`, and payloads that cannot be decrypted, are accepted and ignored, as is
+// an empty body. OwnTracks points of interest and tags in the message are stored too.
+//
+//openapi:answer Message accepted or ignored. The body is an empty JSON array.
+func (h handler) fromOwnTracks(r *http.Request, q ownTracksRequest) ([]any, error) {
+	if !q.Given {
+		return []any{}, nil
 	}
-	accepted := func() error { return web.WriteJSON(w, []string{}) }
-	if !given {
-		return accepted()
-	}
-	if !isEncrypted(message) {
-		if l, err := parseLocation(message); err != nil {
-			return err
+	if !isEncrypted(q.Raw) {
+		if l, err := parseLocation(q.Raw); err != nil {
+			return nil, err
 		} else if l == nil {
-			return accepted()
+			return []any{}, nil
 		}
 	}
 	src, err := h.signIn(r, "OWNTRACKS")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := h.ownTracks(r.Context(), src, message, strings.TrimSpace(r.Header.Get("X-Limit-D"))); err != nil {
-		return err
-	}
-	return accepted()
+	return []any{}, h.ownTracks(r.Context(), src, q.Raw, strings.TrimSpace(q.Device))
 }
 
-func (h handler) fromGPSLogger(w http.ResponseWriter, r *http.Request) error {
-	var message jsontext.Value
-	given, err := read(w, r, &message)
-	if err != nil {
-		return err
-	}
+// Ingest GPSLogger location
+//
+// Receives a location update from GPSLogger for Android, sent in the OwnTracks JSON format, and stores it as a GPS point for the user who owns the
+// GPSLogger GPS source. Messages whose `_type` is not `location`, and empty bodies, are ignored.
+//
+//openapi:answer Location accepted or ignored. The body is an empty JSON array.
+func (h handler) fromGPSLogger(r *http.Request, q loggerRequest) (web.OrEmpty[[]any], error) {
 	var l *location
-	if given {
-		if l, err = parseLocation(message); err != nil {
-			return err
+	if q.Given {
+		var err error
+		if l, err = parseLocation(q.Raw); err != nil {
+			return web.OrEmpty[[]any]{}, err
 		}
 	}
 	if l == nil {
-		return done(w)
+		return web.OrEmpty[[]any]{}, nil
 	}
 	src, err := h.signIn(r, "GPSLOGGER")
 	if err != nil {
-		return err
+		return web.OrEmpty[[]any]{}, err
 	}
-	device := strings.TrimSpace(r.Header.Get("X-Limit-D"))
+	device := strings.TrimSpace(q.Device)
 	if device == "" {
 		device = unknownDevice
 	}
 	p, err := l.point(device, metersPerSecond)
 	if err != nil {
-		return err
+		return web.OrEmpty[[]any]{}, err
 	}
-	if _, err := h.receive(r.Context(), src, p); err != nil {
-		return err
-	}
-	return web.WriteJSON(w, []string{})
+	_, err = h.receive(r.Context(), src, p)
+	return web.OrEmpty[[]any]{Value: new([]any{})}, err
 }
 
-func (h handler) fromColota(w http.ResponseWriter, r *http.Request) error {
-	var message colota
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
+// Ingest Colota location
+//
+// Receives a location update from the Colota app and stores it as a GPS point for the user who owns the Colota GPS source.
+//
+//openapi:answer Location accepted. The body is an empty JSON array.
+func (h handler) fromColota(r *http.Request, q bodyRequest[colota]) ([]any, error) {
+	message := q.Body
 	src, err := h.signIn(r, "COLOTA")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	p, err := message.point()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := h.receive(r.Context(), src, p); err != nil {
-		return err
+		return nil, err
 	}
-	return web.WriteJSON(w, []string{})
+	return []any{}, nil
 }
 
-func (h handler) fromOverland(w http.ResponseWriter, r *http.Request) error {
-	var message overland
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
+// Ingest Overland locations
+//
+// Receives a batch of locations from the Overland app and stores them as GPS points for the user who owns the Overland GPS source. Overland removes the
+// batch from the device once it receives `{"result": "ok"}`.
+//
+//openapi:answer Batch accepted
+func (h handler) fromOverland(r *http.Request, q bodyRequest[overland]) (overlandResult, error) {
+	message := q.Body
 	sources, err := h.sources(r, "OVERLAND")
 	if err != nil {
-		return err
+		return overlandResult{}, err
 	}
 	if message.Locations == nil {
-		return malformed("There are no locations")
+		return overlandResult{}, malformed("There are no locations")
 	}
 	if _, err := h.receive(r.Context(), &sources[0], message.points()...); err != nil {
-		return err
+		return overlandResult{}, err
 	}
-	return web.WriteJSON(w, map[string]string{"result": "ok"})
+	return overlandResult{Result: "ok"}, nil
 }
 
-func (h handler) fromDawarich(w http.ResponseWriter, r *http.Request) error {
-	var message overland
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
+// Ingest Dawarich points
+//
+// Receives a batch of points in the Dawarich `/api/v1/points` format and stores them as GPS points for the user who owns the Dawarich GPS source. Lets
+// apps that support Dawarich send data to GeoPulse.
+//
+//openapi:answer Points accepted
+func (h handler) fromDawarich(r *http.Request, q bodyRequest[dawarich]) (web.None, error) {
+	message := overland(q.Body)
 	sources, err := h.withToken(r, "DAWARICH", strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if err != nil {
-		return err
+		return web.None{}, err
 	}
 	if message.Locations == nil {
-		return malformed("There are no locations")
+		return web.None{}, malformed("There are no locations")
 	}
 	if _, err := h.receive(r.Context(), &sources[0], message.dawarichPoints()...); err != nil {
-		return err
+		return web.None{}, err
 	}
-	return done(w)
+	return web.None{}, nil
 }
 
-// dawarichHealth and dawarichStats are what the app of Dawarich asks for before it sends anything.
-func (h handler) dawarichHealth(w http.ResponseWriter, r *http.Request) error {
+// Check Dawarich API health
+//
+// Dawarich-compatible health check that clients call to test the server connection. Always returns `200`; the `X-Dawarich-Response` header says whether
+// the supplied token is valid.
+//
+//openapi:answer Dawarich-compatible health response
+func (h handler) dawarichHealth(r *http.Request, _ web.None) (web.With[healthResponse], error) {
 	message := "Hey, I'm alive!"
 	if _, err := h.withToken(r, "DAWARICH", strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")); err == nil {
 		message = "Hey, I'm alive and authenticated!"
 	}
-	w.Header().Set("X-Dawarich-Response", message)
-	w.Header().Set("X-Dawarich-Version", "0.30.8")
-	return web.WriteJSON(w, map[string]string{"status": "ok"})
+	return web.With[healthResponse]{Body: healthResponse{Status: "ok"}, Before: func(w http.ResponseWriter) {
+		w.Header().Set("X-Dawarich-Response", message)
+		w.Header().Set("X-Dawarich-Version", "0.30.8")
+	}}, nil
 }
 
-func (h handler) dawarichStats(w http.ResponseWriter, r *http.Request) error {
-	if _, err := h.withToken(r, "DAWARICH", r.URL.Query().Get("api_key")); err != nil {
-		return err
+// Get Dawarich stats
+//
+// Dawarich-compatible statistics endpoint used by some clients to verify the token. The returned numbers are placeholders, not real statistics.
+//
+//openapi:answer Dawarich-compatible statistics
+func (h handler) dawarichStats(r *http.Request, q statsRequest) (statsResponse, error) {
+	if _, err := h.withToken(r, "DAWARICH", q.APIKey); err != nil {
+		return statsResponse{}, err
 	}
-	// Made-up numbers, as from the Java backend: the app only wants to see that there are some.
-	return web.WriteJSON(w, map[string]any{"totalDistanceKm": 1000, "totalPointsTracked": 0, "totalReverseGeocodedPoints": 200, "totalCountriesVisited": 1,
-		"totalCitiesVisited": 2, "yearlyStats": []any{map[string]any{"year": 2025, "totalDistanceKm": 100, "totalCountriesVisited": 2, "totalCitiesVisited": 1,
-			"monthlyDistanceKm": map[string]int{"january": 0, "february": 0, "march": 0, "april": 200, "may": 0, "june": 100, "july": 0, "august": 0, "september": 0,
-				"october": 0, "november": 0, "december": 0}}}})
+	// Dawarich clients require the same placeholder statistics as on the Java server.
+	return statsResponse{TotalDistance: 1000, GeocodedPoints: 200, Countries: 1, Cities: 2,
+		Years: []yearlyStats{{Year: 2025, Distance: 100, Countries: 2, Cities: 1, Months: monthlyStats{April: 200, June: 100}}}}, nil
 }
 
-func (h handler) fromTraccar(w http.ResponseWriter, r *http.Request) error {
-	var message traccar
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
+// Ingest Traccar position
+//
+// Receives a position forwarded by a Traccar server and stores it as a GPS point. Several Traccar GPS sources can share one token: the position is
+// stored for every active source whose device ID matches the position's device or, when none matches, for every source without a device ID.
+//
+//openapi:answer Position accepted, or ignored when no source matches the device
+func (h handler) fromTraccar(r *http.Request, q bodyRequest[traccar]) (web.None, error) {
+	message := q.Body
 	sources, err := h.sources(r, "TRACCAR")
 	if err != nil {
-		return err
+		return web.None{}, err
 	}
 	for _, src := range message.routes(sources) {
 		if _, err := h.receive(r.Context(), &src, message.point()); err != nil {
-			return err
+			return web.None{}, err
 		}
 	}
-	return done(w)
+	return web.None{}, nil
 }
 
-func (h handler) fromHomeAssistant(w http.ResponseWriter, r *http.Request) error {
-	var message homeAssistant
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
-	src, err := h.homeAssistant(w, r)
+// Ingest Home Assistant location
+//
+// Receives a location update from Home Assistant and stores it as a GPS point. Send either the token of a Home Assistant GPS source (the
+// `configuration.yaml` setup), or a personal API token with the `gps:ingest` scope; points sent with an API token go to the Home Assistant source
+// connected to it in Location Sources. `latitude` and `longitude` are required; leave out unknown values instead of sending 0.
+//
+//openapi:answer Location accepted
+func (h handler) fromHomeAssistant(r *http.Request, q homeAssistantRequest[homeAssistant]) (web.None, error) {
+	src, err := h.homeAssistant(r)
 	if err != nil {
-		return err
+		return web.None{}, err
 	}
-	if _, err := h.receive(r.Context(), src, message.point()); err != nil {
-		return err
-	}
-	return done(w)
+	_, err = h.receive(r.Context(), src, q.Body.point())
+	return web.None{}, err
 }
 
-// queueOfHomeAssistant takes what Home Assistant has collected while the server was not there.
-func (h handler) queueOfHomeAssistant(w http.ResponseWriter, r *http.Request) error {
-	var queue []*homeAssistant
-	if _, err := read(w, r, &queue); err != nil {
-		return err
-	}
-	src, err := h.homeAssistant(w, r)
+// Ingest Home Assistant locations in bulk
+//
+// Receives up to 1000 location updates in one request, for example points a Home Assistant integration queued while GeoPulse was unreachable. Every item
+// uses the single-location format and must include a timestamp; items without one are skipped. Returns how many points were stored and skipped.
+//
+//openapi:answer Batch processed
+func (h handler) queueOfHomeAssistant(r *http.Request, q homeAssistantRequest[[]*homeAssistant]) (*Summary, error) {
+	src, err := h.homeAssistant(r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	const most = 1000
-	if len(queue) > most {
-		return (&problem.Error{Status: http.StatusRequestEntityTooLarge, Code: "PAYLOAD_TOO_LARGE", Detail: "Too many locations in one request"}).
-			With(map[string]any{"maxPoints": most, "received": len(queue)})
+	if len(q.Body) > most {
+		return nil, (&problem.Error{Status: http.StatusRequestEntityTooLarge, Code: "PAYLOAD_TOO_LARGE", Detail: "Too many locations in one request"}).
+			With(map[string]any{"maxPoints": most, "received": len(q.Body)})
 	}
-	sum, err := h.receive(r.Context(), src, batch(queue)...)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, sum)
+	summary, err := h.receive(r.Context(), src, batch(q.Body)...)
+	return &summary, err
 }
 
 // homeAssistant finds the source by its own token or by an API token, which may be in either header.
-func (h handler) homeAssistant(w http.ResponseWriter, r *http.Request) (*Source, error) {
+func (h handler) homeAssistant(r *http.Request) (*Source, error) {
 	const kind = "HOME_ASSISTANT"
 	token, isBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if r.Header.Get("Authorization") == "" {
@@ -301,7 +309,7 @@ func (h handler) homeAssistant(w http.ResponseWriter, r *http.Request) (*Source,
 	if err != nil {
 		return nil, err
 	}
-	if err := who.Require(w, web.ScopeIngest); err != nil {
+	if err := who.Require(web.ScopeIngest); err != nil {
 		return nil, err
 	}
 	src, err := store{h.db}.byAPIToken(r.Context(), kind, *who.Token)
@@ -317,17 +325,17 @@ func (h handler) homeAssistant(w http.ResponseWriter, r *http.Request) (*Source,
 	return src, nil
 }
 
-func (h handler) fromApp(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var message appPoints
-	if _, err := read(w, r, &message); err != nil {
-		return err
-	}
-	device := r.Header.Get("X-Device-Id")
+// Upload points from the mobile app
+//
+// Stores a batch of GPS points sent by the GeoPulse mobile app for the signed-in user. The server-wide default filters for inaccurate points and
+// duplicates apply. Third-party tracker apps should use the **GPS Tracker Ingest** endpoints instead.
+func (h handler) fromApp(r *http.Request, userID uuid.UUID, q appRequest) (appResponse, error) {
+	device := q.Device
 	if device == "" {
 		device = "MOBILE APP"
 	}
-	if _, err := h.receive(r.Context(), h.app(userID), message.points(device)...); err != nil {
-		return err
+	if _, err := h.receive(r.Context(), h.app(userID), q.Body.points(device)...); err != nil {
+		return appResponse{}, err
 	}
-	return web.WriteJSON(w, map[string]string{"status": "success", "data": "OK"})
+	return appResponse{Status: "success", Data: "OK"}, nil
 }

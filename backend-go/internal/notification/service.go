@@ -4,7 +4,6 @@ package notification
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -39,22 +38,7 @@ func NewService(db *pg.Pool, settings *settings.Store, geofences Geofences, late
 	return &Service{db: db, settings: settings, apprise: apprise.NewClient(settings), geofences: geofences, latestBackup: latestBackup, version: version, nothing: map[uuid.UUID]time.Time{}}
 }
 
-// Notification is a message as its user sees it.
-type Notification struct {
-	ID             int64          `json:"id"`
-	Source         string         `json:"source"`
-	Type           string         `json:"type"`
-	Title          *string        `json:"title"`
-	Message        string         `json:"message"`
-	OccurredAt     time.Time      `json:"occurredAt"`
-	SeenAt         *time.Time     `json:"seenAt"`
-	Seen           bool           `json:"seen"`
-	DeliveryStatus *string        `json:"deliveryStatus"` // to another service, or nil
-	ObjectRef      *string        `json:"objectRef"`
-	Metadata       jsontext.Value `json:"metadata"`
-}
-
-const geofence = "GEOFENCE" // the source of what Geofences know
+const geofenceSource = "GEOFENCE" // the source of what Geofences know
 
 // Message is a notification to be sent.
 type Message struct {
@@ -109,7 +93,7 @@ func (s *Service) MarkSeen(ctx context.Context, userID uuid.UUID, id int64) (n *
 		if n == nil {
 			return errNotFound()
 		}
-		if n.Source != geofence {
+		if n.Source != geofenceSource {
 			return nil
 		}
 		if n.ObjectRef == nil {

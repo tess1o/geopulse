@@ -9,8 +9,8 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/testkit"
 )
 
-// undescribed is how many routes are not registered with web.API. It only gets smaller.
-const undescribed = 373
+// undescribed is how many routes have no place in the documentation: older addresses of trackers and monitoring, metrics and MCP.
+const undescribed = 13
 
 func TestRoutesAreInTheSchema(t *testing.T) {
 	t.Parallel()
@@ -77,9 +77,9 @@ func TestAnswersThatDoNotFitTheSchemaAreFound(t *testing.T) {
 		"value of no enum":      {"GET", rules, 200, rule(`ACTIVE`, `ASLEEP`), "[0].status is ASLEEP"},
 		"no time":               {"GET", rules, 200, rule(`2026-01-01T00:00:00Z`, `yesterday`), "[0].createdAt is yesterday"},
 		"deep inside":           {"GET", rules, 200, rule(`"A"`, `1`), "[0].subjects[0].displayName is 1"},
-		"unknown status":        {"GET", count, 409, `{}`, "status 409 is not in the schema"},
+		"unknown status":        {"GET", count, 202, `{}`, "status 202 is not in the schema"},
 		"content without need":  {"DELETE", rules + "1", 204, `{}`, "has no content in the schema"},
-		"errors of any request": {"GET", count, 500, `{}`, ""},
+		"error of another kind": {"GET", count, 500, `{}`, ""},
 	} {
 		err := d.Check(c.method, c.path, c.status, "application/json;charset=UTF-8", []byte(c.body))
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {

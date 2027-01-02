@@ -40,6 +40,7 @@ class VersionStatusServiceTest {
 
         VersionStatusResponse first = service.getVersionStatus();
         VersionStatusResponse second = service.getVersionStatus();
+        assertEquals("java", first.backend());
 
         assertEquals("fresh", first.sourceStatus());
         assertEquals("fresh", second.sourceStatus());
@@ -93,6 +94,7 @@ class VersionStatusServiceTest {
         );
 
         VersionStatusResponse response = service.getVersionStatus();
+        assertEquals("java", response.backend());
 
         assertEquals("unavailable", response.sourceStatus());
         assertEquals("1.27.0", response.currentVersion());

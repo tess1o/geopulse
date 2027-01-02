@@ -16,6 +16,6 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 public class SendFriendInvitationDTO {
     @NotBlank(message = "Receiver email cannot be empty")
     @Email(message = "Invalid email format")
-    @Schema(examples = "friend@example.com")
+    @Schema(examples = "friend@example.com", format = "email")
     private String receiverEmail;
 }

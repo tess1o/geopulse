@@ -81,6 +81,8 @@ func (s *Source) reject(p *Point, negative bool) *rejection {
 }
 
 // Summary counts what became of the points of a request.
+//
+//openapi:schema GpsIngestSummaryResponse
 type Summary struct {
 	Accepted  int `json:"accepted"`
 	Saved     int `json:"saved"`

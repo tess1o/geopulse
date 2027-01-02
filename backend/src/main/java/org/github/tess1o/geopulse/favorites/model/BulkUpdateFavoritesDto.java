@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.favorites.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -35,6 +36,7 @@ public class BulkUpdateFavoritesDto {
     /**
      * Validates that if a field is marked for update, it must have a non-blank value.
      */
+    @JsonIgnore
     @AssertTrue(message = "City value is required when updateCity is true")
     public boolean isCityValid() {
         if (Boolean.TRUE.equals(updateCity)) {
@@ -43,6 +45,7 @@ public class BulkUpdateFavoritesDto {
         return true;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Country value is required when updateCountry is true")
     public boolean isCountryValid() {
         if (Boolean.TRUE.equals(updateCountry)) {
@@ -51,6 +54,7 @@ public class BulkUpdateFavoritesDto {
         return true;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "At least one field must be selected for update")
     public boolean isAtLeastOneFieldSelected() {
         return Boolean.TRUE.equals(updateCity) || Boolean.TRUE.equals(updateCountry);

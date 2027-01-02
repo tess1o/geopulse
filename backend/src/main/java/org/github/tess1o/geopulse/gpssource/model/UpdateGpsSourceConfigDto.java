@@ -9,7 +9,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 public class UpdateGpsSourceConfigDto {
     @Schema(hidden = true)
     private String id;
-    @Schema(examples = "OWNTRACKS")
+    /** Ignored: the type of a source cannot change. */
+    @Schema(hidden = true)
     private String type;
     @Schema(examples = "jane-phone")
     private String username;

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -67,6 +68,7 @@ public class HomeAssistantResource {
     public Response handleHA(@RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     examples = @ExampleObject(name = "location", value = GpsIngestExamples.HOME_ASSISTANT)))
                              HomeAssistantGpsData data, @HeaderParam("Authorization") String authToken,
+                             @Parameter(description = "Token of the GPS source or a personal API token, when the `Authorization` header is not sent.")
                              @HeaderParam(API_KEY_HEADER) String apiKey) {
         long started = System.nanoTime();
         var authResult = authRegistry.authenticate(GpsSourceType.HOME_ASSISTANT, credentials(authToken, apiKey));
@@ -98,7 +100,8 @@ public class HomeAssistantResource {
                     examples = @ExampleObject(name = "locations", value = GpsIngestExamples.HOME_ASSISTANT_BATCH)))
                                                   List<HomeAssistantGpsData> data,
                                                   @HeaderParam("Authorization") String authToken,
-                                                  @HeaderParam(API_KEY_HEADER) String apiKey) {
+                                                  @Parameter(description = "Token of the GPS source or a personal API token, when the `Authorization` header is not sent.")
+                             @HeaderParam(API_KEY_HEADER) String apiKey) {
         long started = System.nanoTime();
         var authResult = authRegistry.authenticate(GpsSourceType.HOME_ASSISTANT, credentials(authToken, apiKey));
         if (authResult.isEmpty()) {

@@ -22,6 +22,8 @@ type cursor struct {
 }
 
 // phase is what a run does.
+//
+//openapi:schema CoverageProgressPhase
 type phase string
 
 const (

@@ -14,6 +14,7 @@ import (
 //go:embed whats_new.json
 var whatsNew []byte
 
+//openapi:schema WhatsNewItem
 type Release struct {
 	Version    string   `json:"version"`
 	Title      string   `json:"title"`
@@ -21,6 +22,7 @@ type Release struct {
 	ReleaseURL string   `json:"releaseUrl"`
 }
 
+//openapi:schema ReleaseAnnouncementResponse
 type Announcement struct {
 	Show         bool          `json:"show"`
 	Notification *Notification `json:"notification"`

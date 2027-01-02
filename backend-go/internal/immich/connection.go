@@ -36,18 +36,20 @@ func (s *Service) Connect(ctx context.Context, userID uuid.UUID, url, key string
 	return store{s.db}.save(ctx, userID, preferences{url, key, enabled, uuid.New()})
 }
 
+//openapi:schema ImmichConnectionStatus
 type connectionStatus string
 
 const (
 	connected    connectionStatus = "CONNECTED"
+	userNotFound connectionStatus = "USER_NOT_FOUND"
+	keyNeeded    connectionStatus = "API_KEY_REQUIRED"
 	wrongKey     connectionStatus = "AUTHENTICATION_FAILED"
 	notFound     connectionStatus = "SERVER_NOT_FOUND"
 	noAnswer     connectionStatus = "CONNECTION_TIMEOUT"
-	keyNeeded    connectionStatus = "API_KEY_REQUIRED"
 	otherFailure connectionStatus = "CONNECTION_FAILED"
 )
 
-// Tested is the result of a test of a connection.
+//openapi:schema TestImmichConnectionResponse
 type Tested struct {
 	Success bool             `json:"success"`
 	Status  connectionStatus `json:"status"`

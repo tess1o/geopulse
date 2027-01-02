@@ -12,6 +12,7 @@ import (
 
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
+	"github.com/tess1o/geopulse/backend-go/internal/timelineconfig"
 )
 
 const (
@@ -35,30 +36,7 @@ type progress struct {
 	features int
 }
 
-// Status tells how far boat trips are prepared for a user.
-type Status struct {
-	JobID              *uuid.UUID `json:"jobId,omitempty"`
-	Status             string     `json:"status"`
-	DatasetStatus      string     `json:"datasetStatus"`
-	EnvironmentStatus  string     `json:"userEnvironmentStatus"`
-	Phase              string     `json:"phase"`
-	ProgressPercentage int        `json:"progressPercentage"`
-	DownloadedBytes    *int64     `json:"downloadedBytes,omitempty"`
-	TotalBytes         *int64     `json:"totalBytes,omitempty"`
-	ProcessedGPSPoints *int64     `json:"processedGpsPoints,omitempty"`
-	TotalGPSPoints     *int64     `json:"totalGpsPoints,omitempty"`
-	ErrorCode          string     `json:"errorCode,omitempty"`
-	Error              *message   `json:"error,omitempty"`
-	DocsURL            *string    `json:"docsUrl,omitempty"`
-	DatasetVersion     *string    `json:"datasetVersion,omitempty"`
-	FeatureCount       int        `json:"featureCount"`
-	UpdatedAt          *time.Time `json:"updatedAt,omitempty"`
-}
-
-type message struct {
-	Key      string `json:"key"`
-	Fallback string `json:"fallback"`
-}
+type Status = timelineconfig.BoatSetupStatus
 
 // The frontend knows these names. The database has them in words, with others in between that it does not know.
 var (
@@ -79,16 +57,16 @@ func nameOf(words string, known []string) string {
 	return name
 }
 
-func (s *Status) setError(code, text *string) {
+func setError(s *Status, code, text *string) {
 	if code != nil && *code != "" {
-		s.ErrorCode = nameOf(*code, errorCodes)
+		s.ErrorCode = timelineconfig.BoatErrorCode(nameOf(*code, errorCodes))
 	}
 	if text != nil && strings.TrimSpace(*text) != "" {
 		name := "unknown"
 		if s.ErrorCode != "" {
-			name = strings.ToLower(s.ErrorCode)
+			name = strings.ToLower(string(s.ErrorCode))
 		}
-		s.Error = &message{"boatSetup.errors." + name, *text}
+		s.Error = &timelineconfig.BoatMessage{Key: "boatSetup.errors." + name, Fallback: *text}
 	}
 }
 
@@ -112,13 +90,13 @@ func (s *Service) describe(ctx context.Context, j *job) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	status := &Status{JobID: &j.ID, Status: nameOf(j.Status, statuses), DatasetStatus: nameOf(j.DatasetStatus, datasetStatuses), EnvironmentStatus: nameOf(j.EvidenceStatus, statuses),
-		Phase: nameOf(text(j.Phase), phaseNames), ProgressPercentage: j.Percent, DownloadedBytes: j.Downloaded, TotalBytes: j.Total,
+	status := &Status{JobID: &j.ID, Status: timelineconfig.BoatJobStatus(nameOf(j.Status, statuses)), DatasetStatus: timelineconfig.BoatDatasetStatus(nameOf(j.DatasetStatus, datasetStatuses)), EnvironmentStatus: timelineconfig.BoatEnvironmentStatus(nameOf(j.EvidenceStatus, statuses)),
+		Phase: timelineconfig.BoatPhase(nameOf(text(j.Phase), phaseNames)), ProgressPercentage: j.Percent, DownloadedBytes: j.Downloaded, TotalBytes: j.Total,
 		ProcessedGPSPoints: j.ProcessedPoints, TotalGPSPoints: j.TotalPoints, DocsURL: j.DocsURL, DatasetVersion: d.Version, FeatureCount: d.Features, UpdatedAt: &j.UpdatedAt}
 	if j.Status == "COMPLETED" {
 		status.Status = ready
 	}
-	status.setError(j.ErrorCode, j.Error)
+	setError(status, j.ErrorCode, j.Error)
 	return status, nil
 }
 
@@ -140,15 +118,15 @@ func (s *Service) Status(ctx context.Context, userID uuid.UUID) (*Status, error)
 	if err != nil {
 		return nil, err
 	}
-	now := &Status{Status: pending, DatasetStatus: nameOf(d.Status, datasetStatuses), EnvironmentStatus: pending, Phase: "WATER_DATASET_IS_NOT_IMPORTED",
+	now := &Status{Status: pending, DatasetStatus: timelineconfig.BoatDatasetStatus(nameOf(d.Status, datasetStatuses)), EnvironmentStatus: pending, Phase: "WATER_DATASET_IS_NOT_IMPORTED",
 		DocsURL: new(docsURL), FeatureCount: d.Features, UpdatedAt: d.UpdatedAt}
-	now.setError(d.ErrorCode, d.Error)
+	setError(now, d.ErrorCode, d.Error)
 	if version == "" && (d.Status == "DOWNLOADING" || d.Status == "IMPORTING") {
 		// The job of somebody else imports it, or a rebuild that needs it. After a restart the state may be left from before.
 		if working, err := s.importRuns(ctx); err != nil {
 			return nil, err
 		} else if working {
-			now.Status, now.Phase, now.ProgressPercentage, now.DownloadedBytes, now.TotalBytes = running, nameOf(text(d.Phase), phaseNames), d.Percent, d.Downloaded, d.Total
+			now.Status, now.Phase, now.ProgressPercentage, now.DownloadedBytes, now.TotalBytes = running, timelineconfig.BoatPhase(nameOf(text(d.Phase), phaseNames)), d.Percent, d.Downloaded, d.Total
 			return now, nil
 		}
 	}
@@ -200,7 +178,7 @@ func (s *Service) Job(ctx context.Context, userID, id uuid.UUID) (*Status, error
 }
 
 // Start is for a user who has just switched boat trips on.
-func (s *Service) Start(ctx context.Context, userID uuid.UUID) (any, *uuid.UUID, error) {
+func (s *Service) Start(ctx context.Context, userID uuid.UUID) (*Status, *uuid.UUID, error) {
 	status, err := s.start(ctx, userID)
 	if err != nil {
 		return nil, nil, err
@@ -235,7 +213,7 @@ func (s *Service) start(ctx context.Context, userID uuid.UUID) (*Status, error) 
 		return status, nil
 	}
 	id := uuid.New()
-	if err := s.addJob(ctx, userID, id, status.DatasetStatus); err != nil {
+	if err := s.addJob(ctx, userID, id, string(status.DatasetStatus)); err != nil {
 		return nil, err
 	}
 	if status, err = s.Job(ctx, userID, id); err != nil {

@@ -19,6 +19,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -90,6 +92,8 @@ public class TimelineLabelResource {
     @GET
     @Path("/active")
     @APIResponse(responseCode = "204", description = "No active timeline label")
+    @APIResponse(responseCode = "200", description = "Active timeline label",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TimelineLabelDto.class)))
     @Operation(summary = "Get the active label",
             description = "Returns the label that the OwnTracks app is currently recording (created from an "
                     + "OwnTracks tag), or `204 No Content` when there is none. Active labels cannot be edited or "
@@ -134,7 +138,8 @@ public class TimelineLabelResource {
     }
 
     @POST
-    @APIResponse(responseCode = "201", description = "Timeline label created")
+    @APIResponse(responseCode = "201", description = "Timeline label created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TimelineLabelDto.class)))
     @Operation(summary = "Create a timeline label",
             description = "Creates a named, colored label for a time range. Labels marked as presets appear as quick "
                     + "date-range choices in the web app.")

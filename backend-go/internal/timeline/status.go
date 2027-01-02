@@ -9,44 +9,59 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/zone"
 )
 
+//openapi:schema CurrentStatusDTO
 type currentStatus struct {
-	GeneratedAt time.Time    `json:"generatedAt"`
-	Timezone    string       `json:"timezone"`
-	State       string       `json:"state"`
-	Stay        *currentStay `json:"stay"`
-	Trip        *currentTrip `json:"trip"`
-	DataGap     *activityAge `json:"dataGap"`
-	LastPoint   *lastPoint   `json:"lastPoint"`
-	Today       todaySummary `json:"today"`
+	GeneratedAt time.Time `json:"generatedAt"`
+	// The user's timezone; `today` uses it.
+	Timezone  string       `json:"timezone"`
+	State     currentState `json:"state"`
+	Stay      *currentStay `json:"stay"`
+	Trip      *currentTrip `json:"trip"`
+	DataGap   *gapAge      `json:"dataGap"`
+	LastPoint *lastPoint   `json:"lastPoint"`
+	Today     todaySummary `json:"today"`
 }
 
-type activityAge struct {
+//openapi:schema DataGapStatus
+type gapAge struct {
+	// Time of the last GPS point before the gap.
 	Since    time.Time `json:"since"`
-	Duration int64     `json:"durationSeconds" db:"-"`
+	Duration int64     `json:"durationSeconds"`
 }
 
+//openapi:schema StayStatus
 type currentStay struct {
-	activityAge
-	Name        string  `json:"placeName"`
-	FavoriteID  *int64  `json:"favoriteId"`
-	GeocodingID *int64  `json:"geocodingId"`
-	Source      *string `json:"locationSource"`
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
-	City        *string `json:"city"`
-	Country     *string `json:"country"`
+	Name string `json:"placeName"`
+	// Set when the place is one of the user's favorites.
+	FavoriteID  *int64 `json:"favoriteId"`
+	GeocodingID *int64 `json:"geocodingId"`
+	// `FAVORITE` or `GEOCODING`.
+	Source *string   `json:"locationSource"`
+	Since  time.Time `json:"since"`
+	// Seconds since the stay started, counted to now.
+	Duration  int64   `json:"durationSeconds" db:"-"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	City      *string `json:"city"`
+	Country   *string `json:"country"`
 }
 
+//openapi:schema TripStatus
 type currentTrip struct {
-	activityAge
+	Since time.Time `json:"since"`
+	// Seconds since the trip started, counted to now.
+	Duration int64 `json:"durationSeconds" db:"-"`
+	// Distance covered as of the last timeline update.
 	Distance  int64   `json:"distanceMeters"`
 	Movement  *string `json:"movementType"`
 	Latitude  float64 `json:"startLatitude"`
 	Longitude float64 `json:"startLongitude"`
 }
 
+//openapi:schema LastPointStatus
 type lastPoint struct {
-	Timestamp  time.Time `json:"timestamp"`
+	Timestamp time.Time `json:"timestamp"`
+	// When GeoPulse received the point.
 	ReceivedAt time.Time `json:"receivedAt"`
 	Age        int64     `json:"ageSeconds" db:"-"`
 	Latitude   float64   `json:"latitude"`
@@ -56,13 +71,17 @@ type lastPoint struct {
 	SourceType *string   `json:"sourceType"`
 }
 
+//openapi:schema TodaySummary
 type todaySummary struct {
-	Date         string `json:"date"`
-	Distance     int64  `json:"distanceMeters"`
-	TripCount    int64  `json:"tripCount"`
-	StayCount    int64  `json:"stayCount"`
-	UniquePlaces int64  `json:"uniquePlaces"`
-	Moving       int64  `json:"movingSeconds"`
+	Date string `json:"date" openapi:"as=LocalDate"`
+	// Distance of trips that started today.
+	Distance  int64 `json:"distanceMeters"`
+	TripCount int64 `json:"tripCount"`
+	StayCount int64 `json:"stayCount"`
+	// Distinct places of stays that started today.
+	UniquePlaces int64 `json:"uniquePlaces"`
+	// Duration of trips that started today.
+	Moving int64 `json:"movingSeconds"`
 }
 
 func (s *Store) statusAt(ctx context.Context, userID uuid.UUID, now time.Time) (*currentStatus, error) {
@@ -91,7 +110,7 @@ func (s *Store) statusAt(ctx context.Context, userID uuid.UUID, now time.Time) (
 		return nil, err
 	}
 	if lastGap != nil && lastGap.Equal(out.LastPoint.Timestamp) {
-		out.State, out.DataGap = "DATA_GAP", &activityAge{*lastGap, elapsed(*lastGap, now)}
+		out.State, out.DataGap = "DATA_GAP", &gapAge{*lastGap, elapsed(*lastGap, now)}
 		return out, nil
 	}
 	stay, err := s.currentStay(ctx, userID, now)
@@ -118,3 +137,14 @@ func (s *Store) statusAt(ctx context.Context, userID uuid.UUID, now time.Time) (
 func elapsed(from, to time.Time) int64 {
 	return int64(max(0, to.Sub(from)) / time.Second)
 }
+
+//openapi:schema CurrentActivityState
+type currentState string
+
+const (
+	staying         currentState = "STAY"
+	traveling       currentState = "TRIP"
+	inGap           currentState = "DATA_GAP"
+	unknownActivity currentState = "UNKNOWN"
+	noActivityData  currentState = "NO_DATA"
+)

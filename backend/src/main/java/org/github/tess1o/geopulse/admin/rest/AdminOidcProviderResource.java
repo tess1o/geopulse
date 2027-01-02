@@ -28,6 +28,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -100,6 +103,8 @@ public class AdminOidcProviderResource {
      */
     @POST
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "201", description = "OIDC provider created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = OidcProviderResponse.class)))
     @Operation(summary = "Create an OIDC provider",
             description = "Adds an OpenID Connect provider with its discovery URL, client ID, client secret, scopes, "
                     + "and display name.")

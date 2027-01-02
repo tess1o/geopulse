@@ -1,0 +1,43 @@
+{
+  "position": {
+    "id": 18452,
+    "deviceId": 3,
+    "protocol": "osmand",
+    "serverTime": "2025-06-07T09:15:31.000+00:00",
+    "deviceTime": "2025-06-07T09:15:30.000+00:00",
+    "fixTime": "2025-06-07T09:15:30.000+00:00",
+    "valid": true,
+    "latitude": 49.8419,
+    "longitude": 24.0315,
+    "altitude": 296.0,
+    "speed": 5.2,
+    "course": 135.0,
+    "address": null,
+    "accuracy": 8.0,
+    "network": null,
+    "geofenceIds": null,
+    "attributes": {
+      "batteryLevel": 82.0,
+      "distance": 14.6,
+      "totalDistance": 152304.7,
+      "motion": true
+    }
+  },
+  "device": {
+    "id": 3,
+    "name": "Pixel 8",
+    "uniqueId": "864213",
+    "status": "online",
+    "lastUpdate": "2025-06-07T09:15:31.000+00:00",
+    "positionId": 18452,
+    "groupId": 0,
+    "calendarId": 0,
+    "phone": null,
+    "model": null,
+    "contact": null,
+    "category": null,
+    "disabled": false,
+    "expirationTime": null,
+    "attributes": {}
+  }
+}

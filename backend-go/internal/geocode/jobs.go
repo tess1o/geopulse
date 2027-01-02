@@ -11,6 +11,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//openapi:schema ReverseGeocodingReconcileResult
 type reconcileResult struct {
 	TotalProcessed    int              `json:"totalProcessed"`
 	SuccessfulUpdates int              `json:"successfulUpdates"`
@@ -18,6 +19,7 @@ type reconcileResult struct {
 	Errors            []reconcileError `json:"errors"`
 }
 
+//openapi:schema ReconcileError
 type reconcileError struct {
 	ID      int64  `json:"geocodingId"`
 	Message string `json:"errorMessage"`

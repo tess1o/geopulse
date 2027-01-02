@@ -122,6 +122,7 @@ func parseOptions(text string) (o Options, err error) {
 	return o, o.check()
 }
 
+//openapi:schema ChunkedUploadInitRequest
 type uploadRequest struct {
 	Name    string   `json:"fileName"`
 	Size    int64    `json:"fileSize"`
@@ -129,13 +130,15 @@ type uploadRequest struct {
 	Options *Options `json:"options"`
 }
 
+//openapi:schema ChunkedUploadInitResponse
 type uploadStarted struct {
 	ID        uuid.UUID `json:"uploadId"`
 	Parts     int       `json:"totalChunks"`
 	PartSize  int64     `json:"chunkSizeBytes"`
-	ExpiresAt string    `json:"expiresAt"`
+	ExpiresAt string    `json:"expiresAt" openapi:"as=Instant"`
 }
 
+//openapi:schema ChunkUploadResponse
 type partSaved struct {
 	Part     int  `json:"chunkIndex"`
 	Received int  `json:"receivedChunks"`

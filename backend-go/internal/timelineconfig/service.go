@@ -23,7 +23,7 @@ type Rebuilds interface {
 // Boats prepares what boat trips need.
 type Boats interface {
 	// Start returns the status as clients see it, with the job that prepares it or nil if everything is ready.
-	Start(ctx context.Context, userID uuid.UUID) (status any, job *uuid.UUID, err error)
+	Start(ctx context.Context, userID uuid.UUID) (status *BoatSetupStatus, job *uuid.UUID, err error)
 }
 
 // Service changes the options of users.
@@ -43,7 +43,7 @@ func NewService(db *pg.Pool, store *Store, timeline Timeline, rebuilds Rebuilds,
 type Jobs struct {
 	Rebuild    *uuid.UUID
 	Boats      *uuid.UUID
-	BoatStatus any
+	BoatStatus *BoatSetupStatus
 }
 
 // Change saves options and brings the timeline in line with them. It returns the jobs that do it. What counts is which options are sent, not whether they have another value.

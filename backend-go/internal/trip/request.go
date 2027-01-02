@@ -1,8 +1,8 @@
 package trip
 
 import (
-	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,19 +10,22 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
+//openapi:schema CreateTripDto
 type createRequest struct {
-	Name      string     `json:"name"`
-	StartTime *time.Time `json:"startTime"`
-	EndTime   *time.Time `json:"endTime"`
-	Color     *string    `json:"color"`
-	Notes     *string    `json:"notes"`
+	Name      string     `json:"name" example:"Lviv weekend"`
+	StartTime *time.Time `json:"startTime" example:"2025-06-06T00:00:00Z"`
+	EndTime   *time.Time `json:"endTime" example:"2025-06-08T23:59:59Z"`
+	Color     *string    `json:"color" example:"#3b82f6"`
+	Notes     *string    `json:"notes" example:"Book the train in advance."`
 }
 
+//openapi:schema UpdateTripDto
 type updateRequest struct {
 	createRequest
-	Status status `json:"status"`
+	Status status `json:"status" example:"UPCOMING"`
 }
 
+//openapi:schema TripStatus1
 type status string
 
 func (s *status) UnmarshalText(text []byte) error {
@@ -48,10 +51,12 @@ func (q *updateRequest) values() Values {
 	return v
 }
 
+//openapi:schema UpdateTripCollaboratorDto
 type shareRequest struct {
-	AccessRole role `json:"accessRole"`
+	AccessRole role `json:"accessRole" example:"VIEW"`
 }
 
+//openapi:schema TripCollaboratorAccessRole
 type role string
 
 func (r *role) UnmarshalText(text []byte) error { return web.OneOf(r, text, "VIEW", "EDIT") }
@@ -60,21 +65,17 @@ func (q *shareRequest) Validate(c *problem.Check) {
 	c.Given("accessRole", q.AccessRole != "", "accessRole is required")
 }
 
+//openapi:schema CreateTripPlanItemDto
 type stopRequest struct {
-	Title      string   `json:"title"`
-	Notes      *string  `json:"notes"`
-	Latitude   *float64 `json:"latitude"`
-	Longitude  *float64 `json:"longitude"`
-	PlannedDay *Day     `json:"plannedDay"`
-	Priority   priority `json:"priority"`
-	TravelMode *mode    `json:"travelMode"`
-	OrderIndex *int     `json:"orderIndex"`
+	Title      string   `json:"title" example:"Lviv Opera House"`
+	Notes      *string  `json:"notes" example:"Evening performance at 19:00"`
+	Latitude   *float64 `json:"latitude" example:"49.8441"`
+	Longitude  *float64 `json:"longitude" example:"24.0262"`
+	PlannedDay *Day     `json:"plannedDay" example:"2025-06-07" openapi:"as=LocalDate"`
+	Priority   priority `json:"priority" example:"MUST"`
+	TravelMode *mode    `json:"travelMode" example:"WALK"`
+	OrderIndex *int     `json:"orderIndex" example:"0"`
 }
-
-type (
-	priority string
-	mode     string
-)
 
 func (p *priority) UnmarshalText(text []byte) error { return web.OneOf(p, text, "OPTIONAL", "MUST") }
 
@@ -95,18 +96,16 @@ func (q *stopRequest) values() StopValues {
 	return StopValues{strings.TrimSpace(q.Title), q.Notes, q.Latitude, q.Longitude, q.PlannedDay, string(q.Priority), (*string)(q.TravelMode), q.OrderIndex}
 }
 
+//openapi:schema ReorderTripPlanItemsDto
 type orderRequest struct {
-	Items []*struct {
-		ID         *int64 `json:"id"`
-		PlannedDay *Day   `json:"plannedDay"`
-	} `json:"items"`
+	Items []*orderItem `json:"items"`
 }
 
 func (q *orderRequest) Validate(c *problem.Check) {
 	c.Given("items", q.Items != nil, "Items are required")
 	for i, item := range q.Items {
 		if item != nil {
-			c.In("items["+itoa(i)+"]", func(c *problem.Check) { c.Given("id", item.ID != nil, "Item id is required") })
+			c.In("items["+strconv.Itoa(i)+"]", func(c *problem.Check) { c.Given("id", item.ID != nil, "Item id is required") })
 		}
 	}
 }
@@ -122,22 +121,179 @@ func (q *orderRequest) order() (order []StopOrder) {
 	return order
 }
 
+//openapi:schema TripVisitOverrideRequestDto
 type overrideRequest struct {
-	Action    string     `json:"action"`
-	VisitedAt *time.Time `json:"visitedAt"`
+	Action    string     `json:"action" example:"CONFIRM_VISITED"`
+	VisitedAt *time.Time `json:"visitedAt" example:"2025-06-07T18:30:00Z"`
 }
 
-// readPeriod reads a part of a trip. What is not given is nil.
-func readPeriod(r *http.Request) (from, to *time.Time, err error) {
-	for name, t := range map[string]**time.Time{"from": &from, "to": &to} {
-		if strings.TrimSpace(r.URL.Query().Get(name)) == "" {
+//openapi:schema Entry
+type orderItem struct {
+	ID         *int64 `json:"id" example:"31" openapi:"required"`
+	PlannedDay *Day   `json:"plannedDay" example:"2025-06-07" openapi:"as=LocalDate"`
+}
+
+//openapi:schema UpdateTripPlanItemDto
+type updateStopRequest stopRequest
+
+func (q *updateStopRequest) Validate(c *problem.Check) { (*stopRequest)(q).Validate(c) }
+
+func (q *updateStopRequest) values() StopValues { return (*stopRequest)(q).values() }
+
+type listRequest struct{ Status string }
+type tripID struct{ ID int64 }
+type labelRequest struct{ ID int64 }
+type planID struct{ ID int64 }
+
+type deleteTripRequest struct {
+	tripID
+	Mode string
+}
+
+type editTripRequest struct {
+	tripID
+	Body updateRequest
+}
+
+type collaboratorRequest struct {
+	tripID
+	Friend string
+}
+
+type shareTripRequest struct {
+	collaboratorRequest
+	Body shareRequest
+}
+
+type itemID struct {
+	planID
+	Item int64
+}
+
+type planBody[T any] struct {
+	planID
+	Body T
+}
+
+func (q *planBody[T]) Read(p *web.Parameters) {
+	q.planID.Read(p)
+	p.Body(&q.Body)
+}
+
+type itemBody[T any] struct {
+	itemID
+	Body T
+}
+
+func (q *itemBody[T]) Read(p *web.Parameters) {
+	q.itemID.Read(p)
+	p.Body(&q.Body)
+}
+
+type workspaceRequest struct {
+	planID
+	From, To string
+}
+
+type timelineRequest struct {
+	workspaceRequest
+	IncludeZones bool
+}
+
+func (q workspaceRequest) period() (from, to *time.Time, err error) {
+	for t, text := range map[**time.Time]string{&from: q.From, &to: q.To} {
+		if strings.TrimSpace(text) == "" {
 			continue
 		}
-		var at time.Time
-		if err := web.Instant(r, name, &at); err != nil {
+		at, err := time.Parse(time.RFC3339, text)
+		if err != nil {
 			return nil, nil, errPeriod()
 		}
 		*t = &at
 	}
 	return from, to, nil
 }
+
+func (q *editTripRequest) Read(p *web.Parameters) {
+	q.tripID.Read(p)
+	p.Body(&q.Body)
+}
+
+func (q *shareTripRequest) Read(p *web.Parameters) {
+	p.Body(&q.Body)
+	q.collaboratorRequest.Read(p)
+}
+
+func (q *listRequest) Read(p *web.Parameters) {
+	p.Query("status", &q.Status, "Only trips with this status: `UNPLANNED`, `UPCOMING`, `ACTIVE`, `COMPLETED`, or `CANCELLED`.", "UPCOMING")
+}
+
+func (q *tripID) Read(p *web.Parameters) {
+	p.Path("id", &q.ID, "Trip ID.")
+}
+
+func (q *labelRequest) Read(p *web.Parameters) {
+	p.Path("timelineLabelId", &q.ID, "Timeline label ID.")
+}
+
+func (q *deleteTripRequest) Read(p *web.Parameters) {
+	q.tripID.Read(p)
+	q.Mode = "unlink_only"
+	p.Query("mode", &q.Mode, "`unlink_only` (default) keeps the linked timeline label; `delete_both` deletes it too.")
+}
+
+func (q *collaboratorRequest) Read(p *web.Parameters) {
+	q.tripID.Read(p)
+	p.Path("friendId", &q.Friend, "User ID of the friend.")
+}
+
+func (q *planID) Read(p *web.Parameters) {
+	p.Path("tripId", &q.ID, "Trip ID.")
+}
+
+func (q *itemID) Read(p *web.Parameters) {
+	q.planID.Read(p)
+	p.Path("itemId", &q.Item, "Plan item ID.")
+}
+
+func (q *workspaceRequest) Read(p *web.Parameters) {
+	q.planID.Read(p)
+	p.Query("from", &q.From, "Start of the range, as an ISO-8601 instant. Defaults to the trip start; must be within the trip.")
+	p.Query("to", &q.To, "End of the range, as an ISO-8601 instant. Defaults to the trip end; must be within the trip.")
+}
+
+func (q *timelineRequest) Read(p *web.Parameters) {
+	q.workspaceRequest.Read(p)
+	p.Query("includeLocationTimezones", &q.IncludeZones, "Add the local timezone of each stay, trip endpoint, and data gap, resolved from the nearest GeoNames city. Defaults to `false`.")
+}
+
+const (
+	statusUnplanned status = "UNPLANNED"
+	statusUpcoming  status = "UPCOMING"
+	statusActive    status = "ACTIVE"
+	statusCompleted status = "COMPLETED"
+	statusCancelled status = "CANCELLED"
+)
+
+const (
+	roleView role = "VIEW"
+	roleEdit role = "EDIT"
+)
+
+//openapi:schema TripPlanItemPriority
+type priority string
+
+const (
+	priorityOptional priority = "OPTIONAL"
+	priorityMust     priority = "MUST"
+)
+
+//openapi:schema TripPlanItemTravelMode
+type mode string
+
+const (
+	modeWalk     mode = "WALK"
+	modeBicycle  mode = "BICYCLE"
+	modeDrive    mode = "DRIVE"
+	modeStraight mode = "STRAIGHT"
+)

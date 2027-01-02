@@ -1,14 +1,19 @@
 package search
 
-import "time"
+import (
+	"time"
 
+	"github.com/tess1o/geopulse/backend-go/internal/web"
+)
+
+//openapi:schema TimelineSearchCapabilities
 type Capabilities struct {
 	Weather         bool `json:"weather"`
 	Photos          bool `json:"photos"`
 	PhotoTextSearch bool `json:"photoTextSearch"`
 }
 
-// Result is a page of days, the latest first.
+//openapi:schema TimelineSearchResponse
 type Result struct {
 	Query       *Query  `json:"query"`
 	Timezone    string  `json:"timezone"`
@@ -21,11 +26,13 @@ type Result struct {
 	LimitDay    *date   `json:"sourceLimitDay,omitzero"` // the day with too many photos to tell
 }
 
+//openapi:schema SourceStatus
 type Sources struct {
 	Weather weatherStatus `json:"weather"`
 	Photos  photoStatus   `json:"photos"`
 }
 
+//openapi:schema WeatherStatus
 type weatherStatus string
 
 const (
@@ -33,6 +40,7 @@ const (
 	weatherDisabled weatherStatus = "DISABLED"
 )
 
+//openapi:schema PhotoStatus
 type photoStatus string
 
 const (
@@ -44,6 +52,7 @@ const (
 	sourceLimit       photoStatus = "SOURCE_LIMIT"
 )
 
+//openapi:schema Day
 type Day struct {
 	Date     date          `json:"date"`
 	Start    time.Time     `json:"startUtc"`
@@ -53,6 +62,7 @@ type Day struct {
 	HasMore  map[kind]bool `json:"hasMore"`
 }
 
+//openapi:schema Counts
 type Counts struct {
 	Stays  int64 `json:"stays"`
 	Trips  int64 `json:"trips"`
@@ -60,6 +70,7 @@ type Counts struct {
 	Photos *int  `json:"photos,omitzero"` // nil when Immich did not tell
 }
 
+//openapi:schema EvidenceKind
 type kind string
 
 const (
@@ -71,7 +82,7 @@ const (
 	aPhoto  kind = "PHOTO"
 )
 
-// Evidence is something that happened on a day. Matched names the parts of the query it fits.
+//openapi:schema Evidence
 type Evidence struct {
 	Kind      kind       `json:"kind"`
 	ID        *int64     `json:"id,omitzero"`
@@ -86,7 +97,7 @@ type Evidence struct {
 	Metrics   *Metrics   `json:"metrics,omitzero"`
 }
 
-// Metrics are of the whole stay or trip, except the clipped duration, which is the part on this day.
+//openapi:schema -
 type Metrics struct {
 	Seconds        *int64   `json:"durationSeconds,omitzero"`
 	ClippedSeconds *int64   `json:"clippedDurationSeconds,omitzero"`
@@ -96,3 +107,5 @@ type Metrics struct {
 	Snowfall       *float64 `json:"snowfall,omitzero"`
 	WeatherCode    *int     `json:"weatherCode,omitzero"`
 }
+
+func (Metrics) SchemaOf() any { return map[string]web.AnyNumber{} }

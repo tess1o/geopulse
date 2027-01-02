@@ -25,6 +25,9 @@ import org.github.tess1o.geopulse.shared.api.UserIpAddress;
 import java.util.UUID;
 import java.util.List;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -88,6 +91,8 @@ public class ApiTokenResource {
     }
 
     @POST
+    @APIResponse(responseCode = "201", description = "API token created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = CreateApiTokenResponse.class)))
     @Operation(summary = "Create an API token",
             description = "Creates an API token that acts as the signed-in user, limited to the requested scopes "
                     + "(`all` for full access). Scopes cannot be changed later. The response contains the full "

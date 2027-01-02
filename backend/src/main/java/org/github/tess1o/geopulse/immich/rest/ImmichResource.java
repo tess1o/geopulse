@@ -77,6 +77,8 @@ public class ImmichResource {
     @GET
     @Blocking
     @APIResponse(responseCode = "204", description = "Immich is not configured")
+    @APIResponse(responseCode = "200", description = "Immich configuration",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ImmichConfigResponse.class)))
     @Operation(summary = "Get Immich settings",
             description = "Returns the signed-in user's Immich server URL, API key, and whether the integration is "
                     + "enabled, or `204 No Content` when Immich is not configured.")

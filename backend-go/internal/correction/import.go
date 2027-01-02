@@ -115,7 +115,7 @@ func Import(ctx context.Context, session *generation.Session, corrections []Impo
 
 func (c *Imported) edit(ids References) (edit *generation.Edit, replaces *int64, err error) {
 	edit = &generation.Edit{Seq: c.Seq, Kind: c.Kind, AnchorStart: microsOf(*c.AnchorStart), AnchorEnd: microsOf(*c.AnchorEnd), AffectedFrom: microsOf(*c.AffectedFrom), AffectedTo: microsOf(*c.AffectedTo),
-		BeforeValues: c.BeforeValues, Status: c.Status, GroupID: uuid.New()}
+		BeforeValues: c.BeforeValues, Status: string(c.Status), GroupID: uuid.New()}
 	if c.GroupID != nil {
 		edit.GroupID = *c.GroupID
 	}

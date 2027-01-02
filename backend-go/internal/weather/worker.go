@@ -182,8 +182,8 @@ func (s *Service) isDue(ctx context.Context) (due bool, err error) {
 }
 
 // Report is what administrators see of the weather.
-func (s *Service) Report(ctx context.Context) (*report, error) {
-	answer := &report{} // the worker first: when it rests, the numbers are those of the end
+func (s *Service) Report(ctx context.Context) (*Report, error) {
+	answer := &Report{} // the worker first: when it rests, the numbers are those of the end
 	s.worker.set(func(w *worker) {
 		answer.Blocked, answer.LastCompletedAt = optional(w.blocked), w.ended
 		answer.Processing = processing{Running: w.running, Phase: w.phase, Trigger: optional(w.trigger), Reason: optional(w.blocked), StartedAt: w.started}
@@ -212,7 +212,7 @@ func (s *Service) Report(ctx context.Context) (*report, error) {
 		return nil, err
 	}
 	answer.Enabled, answer.Configured, answer.Provider, answer.Health = status.Enabled, status.Configured, status.Provider, state
-	answer.DailyLimit, answer.Reserve, answer.Used, answer.Remaining = o.dailyLimit(), o.reserve(), used, max(0, o.dailyLimit()-used)
+	answer.DailyLimit, answer.Reserve, answer.Used, answer.Remaining = o.dailyLimit(), o.reserve(), int64(used), int64(max(0, o.dailyLimit()-used))
 	answer.Targets, answer.Claimable, answer.Oldest, answer.Newest = queue.Targets, queue.Claimable, queue.Oldest, queue.Newest
 	answer.Reconciliation = ranges{queue.Ranges, queue.Ranges, queue.OldestRange, queue.OldestCursor, queue.NewestRangeEnd, time.Now().UTC()}
 	return answer, nil

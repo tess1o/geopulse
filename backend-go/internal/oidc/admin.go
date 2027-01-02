@@ -141,6 +141,8 @@ func (s *Service) test(ctx context.Context, name string) (*endpoints, error) {
 }
 
 // Definition is a provider in a backup of the settings, with its secret.
+//
+//openapi:schema OidcProviderBackupDto
 type Definition struct {
 	Name                  string     `json:"name"`
 	DisplayName           string     `json:"displayName"`

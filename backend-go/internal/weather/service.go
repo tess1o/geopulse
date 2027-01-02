@@ -389,7 +389,7 @@ func (s *Service) tell(ctx context.Context, tx pg.DB, n Notice, state *health.St
 	return s.notify(ctx, tx, n)
 }
 
-// Test is the answer of an address when an administrator tries it.
+//openapi:schema WeatherEndpointTestResponse
 type Test struct {
 	Success bool   `json:"success"`
 	Status  int    `json:"statusCode"`
@@ -397,9 +397,13 @@ type Test struct {
 	URL     string `json:"url"`
 }
 
+//openapi:schema WeatherTestResponse
 type TestResult struct {
-	Test
+	Success  bool   `json:"success"`
+	Status   int    `json:"statusCode"`
+	Message  string `json:"message"`
 	Provider string `json:"provider"`
+	URL      string `json:"url"`
 	Forecast Test   `json:"forecast"`
 	Archive  Test   `json:"archive"`
 }
@@ -454,13 +458,13 @@ func (s *Service) TestConnection(ctx context.Context) (*TestResult, error) {
 	}
 	switch {
 	case !result.Forecast.Success:
-		result.Test = result.Forecast
+		result.Success, result.Status, result.Message, result.URL = result.Forecast.Success, result.Forecast.Status, result.Forecast.Message, result.Forecast.URL
 		result.Message = p.name + " forecast endpoint failed: " + result.Forecast.Message
 	case !result.Archive.Success:
-		result.Test = result.Archive
+		result.Success, result.Status, result.Message, result.URL = result.Archive.Success, result.Archive.Status, result.Archive.Message, result.Archive.URL
 		result.Message = p.name + " " + p.archiveName() + " endpoint failed: " + result.Archive.Message
 	default:
-		result.Test = result.Forecast
+		result.Success, result.Status, result.Message, result.URL = result.Forecast.Success, result.Forecast.Status, result.Forecast.Message, result.Forecast.URL
 		result.Message = p.name + " forecast and " + p.archiveName() + " endpoints are reachable"
 		return result, s.recovered(ctx, p.key)
 	}

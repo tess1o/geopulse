@@ -41,6 +41,7 @@ type debugCounts struct {
 	latest                   time.Time
 }
 
+//openapi:schema Range
 type period struct {
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
@@ -64,6 +65,7 @@ type debugMetadata struct {
 	} `json:"water"`
 }
 
+//openapi:schema Issue
 type debugIssue struct {
 	Description *string    `json:"description"`
 	Time        *time.Time `json:"time"`
@@ -263,6 +265,7 @@ func (s *Service) addDebugPoints(ctx context.Context, db store, j *job, a *archi
 	return err
 }
 
+//openapi:schema DebugImportReport
 type debugReport struct {
 	Version         string           `json:"exportVersion"`
 	ExporterVersion *string          `json:"exporterAppVersion"`
@@ -282,6 +285,7 @@ type debugReport struct {
 	Warnings        []debugWarning   `json:"warnings"`
 }
 
+//openapi:schema Imported
 type debugImported struct {
 	Points      int64 `json:"gpsPoints"`
 	Places      int   `json:"favoriteLocations"`
@@ -290,6 +294,7 @@ type debugImported struct {
 	Corrections bool  `json:"overrides"`
 }
 
+//openapi:schema Water
 type debugWater struct {
 	Boats    bool  `json:"boatEnabled"`
 	Exporter bool  `json:"exporterDatasetAvailable"`
@@ -297,6 +302,7 @@ type debugWater struct {
 	Flags    int64 `json:"flagsImported"`
 }
 
+//openapi:schema Warning
 type debugWarning struct {
 	Code       string         `json:"code"`
 	Parameters map[string]any `json:"params"`

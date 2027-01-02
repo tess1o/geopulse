@@ -14,6 +14,8 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.github.tess1o.geopulse.admin.deletion.UserDeletionResponse;
 import org.github.tess1o.geopulse.admin.deletion.UserDeletionService;
@@ -208,7 +210,8 @@ public class AdminUserResource {
     @DELETE
     @Path("/{id}")
     @RolesAllowed(SecurityRoles.ADMIN)
-    @APIResponse(responseCode = "202", description = "Deletion started")
+    @APIResponse(responseCode = "202", description = "Deletion started",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = UserDeletionResponse.class)))
     @Operation(summary = "Delete a user",
             description = "Starts permanently deleting a user and all of their data, and returns at once. The user is "
                     + "locked out immediately: sessions, API tokens, GPS sources, shares and friendships are removed. "

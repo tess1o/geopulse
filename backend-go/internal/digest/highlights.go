@@ -10,6 +10,8 @@ import (
 )
 
 // Highlights are nil when there is nothing to tell.
+//
+//openapi:schema DigestHighlight
 type Highlights struct {
 	LongestTrip *LongestTrip `json:"longestTrip"`
 	MostVisited *MostVisited `json:"mostVisited"`
@@ -17,17 +19,23 @@ type Highlights struct {
 	PeakHours   []string     `json:"peakHours"`
 }
 
+//
+//openapi:schema TripHighlight
 type LongestTrip struct {
 	Distance    float64   `json:"distance"`
 	Destination string    `json:"destination"` // always "Trip", as in the Java backend
 	Date        time.Time `json:"date"`
 }
 
+//
+//openapi:schema PlaceHighlight
 type MostVisited struct {
 	Name   string `json:"name"`
-	Visits int64  `json:"visits"`
+	Visits int64  `json:"visits" openapi:"format=int32"`
 }
 
+//
+//openapi:schema BusiestDay
 type BusiestDay struct {
 	Date     time.Time `json:"date"`
 	Trips    int       `json:"trips"`

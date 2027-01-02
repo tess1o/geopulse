@@ -1,6 +1,7 @@
 package org.github.tess1o.geopulse.streaming.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,6 +17,7 @@ import java.time.Instant;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonPropertyOrder({"id", "startTime", "endTime", "durationSeconds", "durationMinutes"})
 public class TimelineDataGapDTO {
 
     /**

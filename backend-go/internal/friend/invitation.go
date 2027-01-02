@@ -8,7 +8,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
-// Invitation is a question to become friends.
+//openapi:schema FriendInvitationDTO
 type Invitation struct {
 	SenderID         uuid.UUID `json:"senderId"`
 	SenderName       string    `json:"senderName"`

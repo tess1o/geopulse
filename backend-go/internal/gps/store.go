@@ -52,6 +52,8 @@ func (s store) legs(ctx context.Context, userID uuid.UUID, intervals []Interval,
 }
 
 // MapPoint is a point as a dot on the map.
+//
+//openapi:schema RawGpsPointMapPointDTO
 type MapPoint struct {
 	ID         int64     `json:"id"`
 	Timestamp  time.Time `json:"timestamp"`
@@ -168,6 +170,8 @@ func (s store) status(ctx context.Context, userID uuid.UUID) (*status, error) {
 }
 
 // Summary counts the points of a user.
+//
+//openapi:schema GpsPointSummaryDTO
 type Summary struct {
 	TotalPoints    int64      `json:"totalPoints"`
 	PointsToday    int64      `json:"pointsToday"`

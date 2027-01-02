@@ -7,13 +7,15 @@ import (
 )
 
 // Marker stands on the map for the notes at one place.
+//
+//openapi:schema NoteMapMarkerDto
 type Marker struct {
-	Latitude        float64   `json:"latitude"`
-	Longitude       float64   `json:"longitude"`
-	Count           int       `json:"count"`
-	LatestEventTime time.Time `json:"latestEventTime"`
-	LocationSource  string    `json:"locationSource"`
-	SingleNote      *Note     `json:"singleNote"`
+	Latitude        float64        `json:"latitude"`
+	Longitude       float64        `json:"longitude"`
+	Count           int            `json:"count"`
+	LatestEventTime time.Time      `json:"latestEventTime"`
+	LocationSource  locationSource `json:"locationSource"`
+	SingleNote      *Note          `json:"singleNote"`
 }
 
 const (

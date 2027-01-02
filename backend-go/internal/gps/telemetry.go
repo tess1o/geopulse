@@ -11,6 +11,8 @@ import (
 )
 
 // TelemetryValue is one telemetry value as text.
+//
+//openapi:schema GpsTelemetryDisplayDTO
 type TelemetryValue struct {
 	Key   string  `json:"key"`
 	Label string  `json:"label"`

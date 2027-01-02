@@ -6,7 +6,6 @@ package correction
 
 import (
 	"cmp"
-	"encoding/json/jsontext"
 	"slices"
 	"time"
 	"uuid"
@@ -19,13 +18,13 @@ import (
 type Micros = generation.Micros
 
 // ops are the operations of the API and the stored kinds of edits.
-var ops = map[string]generation.EditKind{
+var ops = map[correctionOp]generation.EditKind{
 	"PLACE_STAY": generation.ForceStay, "PLACE_TRIP": generation.ForceTrip, "CLEAR": generation.RemoveEvent,
 	"RESIZE": generation.SetTimes, "SET_PLACE": generation.SetPlace, "SET_TRIP_TYPE": generation.SetMovementType,
 	"SET_LABEL": generation.SetVisitName, "SET_ROUTE": generation.SetRoute, "MERGE": generation.Merge,
 }
 
-func opOf(kind generation.EditKind) string {
+func opOf(kind generation.EditKind) correctionOp {
 	if kind == generation.SplitStay {
 		return "PLACE_STAY"
 	}
@@ -38,11 +37,13 @@ func opOf(kind generation.EditKind) string {
 }
 
 // Correction is an edit as clients see it.
+//
+//openapi:schema TimelineEditDTO
 type Correction struct {
 	ID                int64                    `json:"id"`
 	GroupID           uuid.UUID                `json:"groupId"`
 	Seq               int64                    `json:"seq"`
-	Op                string                   `json:"op" db:"-"`
+	Op                correctionOp             `json:"op" db:"-"`
 	AnchorStart       Micros                   `json:"anchorStart"`
 	AnchorEnd         Micros                   `json:"anchorEnd"`
 	AffectedFrom      Micros                   `json:"affectedFrom"`
@@ -50,10 +51,10 @@ type Correction struct {
 	PayloadVersion    int                      `json:"payloadVersion"`
 	Payload           generation.Payload       `json:"payload"`
 	BeforeValues      *generation.BeforeValues `json:"beforeValues"`
-	Status            string                   `json:"status"` // IN_EFFECT, UNDONE or REPLACED
+	Status            correctionStatus         `json:"status"` // IN_EFFECT, UNDONE or REPLACED
 	Applied           bool                     `json:"applied"`
-	Target            jsontext.Value           `json:"target"`
-	Effects           jsontext.Value           `json:"effects"`
+	Target            editTargetJSON           `json:"target"`
+	Effects           editEffectsJSON          `json:"effects"`
 	ReplacedByGroupID *uuid.UUID               `json:"replacedByGroupId"`
 	CreatedAt         time.Time                `json:"createdAt"`
 	UpdatedAt         time.Time                `json:"updatedAt"`
@@ -91,4 +92,34 @@ func minimum[E any](items []E, value func(E) Micros) Micros {
 
 func maximum[E any](items []E, value func(E) Micros) Micros {
 	return value(slices.MaxFunc(items, func(a, b E) int { return cmp.Compare(value(a), value(b)) }))
+}
+
+//openapi:schema TimelineCorrectionOp
+type correctionOp string
+
+const (
+	correctionOpPlaceStay   correctionOp = "PLACE_STAY"
+	correctionOpPlaceTrip   correctionOp = "PLACE_TRIP"
+	correctionOpClear       correctionOp = "CLEAR"
+	correctionOpResize      correctionOp = "RESIZE"
+	correctionOpSetPlace    correctionOp = "SET_PLACE"
+	correctionOpSetTripType correctionOp = "SET_TRIP_TYPE"
+	correctionOpSetLabel    correctionOp = "SET_LABEL"
+	correctionOpSetRoute    correctionOp = "SET_ROUTE"
+	correctionOpMerge       correctionOp = "MERGE"
+)
+
+//openapi:schema TimelineCorrectionStatus
+type correctionStatus string
+
+const (
+	correctionStatusInEffect correctionStatus = "IN_EFFECT"
+	correctionStatusUndone   correctionStatus = "UNDONE"
+	correctionStatusReplaced correctionStatus = "REPLACED"
+)
+
+//openapi:schema TimelineEditTargetDTO
+type editTarget struct {
+	Type string `json:"type"`
+	ID   int64  `json:"id"`
 }

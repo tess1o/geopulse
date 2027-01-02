@@ -8,38 +8,50 @@ import (
 )
 
 func Routes(r *web.Router, s *Service) {
-	h := handler{s}
-	r.User("GET /trip-planning/boat-setup", h.status)
-	r.User("POST /trip-planning/boat-setup", h.start)
-	r.User("GET /trip-planning/boat-setup/jobs/{id}", h.job)
+	h, api := handler{s}, r.API("Timeline")
+	api.User("GET /trip-planning/boat-setup", "BoatSetupResource_getStatus", h.status, web.Internal)
+	api.User("POST /trip-planning/boat-setup", "BoatSetupResource_startSetup", h.start, web.Internal)
+	api.User("GET /trip-planning/boat-setup/jobs/{jobId}", "BoatSetupResource_getJob", h.job, web.Internal)
 }
 
 type handler struct{ service *Service }
 
-func (h handler) status(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	status, err := h.service.Status(r.Context(), userID)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, status)
+type jobRequest struct{ ID uuid.UUID }
+
+func (q *jobRequest) Read(p *web.Parameters) {
+	p.Path("jobId", &q.ID, "Setup job ID.")
 }
 
-func (h handler) start(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+//openapi:schema BoatSetupStartResponseDTO
+type started struct {
+	JobID  *uuid.UUID `json:"jobId"`
+	Status *Status    `json:"status"`
+}
+
+// Get boat detection setup status
+//
+// Returns whether boat detection is ready for the signed-in user: whether the water dataset is imported on the server and how many of the user's GPS
+// points have been checked against it, or the progress of a running setup job.
+func (h handler) status(r *http.Request, userID uuid.UUID, _ web.None) (*Status, error) {
+	return h.service.Status(r.Context(), userID)
+}
+
+// Set up boat detection
+//
+// Starts a background job that prepares boat detection: it downloads and imports the water dataset if the server does not have it yet, checks the user's
+// GPS points against it so trips over water can be classified as `BOAT`, and reclassifies existing trips. Poll `GET
+// /api/v1/trip-planning/boat-setup/jobs/{jobId}` for progress.
+func (h handler) start(r *http.Request, userID uuid.UUID, _ web.None) (started, error) {
 	status, err := h.service.start(r.Context(), userID)
 	if err != nil {
-		return err
+		return started{}, err
 	}
-	return web.WriteJSON(w, map[string]any{"jobId": status.JobID, "status": status})
+	return started{JobID: status.JobID, Status: status}, nil
 }
 
-func (h handler) job(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathUUID(r, "id")
-	if err != nil {
-		return err
-	}
-	status, err := h.service.Job(r.Context(), userID, id)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, status)
+// Get boat detection setup job
+//
+// Returns the progress of a boat detection setup job.
+func (h handler) job(r *http.Request, userID uuid.UUID, q jobRequest) (*Status, error) {
+	return h.service.Job(r.Context(), userID, q.ID)
 }

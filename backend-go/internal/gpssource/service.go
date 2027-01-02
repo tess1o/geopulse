@@ -4,7 +4,6 @@ package gpssource
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"slices"
 	"strings"
 	"time"
@@ -18,20 +17,29 @@ import (
 )
 
 // Type is the program that sends the points.
+//
+//openapi:schema GpsSourceType
 type Type string
 
 const (
-	OwnTracks     Type = "OWNTRACKS"
-	GPSLogger     Type = "GPSLOGGER"
-	Overland      Type = "OVERLAND"
-	Traccar       Type = "TRACCAR"
-	Dawarich      Type = "DAWARICH"
-	HomeAssistant Type = "HOME_ASSISTANT"
-	Colota        Type = "COLOTA"
+	OwnTracks      Type = "OWNTRACKS"
+	GPSLogger      Type = "GPSLOGGER"
+	Overland       Type = "OVERLAND"
+	Traccar        Type = "TRACCAR"
+	googleTimeline Type = "GOOGLE_TIMELINE"
+	gpx            Type = "GPX"
+	Dawarich       Type = "DAWARICH"
+	HomeAssistant  Type = "HOME_ASSISTANT"
+	geoJSON        Type = "GEOJSON"
+	csv            Type = "CSV"
+	Colota         Type = "COLOTA"
+	manual         Type = "MANUAL"
+	mobileApp      Type = "MOBILE_APP"
+	immich         Type = "IMMICH"
 )
 
 // types are all kinds of points there are. Those that are not above come from files or from the user.
-var types = []Type{OwnTracks, GPSLogger, Overland, Traccar, "GOOGLE_TIMELINE", "GPX", Dawarich, HomeAssistant, "GEOJSON", "CSV", Colota, "MANUAL", "MOBILE_APP", "IMMICH"}
+var types = []Type{OwnTracks, GPSLogger, Overland, Traccar, googleTimeline, gpx, Dawarich, HomeAssistant, geoJSON, csv, Colota, manual, mobileApp, immich}
 
 // IsType tells whether there is such a kind of points. The case matters.
 func IsType(name string) bool { return slices.Contains(types, Type(name)) }
@@ -40,6 +48,8 @@ func IsType(name string) bool { return slices.Contains(types, Type(name)) }
 func (t Type) hasPassword() bool { return t == OwnTracks || t == GPSLogger || t == Colota }
 
 // Connection is how points arrive.
+//
+//openapi:schema ConnectionType
 type Connection string
 
 const (
@@ -70,6 +80,8 @@ func NewService(db *pg.Pool, cfg *config.Config, cipher *secret.Cipher, tokens T
 }
 
 // Filter says which points of a source are not stored.
+//
+//openapi:schema GpsFilteringDefaultsDTO
 type Filter struct {
 	FilterInaccurateData               bool `json:"filterInaccurateData"`
 	MaxAllowedAccuracy                 *int `json:"maxAllowedAccuracy"` // meters
@@ -79,9 +91,11 @@ type Filter struct {
 }
 
 // Source is a tracker as its user sees it.
+//
+//openapi:schema GpsSourceConfigDTO
 type Source struct {
 	ID                         uuid.UUID  `json:"id"`
-	Type                       Type       `json:"type"`
+	Type                       Type       `json:"type" openapi:"as=string"`
 	Username                   *string    `json:"username"`
 	Token                      *string    `json:"token"`
 	DeviceID                   *string    `json:"deviceId"` // only points of this device; for Traccar
@@ -90,22 +104,11 @@ type Source struct {
 	Active                     bool       `json:"active"`
 	ConnectionType             Connection `json:"connectionType"`
 	Filter
-	IngestStatus   *Status    `json:"ingestStatus"` // nil until something arrives
-	APITokenID     *uuid.UUID `json:"apiTokenId"`   // of a source that uses an API token instead of its own
-	APITokenName   *string    `json:"apiTokenName"`
-	APITokenSecret *string    `json:"apiTokenSecret" db:"-"` // only when the source was made together with the token
-}
-
-// Status is what arrived last from a source.
-type Status struct {
-	LastReceivedAt          *time.Time     `json:"lastReceivedAt"`
-	LastSavedAt             *time.Time     `json:"lastSavedAt"`
-	LastSavedPointTimestamp *time.Time     `json:"lastSavedPointTimestamp"`
-	LastRejectedAt          *time.Time     `json:"lastRejectedAt"`
-	LastRejectionCode       *string        `json:"lastRejectionCode"`
-	LastRejectionParams     jsontext.Value `json:"lastRejectionParams"`
-	LastAuthFailureAt       *time.Time     `json:"lastAuthFailureAt"`
-	LastAuthFailureCode     *string        `json:"lastAuthFailureCode"`
+	IngestStatus *Status    `json:"ingestStatus"` // nil until something arrives
+	APITokenID   *uuid.UUID `json:"apiTokenId"`   // of a source that uses an API token instead of its own
+	APITokenName *string    `json:"apiTokenName"`
+	// Only in the response that created a new API token for this source: its secret, shown once.
+	APITokenSecret *string `json:"apiTokenSecret" db:"-"` // only when the source was made together with the token
 }
 
 func invalid(detail string) error { return problem.BadRequest("INVALID_GPS_SOURCE", detail) }

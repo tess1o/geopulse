@@ -86,7 +86,7 @@ public class OwnTracksResource {
                     + "accepted and ignored, as is an empty body. OwnTracks points of interest and tags in the message are stored too.")
     @APIResponse(responseCode = "200", description = "Message accepted or ignored. The body is an empty JSON array.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                    schema = @Schema(type = SchemaType.ARRAY)))
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = Object.class)))
     public Response handleOwnTracks(@RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = OwnTracksLocationMessage.class),
                     examples = @ExampleObject(name = "location", value = GpsIngestExamples.OWNTRACKS)))

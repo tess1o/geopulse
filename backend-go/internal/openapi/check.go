@@ -9,17 +9,17 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
+
+	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
-// everywhere are errors that every endpoint may answer with. They are not in the schema.
-var everywhere = []int{http.StatusMethodNotAllowed, http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusInternalServerError, http.StatusServiceUnavailable}
-
-// Check compares a real answer with the schema. It returns nil for an endpoint that is not described.
+// Check compares a real answer with what the code says about it, which is more than the document does: an answer has all its fields, except for those with
+// omitzero or omitempty, and only pointers can be null. It returns nil for an endpoint that is not described.
 func (d *Document) Check(method, address string, status int, contentType string, body []byte) error {
 	address, _, _ = strings.Cut(address, "?")
 	u, err := url.Parse("http://backend" + address)
@@ -29,43 +29,52 @@ func (d *Document) Check(method, address string, status int, contentType string,
 	u.Path, u.RawPath = path.Clean(u.Path), ""
 	_, route := d.mux.Handler(&http.Request{Method: method, URL: u, Host: u.Host})
 	o := d.routes[route]
-	if o == nil || slices.Contains(everywhere, status) {
+	if o == nil {
 		return nil
 	}
-	answer, ok := o.Responses.get(strconv.Itoa(status))
-	if !ok {
-		readsNumbers := slices.ContainsFunc(o.Parameters, func(p parameter) bool { return p.Schema.Type != "string" })
-		if status == http.StatusNotFound && readsNumbers { // as in Java, a parameter that is no number makes the address wrong
-			return nil
+	contentType, _, _ = strings.Cut(contentType, ";")
+	fits := func(s *Schema) error {
+		var v any
+		if err := json.Unmarshal(body, &v); err != nil {
+			return fmt.Errorf("%s: %w", route, err)
 		}
-		return fmt.Errorf("%s: status %d is not in the schema: %s", route, status, body)
+		if err := d.fits(s, v, ""); err != nil {
+			return fmt.Errorf("%s: status %d: %w", route, status, err)
+		}
+		return nil
 	}
-	if len(answer.Content) == 0 {
+	if status >= 300 { // the document names only some errors, but all look the same; trackers get what they expect
+		if contentType == "application/problem+json" {
+			return fits(d.problem)
+		}
+		return nil
+	}
+	_, mayBeNothing := reflect.New(o.Out).Elem().Interface().(interface{ MayBeNothing() })
+	_, mayBeEmpty := reflect.New(o.Out).Elem().Interface().(interface{ MayBeEmpty() })
+	isKnown := status == o.Status || slices.ContainsFunc(o.Also, func(f web.Failure) bool { return f.Status == status })
+	switch {
+	case status == http.StatusNoContent && (isKnown || mayBeNothing) || isKnown && o.Out == reflect.TypeFor[web.None]():
 		if len(body) > 0 {
 			return fmt.Errorf("%s: status %d has no content in the schema, but answers %s", route, status, body)
 		}
 		return nil
-	}
-	contentType, _, _ = strings.Cut(contentType, ";")
-	content, ok := answer.Content.get(contentType)
-	if !ok {
+	case isKnown && len(body) == 0 && mayBeEmpty:
+		return nil
+	case !isKnown:
+		return fmt.Errorf("%s: status %d is not in the schema: %s", route, status, body)
+	case o.Out == reflect.TypeFor[web.Raw]():
+		if !slices.ContainsFunc(o.Media, func(m web.Media) bool { return m.Type == contentType }) {
+			return fmt.Errorf("%s: the schema has no %s", route, contentType)
+		}
+		return nil
+	case contentType != "application/json":
 		return fmt.Errorf("%s: the schema has no %s for status %d", route, contentType, status)
 	}
-	if !strings.HasSuffix(contentType, "json") {
-		return nil
-	}
-	var v any
-	if err := json.Unmarshal(body, &v); err != nil {
-		return fmt.Errorf("%s: %w", route, err)
-	}
-	if err := d.fits(content.Schema, v, ""); err != nil {
-		return fmt.Errorf("%s: status %d: %w", route, status, err)
-	}
-	return nil
+	return fits(o.answer)
 }
 
 func (d *Document) fits(s *Schema, v any, at string) error {
-	if v == nil && s.Nullable {
+	if v == nil && s.null {
 		return nil
 	}
 	if len(s.AllOf) > 0 {
@@ -97,6 +106,8 @@ func (d *Document) fits(s *Schema, v any, at string) error {
 		switch s.Format {
 		case "date-time":
 			_, err = time.Parse(time.RFC3339, text)
+		case "date":
+			_, err = time.Parse(time.DateOnly, text)
 		case "uuid":
 			_, err = uuid.Parse(text)
 		}
@@ -118,7 +129,7 @@ func (d *Document) fits(s *Schema, v any, at string) error {
 		if !ok {
 			return wrong
 		}
-		for _, name := range s.Required {
+		for _, name := range s.always {
 			if _, ok := object[name]; !ok {
 				return fmt.Errorf("%s.%s is missing", at, name)
 			}
@@ -126,9 +137,12 @@ func (d *Document) fits(s *Schema, v any, at string) error {
 		for _, name := range slices.Sorted(maps.Keys(object)) {
 			field, ok := s.Properties.get(name)
 			if !ok {
-				field = s.Additional
+				field, ok = s.hidden.get(name)
 			}
-			if field == nil {
+			if values, isMap := s.Additional.(*Schema); !ok && isMap {
+				field, ok = values, true
+			}
+			if !ok {
 				return fmt.Errorf("%s.%s is not in the schema", at, name)
 			}
 			if err := d.fits(field, object[name], at+"."+name); err != nil {

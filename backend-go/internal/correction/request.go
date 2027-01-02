@@ -13,8 +13,10 @@ import (
 )
 
 // request is either one operation on an event (op) or activities that fill a time.
+//
+//openapi:schema TimelineCorrectionRequest
 type request struct {
-	Op           string             `json:"op"`
+	Op           correctionOp       `json:"op"`
 	AnchorStart  Micros             `json:"anchorStart"`
 	AnchorEnd    Micros             `json:"anchorEnd"`
 	AffectedFrom Micros             `json:"affectedFrom"`
@@ -32,20 +34,49 @@ type request struct {
 	ContextEnd   Micros     `json:"contextEnd"`
 
 	PreviewToken    *string `json:"previewToken"`
-	ReplacesGroupID *string `json:"replacesGroupId"`
+	ReplacesGroupID *string `json:"replacesGroupId" openapi:"as=UUID"`
 }
 
+// Validate describes constraints on activities checked by the editor after decoding.
+func (q *request) Validate(c *problem.Check) {
+	problem.Each(c, "activities", q.Activities, func(a *activity, c *problem.Check) {
+		c.NotBlank("segmentType", a.SegmentType, "Choose stayed at a place or travelled")
+	})
+}
+
+//openapi:schema Activity
 type activity struct {
-	SegmentType    string                `json:"segmentType"` // STAY or TRIP
-	StartTime      Micros                `json:"startTime"`
-	EndTime        Micros                `json:"endTime"`
-	Place                                // of a stay
-	VisitName      *string               `json:"visitName"`
-	MovementType   *string               `json:"movementType"`
-	StartPlace     *Place                `json:"startPlace"`
-	EndPlace       *Place                `json:"endPlace"`
+	SegmentType    string                `json:"segmentType" example:"TRIP" openapi:"required"` // STAY or TRIP
+	StartTime      Micros                `json:"startTime" example:"2025-06-01T09:00:00Z" openapi:"required"`
+	EndTime        Micros                `json:"endTime" example:"2025-06-01T11:30:00Z" openapi:"required"`
+	LocationName   *string               `json:"locationName" example:"Train to Lviv" openapi:"maxLength=500"`
+	Latitude       *float64              `json:"latitude" example:"49.8397" openapi:"min=-90,max=90"`
+	Longitude      *float64              `json:"longitude" example:"24.0297" openapi:"min=-180,max=180"`
+	MovementType   *string               `json:"movementType" example:"TRAIN"`
 	Waypoints      []generation.Waypoint `json:"waypoints"` // between the start and the end
+	FavoriteID     *int64                `json:"favoriteId"`
+	GeocodingID    *int64                `json:"geocodingId"`
+	StartPlace     *position             `json:"startPlace"`
+	EndPlace       *position             `json:"endPlace"`
+	VisitName      *string               `json:"visitName" openapi:"maxLength=500"`
 	Reconstruction bool                  `json:"reconstruction"`
+}
+
+func (p *activity) place() Place {
+	return Place{LocationName: p.LocationName, Latitude: p.Latitude, Longitude: p.Longitude, FavoriteID: p.FavoriteID, GeocodingID: p.GeocodingID}
+}
+
+//openapi:schema Place1
+type position struct {
+	FavoriteID   *int64   `json:"favoriteId,omitzero"`
+	GeocodingID  *int64   `json:"geocodingId,omitzero"`
+	Latitude     *float64 `json:"latitude,omitzero"`
+	Longitude    *float64 `json:"longitude,omitzero"`
+	LocationName *string  `json:"locationName,omitzero"`
+}
+
+func (p position) place() Place {
+	return Place{LocationName: p.LocationName, Latitude: p.Latitude, Longitude: p.Longitude, FavoriteID: p.FavoriteID, GeocodingID: p.GeocodingID}
 }
 
 type Place = generation.PlaceRef
@@ -131,7 +162,7 @@ func (e *editor) widen(ctx context.Context, edit *generation.Edit) error {
 // resolve checks the new values and completes the places in them.
 func (e *editor) resolve(ctx context.Context, edit *generation.Edit) error {
 	p := &edit.Payload
-	p.Type = opOf(edit.Kind)
+	p.Type = string(opOf(edit.Kind))
 	if p.TripID != nil {
 		if err := e.checkTrip(ctx, *p.TripID, edit.AnchorStart, edit.AnchorEnd); err != nil {
 			return err
@@ -309,7 +340,7 @@ func (e *editor) fill(ctx context.Context, q *request) ([]*generation.Edit, erro
 func (e *editor) fillStay(ctx context.Context, a *activity, edit *generation.Edit) error {
 	edit.Kind = generation.ForceStay
 	p := &edit.Payload
-	p.PlaceRef = a.Place
+	p.PlaceRef = a.place()
 	if a.FavoriteID == nil && a.GeocodingID == nil && a.Latitude != nil && a.Longitude != nil {
 		if !generation.ValidCoordinate(*a.Latitude, *a.Longitude) {
 			return invalid("Place coordinates must be valid")
@@ -354,7 +385,7 @@ func (e *editor) fillTrip(ctx context.Context, a *activity, edit *generation.Edi
 	if a.StartPlace == nil || a.EndPlace == nil {
 		return invalid("Choose both trip endpoints")
 	}
-	start, end := *a.StartPlace, *a.EndPlace
+	start, end := a.StartPlace.place(), a.EndPlace.place()
 	for _, place := range []*Place{&start, &end} {
 		if err := e.resolvePlace(ctx, place, false); err != nil {
 			return err

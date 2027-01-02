@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.sharing.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Size;
@@ -82,6 +83,7 @@ public class UpdateShareLinkDto {
     @Schema(examples = "RASTER")
     private MapRenderMode mapRenderMode;
 
+    @JsonIgnore
     public boolean isPasswordRemoval() {
         return password == null;
     }

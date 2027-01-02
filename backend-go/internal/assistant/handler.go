@@ -14,35 +14,35 @@ import (
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /integrations/ai", h.show)
-	r.User("PUT /integrations/ai", h.save)
-	r.User("POST /integrations/ai/connection-tests", h.test)
-	r.User("GET /ai/system-messages/default", h.usualMessage)
-	r.User("GET /ai/system-messages/builtin", h.builtinMessage)
-	r.User("POST /ai/chat-completions", h.chat)
+	h, api := handler{service}, r.API("AI Assistant")
+	api.User("GET /integrations/ai", "AIResource_getAISettings", h.show)
+	api.User("PUT /integrations/ai", "AIResource_saveAISettings", h.save)
+	api.User("POST /integrations/ai/connection-tests", "AIResource_testConnection", h.test, web.Internal)
+	api.User("GET /ai/system-messages/default", "AIChatResource_getDefaultSystemMessage", h.usualMessage, web.Internal)
+	api.User("GET /ai/system-messages/builtin", "AIChatResource_getBuiltinSystemMessage", h.builtinMessage, web.Internal)
+	api.User("POST /ai/chat-completions", "AIChatResource_chat", h.chat)
 	r.UserAt("POST /mcp", h.mcp, web.ScopeRead)
 }
 
-func (h handler) show(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	found, err := h.Settings(r.Context(), userID)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, found)
+// Get AI assistant settings
+//
+// Returns the signed-in user's AI settings: whether the assistant is enabled, the OpenAI-compatible API URL, model, custom system message, and whether
+// an API key is saved. The API key itself is not returned.
+func (h handler) show(r *http.Request, userID uuid.UUID, _ web.None) (*Settings, error) {
+	return h.Settings(r.Context(), userID)
 }
 
-func (h handler) save(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var wanted Settings
-	if err := web.ReadJSON(w, r, &wanted); err != nil {
-		return err
-	}
-	if err := h.Save(r.Context(), userID, wanted); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+// Save AI assistant settings
+//
+// Saves the signed-in user's AI settings. Any OpenAI-compatible API works, including self-hosted servers such as Ollama; set `apiKeyRequired` to `false`
+// for servers without authentication.
+//
+//openapi:answer AI settings saved
+func (h handler) save(r *http.Request, userID uuid.UUID, wanted Settings) (web.None, error) {
+	return web.None{}, h.Save(r.Context(), userID, wanted)
 }
 
+//openapi:schema TestConnectionRequest
 type testRequest struct {
 	URL      string `json:"openaiApiUrl"`
 	APIKey   string `json:"openaiApiKey"`
@@ -53,56 +53,67 @@ func (q *testRequest) Validate(c *problem.Check) {
 	c.NotBlank("openaiApiUrl", q.URL, "must not be blank")
 }
 
-func (h handler) test(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q testRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
-	models, err := h.Models(r.Context(), userID, q.URL, q.APIKey, q.NeedsKey)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, models)
+// Test an AI provider
+//
+// Checks an OpenAI-compatible API URL and key and returns the names of the models it offers, without saving anything.
+func (h handler) test(r *http.Request, userID uuid.UUID, q testRequest) ([]string, error) {
+	return h.Models(r.Context(), userID, q.URL, q.APIKey, q.NeedsKey)
 }
 
+//openapi:schema DefaultSystemMessageResponse
 type messageResponse struct {
 	Message string `json:"message"`
 }
 
-func (h handler) usualMessage(w http.ResponseWriter, r *http.Request, _ uuid.UUID) error {
+// Get the default system message
+//
+// Returns the system message used when the user has no custom one: the administrator's server-wide default, or the built-in message when none is set.
+func (h handler) usualMessage(r *http.Request, _ uuid.UUID, _ web.None) (messageResponse, error) {
 	text, err := h.SystemMessage(r.Context())
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, messageResponse{text})
+	return messageResponse{text}, err
 }
 
-func (h handler) builtinMessage(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) error {
-	return web.WriteJSON(w, messageResponse{systemMessage})
+// Get the built-in system message
+//
+// Returns the system message that ships with GeoPulse, for example to restore it after editing.
+func (h handler) builtinMessage(_ *http.Request, _ uuid.UUID, _ web.None) (messageResponse, error) {
+	return messageResponse{systemMessage}, nil
 }
 
+//openapi:schema ChatRequest
 type questionRequest struct {
-	Message string `json:"message"`
+	Message string `json:"message" example:"How many kilometers did I walk last week?"`
 }
 
 func (q *questionRequest) Validate(c *problem.Check) {
 	c.NotBlank("message", q.Message, "must not be blank")
 }
 
-// chat may take minutes: a model on a small machine is slow, and may use several tools.
-func (h handler) chat(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q questionRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
-	web.WithoutDeadlines(w)
-	answer, err := h.Chat(web.WithoutTimeout(r), userID, q.Message)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, struct {
-		Response string `json:"response"`
-	}{answer})
+type chatInput struct{ Body questionRequest }
+
+func (q *chatInput) Read(p *web.Parameters) {
+	p.BodyWith(&q.Body, func(w http.ResponseWriter, r *http.Request) error {
+		if err := web.ReadJSON(w, r, &q.Body); err != nil {
+			return err
+		}
+		web.WithoutDeadlines(w)
+		return nil
+	})
+}
+
+//openapi:schema ChatResponse
+type chatAnswer struct {
+	Response string `json:"response"`
+}
+
+// Ask the AI assistant
+//
+// Sends a question to the AI assistant and returns its answer. The assistant uses the signed-in user's AI settings and can look up their timeline data,
+// and data of friends who share it, to answer. The AI assistant must be enabled.
+func (h handler) chat(r *http.Request, userID uuid.UUID, q chatInput) (chatAnswer, error) {
+	// Chat may take minutes on a small machine or when the model uses several tools.
+	answer, err := h.Chat(web.WithoutTimeout(r), userID, q.Body.Message)
+	return chatAnswer{answer}, err
 }
 
 // mcp takes only JSON, which other sites cannot send in the name of a user who is signed in with a browser.

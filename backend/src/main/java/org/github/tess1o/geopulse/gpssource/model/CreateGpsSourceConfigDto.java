@@ -14,7 +14,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateGpsSourceConfigDto {
-    @Schema(examples = "OWNTRACKS")
+    @Schema(examples = "OWNTRACKS", required = true)
     private GpsSourceType type;
     @Schema(examples = "jane-phone")
     private String username;

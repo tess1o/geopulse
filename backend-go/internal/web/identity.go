@@ -39,11 +39,10 @@ func (i Identity) Allows(scopes ...string) bool {
 }
 
 // Require fails when an API token may not do what one of the scopes stands for.
-func (i Identity) Require(w http.ResponseWriter, scopes ...string) error {
+func (i Identity) Require(scopes ...string) error {
 	if i.Allows(scopes...) {
 		return nil
 	}
-	w.Header().Set("X-GeoPulse-Required-Scope", scopes[0])
 	return problem.Forbidden("API_TOKEN_SCOPE_REQUIRED", "This API token does not have the '"+scopes[0]+"' scope.").
 		With(map[string]any{"requiredScope": scopes[0]})
 }

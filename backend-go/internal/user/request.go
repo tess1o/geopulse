@@ -10,13 +10,13 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
-// Registration is what a new user enters.
+//openapi:schema UserRegistrationRequest
 type Registration struct {
-	Email    string  `json:"email"`
-	Password *string `json:"password"`
-	FullName *string `json:"fullName"`
-	Timezone *string `json:"timezone"`
-	Language *string `json:"language"`
+	Email    string  `json:"email" example:"jane@example.com"`
+	Password *string `json:"password" example:"correct-horse-battery"`
+	FullName *string `json:"fullName" example:"Jane Doe"`
+	Timezone *string `json:"timezone" example:"Europe/Kyiv"`
+	Language *string `json:"language" example:"en" openapi:"maxLength=16"`
 }
 
 func (q *Registration) Validate(c *problem.Check) {
@@ -48,10 +48,11 @@ func checkLanguage(c *problem.Check, field string, name *string) {
 	}
 }
 
+//openapi:schema UpdateProfileRequest
 type profileRequest struct {
-	FullName      *string    `json:"fullName"`
-	Avatar        *string    `json:"avatar"`
-	Timezone      *string    `json:"timezone"`
+	FullName      *string    `json:"fullName" example:"Jane Doe"`
+	Avatar        *string    `json:"avatar" example:"/avatars/avatar3.png"`
+	Timezone      *string    `json:"timezone" example:"Europe/Kyiv"`
 	UIPreferences *uiRequest `json:"uiPreferences"`
 }
 
@@ -64,23 +65,73 @@ func (q *profileRequest) Validate(c *problem.Check) {
 	}
 }
 
+//openapi:schema UserUiPreferences
 type uiRequest struct {
-	DistanceUnit       *distanceUnit    `json:"distanceUnit,omitzero"`
-	TemperatureUnit    *temperatureUnit `json:"temperatureUnit,omitzero"`
-	DateFormat         *string          `json:"dateFormat,omitzero"`
-	TimeFormat         *string          `json:"timeFormat,omitzero"`
-	Language           *string          `json:"language,omitzero"`
-	TimeDisplayMode    *string          `json:"timeDisplayMode,omitzero"`
-	DefaultRedirectURL *string          `json:"defaultRedirectUrl,omitzero"`
+	DistanceUnit       *distanceUnit    `json:"distanceUnit,omitzero" example:"KILOMETERS"`
+	TemperatureUnit    *temperatureUnit `json:"temperatureUnit,omitzero" example:"CELSIUS"`
+	DateFormat         *string          `json:"dateFormat,omitzero" example:"DMY"`
+	TimeFormat         *string          `json:"timeFormat,omitzero" example:"24h"`
+	Language           *string          `json:"language,omitzero" example:"en" openapi:"maxLength=16"`
+	TimeDisplayMode    *string          `json:"timeDisplayMode,omitzero" example:"profile"`
+	DefaultRedirectURL *string          `json:"defaultRedirectUrl,omitzero" example:"/app/timeline"`
 }
 
-type (
-	distanceUnit    string
-	temperatureUnit string
-	renderMode      string
-	colorScheme     string
-	pathColorMode   string
-	movement        string
+//openapi:schema DistanceUnit
+type distanceUnit string
+
+const (
+	distanceUnitKilometers distanceUnit = "KILOMETERS"
+	distanceUnitMiles      distanceUnit = "MILES"
+)
+
+//openapi:schema TemperatureUnit
+type temperatureUnit string
+
+const (
+	temperatureUnitCelsius    temperatureUnit = "CELSIUS"
+	temperatureUnitFahrenheit temperatureUnit = "FAHRENHEIT"
+)
+
+//openapi:schema MapRenderMode
+type renderMode string
+
+const (
+	renderModeRaster renderMode = "RASTER"
+	renderModeVector renderMode = "VECTOR"
+)
+
+//openapi:schema MapColorScheme
+type colorScheme string
+
+const (
+	colorSchemeDefault        colorScheme = "DEFAULT"
+	colorSchemeRedGreenSafe   colorScheme = "RED_GREEN_SAFE"
+	colorSchemeBlueYellowSafe colorScheme = "BLUE_YELLOW_SAFE"
+	colorSchemeHighContrast   colorScheme = "HIGH_CONTRAST"
+)
+
+//openapi:schema PathColorMode
+type pathColorMode string
+
+const (
+	pathColorModeSingle pathColorMode = "SINGLE"
+	pathColorModeDay    pathColorMode = "DAY"
+)
+
+//openapi:schema TripType
+type movement string
+
+const (
+	movementWalk            movement = "WALK"
+	movementBicycle         movement = "BICYCLE"
+	movementRunning         movement = "RUNNING"
+	movementCar             movement = "CAR"
+	movementMotorcycle      movement = "MOTORCYCLE"
+	movementPublicTransport movement = "PUBLIC_TRANSPORT"
+	movementTrain           movement = "TRAIN"
+	movementFlight          movement = "FLIGHT"
+	movementBoat            movement = "BOAT"
+	movementUnknown         movement = "UNKNOWN"
 )
 
 func (u *distanceUnit) UnmarshalText(text []byte) error {
@@ -126,6 +177,7 @@ func (q *uiRequest) Validate(c *problem.Check) {
 	c.Length("defaultRedirectUrl", q.DefaultRedirectURL, 0, 1000, "Default redirect URL cannot exceed 1000 characters")
 }
 
+//openapi:schema TimelineDisplayPreferences
 type displayRequest struct {
 	CustomMapTileURL                 *string        `json:"customMapTileUrl,omitzero"`
 	CustomMapStyleURL                *string        `json:"customMapStyleUrl,omitzero"`
@@ -177,26 +229,37 @@ func changes(request any) (map[string]any, error) {
 	return fields, json.Unmarshal(text, &fields)
 }
 
+//openapi:schema UpdateUserPasswordRequest
 type passwordRequest struct {
-	OldPassword string `json:"oldPassword"`
-	NewPassword string `json:"newPassword"`
+	OldPassword string `json:"oldPassword" example:"correct-horse-battery"`
+	NewPassword string `json:"newPassword" example:"new-long-passphrase"`
 }
 
 func (q *passwordRequest) Validate(c *problem.Check) {
 	c.NotBlank("newPassword", q.NewPassword, "New password is required")
 }
 
+//openapi:schema DeleteAccountRequest
 type deletionRequest struct {
-	Password string `json:"password"`
-	Email    string `json:"email"`
+	// The current password. Required when the account has one.
+	Password string `json:"password" example:"correct-horse-battery"`
+	// The account's email address. Required when the account has no password (single sign-on).
+	Email string `json:"email" example:"me@example.com"`
 }
 
+//openapi:schema Role
 type role string
+
+const (
+	roleUser  role = "USER"
+	roleAdmin role = "ADMIN"
+)
 
 func (v *role) UnmarshalText(text []byte) error { return web.OneOf(v, text, plain, administrator) }
 
+//openapi:schema UpdateUserRoleRequest
 type roleRequest struct {
-	Role role `json:"role"`
+	Role role `json:"role" example:"ADMIN"`
 }
 
 func (r *roleRequest) Validate(c *problem.Check) { c.Given("role", r.Role != "", "must not be null") }

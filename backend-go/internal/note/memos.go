@@ -14,24 +14,34 @@ import (
 )
 
 // Preferences are how a user has connected a Memos server.
+//
+//openapi:schema MemosConfigResponse
 type Preferences struct {
-	ServerURL              string     `json:"serverUrl,omitzero"`
-	APIKey                 string     `json:"apiKey,omitzero"`
-	Enabled                bool       `json:"enabled"`
-	DefaultSaveDestination source     `json:"defaultSaveDestination"`
-	DefaultVisibility      visibility `json:"defaultVisibility"`
-	MaxNotesPerRequest     int        `json:"maxNotesPerRequest"`
-	MaxContentBytes        int        `json:"maxContentBytes"`
-	SearchCacheEnabled     bool       `json:"searchCacheEnabled"`
-	IncludeTags            []string   `json:"includeTags"` // only notes with one of them
-	ExcludeTags            []string   `json:"excludeTags"` // no notes with any of them
+	ServerURL              string      `json:"serverUrl,omitzero"`
+	APIKey                 string      `json:"apiKey,omitzero"`
+	Enabled                bool        `json:"enabled"`
+	DefaultSaveDestination destination `json:"defaultSaveDestination"`
+	DefaultVisibility      visibility  `json:"defaultVisibility"`
+	MaxNotesPerRequest     int         `json:"maxNotesPerRequest"`
+	MaxContentBytes        int         `json:"maxContentBytes"`
+	SearchCacheEnabled     bool        `json:"searchCacheEnabled"`
+	IncludeTags            []string    `json:"includeTags"` // only notes with one of them
+	ExcludeTags            []string    `json:"excludeTags"` // no notes with any of them
 }
 
 // visibility is who can see a note on the Memos server.
+//
+//openapi:schema MemosVisibility
 type visibility string
 
+const (
+	privateVisibility   visibility = "PRIVATE"
+	protectedVisibility visibility = "PROTECTED"
+	publicVisibility    visibility = "PUBLIC"
+)
+
 func defaultPreferences() Preferences {
-	return Preferences{DefaultSaveDestination: geopulse, DefaultVisibility: "PRIVATE", MaxNotesPerRequest: defaultLimit, MaxContentBytes: 64_000,
+	return Preferences{DefaultSaveDestination: destination(geopulse), DefaultVisibility: "PRIVATE", MaxNotesPerRequest: defaultLimit, MaxContentBytes: 64_000,
 		SearchCacheEnabled: true, IncludeTags: []string{}, ExcludeTags: []string{}}
 }
 
@@ -118,7 +128,7 @@ func (s *Service) UpdatePreferences(ctx context.Context, userID uuid.UUID, u Pre
 	case p.Enabled && trim(p.APIKey) == "":
 		return errConfig("API key is required when Memos integration is enabled")
 	}
-	replace(&p.DefaultSaveDestination, u.DefaultSaveDestination)
+	replace(&p.DefaultSaveDestination, (*destination)(u.DefaultSaveDestination))
 	replace(&p.DefaultVisibility, u.DefaultVisibility)
 	replace(&p.SearchCacheEnabled, u.SearchCacheEnabled)
 	if u.MaxNotesPerRequest != nil && *u.MaxNotesPerRequest > 0 {
@@ -145,11 +155,13 @@ func replace[T any](current *T, wanted *T) {
 }
 
 // connection is the result of a test of a server.
+//
+//openapi:schema TestMemosConnectionResponse
 type connection struct {
-	Success   bool   `json:"success"`
-	Status    string `json:"status"`
-	MemoCount *int   `json:"memoCount,omitzero"`
-	Details   string `json:"details,omitzero"`
+	Success   bool             `json:"success"`
+	Status    connectionStatus `json:"status"`
+	MemoCount *int             `json:"memoCount,omitzero"`
+	Details   string           `json:"details,omitzero"`
 }
 
 // Test tries a server with the given key, or with the stored one.
@@ -256,3 +268,13 @@ func (m *memo) note(p *Preferences) Note {
 	}
 	return n
 }
+
+//openapi:schema MemosConnectionStatus
+type connectionStatus string
+
+const (
+	connected        connectionStatus = "CONNECTED"
+	userNotFound     connectionStatus = "USER_NOT_FOUND"
+	apiKeyRequired   connectionStatus = "API_KEY_REQUIRED"
+	connectionFailed connectionStatus = "CONNECTION_FAILED"
+)

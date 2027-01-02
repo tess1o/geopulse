@@ -14,17 +14,19 @@ import (
 )
 
 // Field is how a user wants to see one of the other values a tracker sends, such as the voltage of the battery.
+//
+//openapi:schema GpsTelemetryMappingEntry
 type Field struct {
-	Key                string   `json:"key"`
-	Label              string   `json:"label"`
-	Type               string   `json:"type"` // boolean, number or string
-	Unit               *string  `json:"unit"`
-	Enabled            bool     `json:"enabled"`
-	Order              *int     `json:"order"`
-	TrueValues         []string `json:"trueValues,omitzero"` // of a boolean, in addition to the usual ones
-	FalseValues        []string `json:"falseValues,omitzero"`
-	ShowInGpsData      bool     `json:"showInGpsData"`
-	ShowInCurrentPopup bool     `json:"showInCurrentPopup"`
+	Key                string   `json:"key" example:"batt"`
+	Label              string   `json:"label" example:"Battery"`
+	Type               string   `json:"type" example:"number"` // boolean, number or string
+	Unit               *string  `json:"unit" example:"%"`
+	Enabled            bool     `json:"enabled" example:"true"`
+	Order              *int     `json:"order" example:"1"`
+	TrueValues         []string `json:"trueValues,omitzero" example:"[\"1\", \"true\"]"` // of a boolean, in addition to the usual ones
+	FalseValues        []string `json:"falseValues,omitzero" example:"[\"0\", \"false\"]"`
+	ShowInGpsData      bool     `json:"showInGpsData" example:"true"`
+	ShowInCurrentPopup bool     `json:"showInCurrentPopup" example:"true"`
 }
 
 // UnmarshalJSONFrom makes missing switches mean "on".

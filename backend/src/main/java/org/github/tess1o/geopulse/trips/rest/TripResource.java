@@ -19,6 +19,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.github.tess1o.geopulse.auth.service.CurrentUserService;
@@ -88,6 +91,8 @@ public class TripResource {
     }
 
     @POST
+    @APIResponse(responseCode = "201", description = "Trip created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TripDto.class)))
     @Operation(summary = "Create a trip",
             description = "Creates a trip for a date range. The status follows the dates (upcoming, active, "
                     + "completed) unless set otherwise.")
@@ -102,6 +107,8 @@ public class TripResource {
 
     @POST
     @Path("/from-timeline-label/{timelineLabelId}")
+    @APIResponse(responseCode = "201", description = "Trip created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TripDto.class)))
     @Operation(summary = "Create a trip from a timeline label",
             description = "Creates a trip with the name, dates, and color of an existing timeline label and links "
                     + "the two. Later changes to the label update the trip.")

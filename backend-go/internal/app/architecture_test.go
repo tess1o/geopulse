@@ -25,6 +25,7 @@ var tools = []string{"migrate", "openapi", "pgtest", "testkit"}
 
 // builtOn are features that belong to another one, and use its types.
 var builtOn = map[string][]string{
+	"system": {"generation", "geocode", "mapmatch", "weather"},
 	"backup": {"geocode", "oidc"}, "campaign": {"generation"}, "digest": {"gps", "immich", "journey", "statistics"}, "search": {"geocode", "immich"}, "share": {"gps", "immich", "note", "timeline"}, "correction": {"generation"}, "generation": {"timelineconfig"}, "gps": {"generation", "geonames", "gpssource", "timelineconfig"}, "timeline": {"geonames", "gps", "timelineconfig"}, "trip": {"gps", "timeline"}, "ingest": {"generation", "geofence"}, "auth": {"user"}, "export": {"timelineconfig"}, "immich": {"timelineconfig"}, "imports": {"correction", "favorite", "generation", "gpssource", "immich", "timelineconfig"}, "mapmatch": {"timelineconfig"}, "memories": {"geonames", "immich", "journey"}, "oidc": {"auth", "user"}, "water": {"timelineconfig"}, "place": {"favorite", "generation", "geocode", "geonames"},
 }
 

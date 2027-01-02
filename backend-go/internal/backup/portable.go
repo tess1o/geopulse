@@ -27,6 +27,7 @@ type Portable struct {
 	Geocoding     []geocode.Definition `json:"customGeocodingProviders"`
 }
 
+//openapi:schema SettingBackupDto
 type setting struct {
 	Key      string         `json:"key"`
 	Category string         `json:"category"`
@@ -86,13 +87,14 @@ func portable(key string) bool {
 	return true
 }
 
+//openapi:schema AdminSettingsImportResult
 type imported struct {
 	Settings          int      `json:"settingsImported"`
 	OIDC              int      `json:"oidcProvidersImported"`
 	OIDCRemoved       int      `json:"oidcProvidersRemoved"`
 	OIDCSwitchedOff   int      `json:"oidcEnvironmentOverridesCreated"`
 	Geocoding         int      `json:"customGeocodingProvidersImported"`
-	GeocodingRemoved  int64    `json:"customGeocodingProvidersRemoved"`
+	GeocodingRemoved  int      `json:"customGeocodingProvidersRemoved"`
 	UnsupportedValues []string `json:"unsupportedSettings"`
 }
 
@@ -123,9 +125,11 @@ func (t *Transfer) load(ctx context.Context, by settings.By, file []byte) (*impo
 		return nil, err
 	}
 	err = t.settings.Replace(ctx, by, changes, notPortable, func(tx pg.DB) (err error) {
-		if result.GeocodingRemoved, err = t.geocoding.ReplaceProviders(ctx, tx, p.Geocoding); err != nil {
+		removed, err := t.geocoding.ReplaceProviders(ctx, tx, p.Geocoding)
+		if err != nil {
 			return err
 		}
+		result.GeocodingRemoved = int(removed)
 		if result.OIDCRemoved, result.OIDCSwitchedOff, err = t.oidc.ReplaceProviders(ctx, tx, by.ID, before, p.OIDC); err != nil {
 			return err
 		}

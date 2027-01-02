@@ -67,7 +67,7 @@ public class GpsLoggerResource {
                     + "`_type` is not `location`, and empty bodies, are ignored.")
     @APIResponse(responseCode = "200", description = "Location accepted or ignored. The body is an empty JSON array.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                    schema = @Schema(type = SchemaType.ARRAY)))
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = Object.class)))
     public Response handleGpsLogger(@RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = OwnTracksLocationMessage.class),
                     examples = @ExampleObject(name = "location", value = GpsIngestExamples.GPSLOGGER)))

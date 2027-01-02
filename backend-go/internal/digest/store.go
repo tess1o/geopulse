@@ -66,6 +66,8 @@ func (s store) visited(ctx context.Context, from, next time.Time) (*visited, err
 }
 
 // Heat is a spot of a heatmap. Those of trips have no name.
+//
+//openapi:schema HeatmapDataPoint
 type Heat struct {
 	Latitude  float64 `json:"lat"`
 	Longitude float64 `json:"lng"`

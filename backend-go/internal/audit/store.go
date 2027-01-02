@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
+	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
 type Entry struct {
@@ -37,17 +38,17 @@ func Log(ctx context.Context, tx pg.DB, e Entry) error {
 	return err
 }
 
-// Recorded is an entry as administrators see it.
+//openapi:schema AuditLogResponse
 type Recorded struct {
-	ID          int64      `json:"id"`
-	Timestamp   time.Time  `json:"timestamp"`
-	AdminUserID *uuid.UUID `json:"adminUserId"`
-	AdminEmail  string     `json:"adminEmail"`
-	ActionType  string     `json:"actionType"`
-	TargetType  *string    `json:"targetType"`
-	TargetID    *string    `json:"targetId"`
-	Details     any        `json:"details"`
-	IPAddress   *string    `json:"ipAddress"`
+	ID          int64                     `json:"id"`
+	Timestamp   time.Time                 `json:"timestamp"`
+	AdminUserID *uuid.UUID                `json:"adminUserId"`
+	AdminEmail  string                    `json:"adminEmail"`
+	ActionType  actionType                `json:"actionType"`
+	TargetType  *targetType               `json:"targetType"`
+	TargetID    *string                   `json:"targetId"`
+	Details     web.JSON[*map[string]any] `json:"details"`
+	IPAddress   *string                   `json:"ipAddress"`
 }
 
 // filter says which entries to list. What is empty does not matter.

@@ -15,6 +15,8 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
@@ -51,6 +53,8 @@ public class MemosResource {
     @Path("")
     @Blocking
     @APIResponse(responseCode = "204", description = "Memos is not configured")
+    @APIResponse(responseCode = "200", description = "Memos configuration",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = MemosConfigResponse.class)))
     @Operation(summary = "Get Memos settings",
             description = "Returns the signed-in user's Memos settings: server URL, API key, whether the integration "
                     + "is enabled, the default destination and visibility for new notes, request limits, and tag "

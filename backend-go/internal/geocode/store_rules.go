@@ -11,16 +11,17 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/pg"
 )
 
+//openapi:schema NormalizationRuleDto
 type rule struct {
-	ID            int64     `json:"id"`
-	UserID        uuid.UUID `json:"-"`
-	RuleType      string    `json:"ruleType"`
-	SourceCountry *string   `json:"sourceCountry"`
-	SourceCity    *string   `json:"sourceCity"`
-	TargetCountry *string   `json:"targetCountry"`
-	TargetCity    *string   `json:"targetCity"`
-	CreatedAt     time.Time `json:"createdAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	ID            int64                 `json:"id"`
+	UserID        uuid.UUID             `json:"-"`
+	RuleType      normalizationRuleType `json:"ruleType"`
+	SourceCountry *string               `json:"sourceCountry"`
+	SourceCity    *string               `json:"sourceCity"`
+	TargetCountry *string               `json:"targetCountry"`
+	TargetCity    *string               `json:"targetCity"`
+	CreatedAt     time.Time             `json:"createdAt"`
+	UpdatedAt     time.Time             `json:"updatedAt"`
 }
 
 const ruleColumns = `id, user_id, rule_type, source_country, source_city, target_country, target_city, created_at, updated_at`

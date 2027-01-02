@@ -13,23 +13,17 @@ import (
 // something is wrong.
 
 // overland is also what Dawarich takes: GeoJSON features.
+//
+//openapi:schema OverlandLocations
 type overland struct {
 	Locations []*overlandLocation `json:"locations"`
 }
 
+//openapi:schema OverlandLocationMessage
 type overlandLocation struct {
-	Type     *string `json:"type"`
-	Geometry *struct {
-		Coordinates []float64 `json:"coordinates"` // longitude, latitude
-	} `json:"geometry"`
-	Properties *struct {
-		Timestamp    *moment  `json:"timestamp"`
-		DeviceID     string   `json:"device_id"`
-		Accuracy     *float64 `json:"horizontal_accuracy"`
-		BatteryLevel float64  `json:"battery_level"` // 0 to 1
-		Speed        *float64 `json:"speed"`         // m/s
-		Altitude     *float64 `json:"altitude"`
-	} `json:"properties"`
+	Type       *string             `json:"type"`
+	Geometry   *overlandGeometry   `json:"geometry"`
+	Properties *overlandProperties `json:"properties"`
 }
 
 func (l *overlandLocation) point() Point {
@@ -49,10 +43,10 @@ func (o *overland) points() (points []Point) {
 			points = append(points, Point{Invalid: true})
 			continue
 		}
-		// What Overland leaves out counts as 0, and altitudes are whole numbers.
+		// What Overland leaves out counts as 0.
 		p.Battery = new(l.Properties.BatteryLevel * 100)
 		p.Speed = times(cmp.Or(l.Properties.Speed, new(0.0)), metersPerSecond)
-		p.Altitude = new(float64(int(*cmp.Or(l.Properties.Altitude, new(0.0)))))
+		p.Altitude = cmp.Or(l.Properties.Altitude, new(0.0))
 		points = append(points, p)
 	}
 	return points
@@ -72,19 +66,12 @@ func (o *overland) dawarichPoints() (points []Point) {
 	return points
 }
 
+//openapi:schema HomeAssistantGpsData
 type homeAssistant struct {
-	DeviceID  string  `json:"device_id"`
-	Timestamp *moment `json:"timestamp"`
-	Location  *struct {
-		Latitude  *float64 `json:"latitude"`
-		Longitude *float64 `json:"longitude"`
-		Accuracy  *float64 `json:"accuracy"`
-		Altitude  *float64 `json:"altitude"`
-		Speed     *float64 `json:"speed"` // m/s
-	} `json:"location"`
-	Battery *struct {
-		Level *int `json:"level"`
-	} `json:"battery"`
+	DeviceID  string      `json:"device_id"`
+	Timestamp *moment     `json:"timestamp"`
+	Location  *haLocation `json:"location"`
+	Battery   *haBattery  `json:"battery"`
 }
 
 func (h *homeAssistant) point() Point {
@@ -131,24 +118,10 @@ func (c *colota) point() (Point, error) {
 	return l.point("Colota", metersPerSecond)
 }
 
+//openapi:schema TraccarPositionData
 type traccar struct {
-	Position *struct {
-		DeviceID   *int64                    `json:"deviceId"`
-		Latitude   *float64                  `json:"latitude"`
-		Longitude  *float64                  `json:"longitude"`
-		Altitude   *float64                  `json:"altitude"`
-		Speed      *float64                  `json:"speed"` // knots
-		Accuracy   *float64                  `json:"accuracy"`
-		FixTime    jsontext.Value            `json:"fixTime"`
-		DeviceTime jsontext.Value            `json:"deviceTime"`
-		ServerTime jsontext.Value            `json:"serverTime"`
-		Attributes map[string]jsontext.Value `json:"attributes"`
-	} `json:"position"`
-	Device *struct {
-		ID       *int64 `json:"id"`
-		Name     string `json:"name"`
-		UniqueID string `json:"uniqueId"`
-	} `json:"device"`
+	Position *traccarPosition `json:"position"`
+	Device   *traccarDevice   `json:"device"`
 }
 
 func (t *traccar) point() Point {
@@ -217,18 +190,24 @@ func (t *traccar) routes(sources []Source) []Source {
 }
 
 // appPoints is what the mobile app sends.
+//
+//openapi:schema GpsPointsRetentionRequest
 type appPoints struct {
-	Points []*struct {
-		Timestamp   *moment `json:"timestamp"`
-		Coordinates *struct {
-			Lat *float64 `json:"lat"`
-			Lng *float64 `json:"lng"`
-		} `json:"coordinates"`
-		Accuracy *float64 `json:"accuracy"`
-		Battery  *float64 `json:"battery"`
-		Velocity *float64 `json:"velocity"` // m/s
-		Altitude *float64 `json:"altitude"`
-	} `json:"points"`
+	Points []*appPoint `json:"points" openapi:"items=GpsPointDTO"`
+}
+
+type appPoint struct {
+	Timestamp   *moment         `json:"timestamp"`
+	Coordinates *appCoordinates `json:"coordinates"`
+	Accuracy    *float64        `json:"accuracy"`
+	Battery     *float64        `json:"battery"`
+	Velocity    *float64        `json:"velocity"` // m/s
+	Altitude    *float64        `json:"altitude"`
+}
+
+type appCoordinates struct {
+	Lat *float64 `json:"lat"`
+	Lng *float64 `json:"lng"`
 }
 
 func (a *appPoints) points(device string) (points []Point) {
@@ -243,3 +222,54 @@ func (a *appPoints) points(device string) (points []Point) {
 	slices.SortStableFunc(points, func(a, b Point) int { return a.Time.Compare(b.Time) })
 	return points
 }
+
+type overlandGeometry struct {
+	Coordinates []float64 `json:"coordinates"` // longitude, latitude
+}
+
+type overlandProperties struct {
+	Timestamp    *moment  `json:"timestamp"`
+	DeviceID     string   `json:"device_id"`
+	Accuracy     *float64 `json:"horizontal_accuracy"`
+	BatteryLevel float64  `json:"battery_level"` // 0 to 1
+	Speed        *float64 `json:"speed"`         // m/s
+	Altitude     *float64 `json:"altitude"`
+}
+
+//openapi:schema HomeAssistantLocation
+type haLocation struct {
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	Accuracy  *float64 `json:"accuracy"`
+	Altitude  *float64 `json:"altitude"`
+	Speed     *float64 `json:"speed"` // m/s
+}
+
+//openapi:schema HomeAssistantBattery
+type haBattery struct {
+	Level *int `json:"level"`
+}
+
+type traccarPosition struct {
+	DeviceID  *int64   `json:"deviceId"`
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	Altitude  *float64 `json:"altitude"`
+	Speed     *float64 `json:"speed"` // knots
+	Accuracy  *float64 `json:"accuracy"`
+	// Date-time as ISO-8601 text or epoch seconds or milliseconds.
+	FixTime jsontext.Value `json:"fixTime" example:"\"2025-06-07T09:15:30.000+00:00\""`
+	// Date-time as ISO-8601 text or epoch seconds or milliseconds.
+	DeviceTime jsontext.Value `json:"deviceTime" example:"\"2025-06-07T09:15:30.000+00:00\""`
+	// Date-time as ISO-8601 text or epoch seconds or milliseconds.
+	ServerTime jsontext.Value            `json:"serverTime" example:"\"2025-06-07T09:15:30.000+00:00\""`
+	Attributes map[string]jsontext.Value `json:"attributes"`
+}
+
+type traccarDevice struct {
+	ID       *int64 `json:"id"`
+	Name     string `json:"name"`
+	UniqueID string `json:"uniqueId"`
+}
+
+type dawarich overland

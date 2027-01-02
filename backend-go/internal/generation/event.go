@@ -159,6 +159,7 @@ func (p Place) same(q Place) bool {
 	return p.Name != "" && p.Name == q.Name
 }
 
+//openapi:schema TripType
 type TripType string
 
 const (

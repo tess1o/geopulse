@@ -31,7 +31,7 @@ public class VersionResource {
     @Operation(summary = "Get the server version",
             description = "Returns the version of the running GeoPulse server.")
     public GeoPulseVersionResponse getVersion() {
-        return new GeoPulseVersionResponse(version);
+        return new GeoPulseVersionResponse(version, GeoPulseVersionResponse.BACKEND);
     }
 
     @GET

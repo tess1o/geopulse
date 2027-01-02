@@ -7,10 +7,11 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//openapi:schema ExportJobResponse
 type response struct {
 	ID        uuid.UUID        `json:"exportJobId"`
 	Format    Format           `json:"format"`
-	Status    status           `json:"status"`
+	Status    status           `json:"status" openapi:"as=string"`
 	Progress  int              `json:"progress"`
 	Message   *problem.Message `json:"progressMessage,omitzero"`
 	CreatedAt time.Time        `json:"createdAt"`
@@ -24,6 +25,7 @@ type response struct {
 	Error     *problem.Message `json:"error,omitzero"`
 }
 
+//openapi:schema SliceResponseExportJobResponse
 type slice struct {
 	Items   []response `json:"items"`
 	Page    int        `json:"page"`

@@ -56,6 +56,7 @@ func (s store) points(ctx context.Context, userID uuid.UUID, t *trip, maxAccurac
 		pg.Args{"user": userID, "start": t.Start, "end": t.end(), "most": maxAccuracy})
 }
 
+//openapi:schema MapMatchedPointDTO
 type position struct {
 	Lon float64 `json:"longitude"`
 	Lat float64 `json:"latitude"`

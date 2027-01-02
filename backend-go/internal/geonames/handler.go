@@ -8,28 +8,40 @@ import (
 )
 
 func Routes(r *web.Router, zones *Zones) {
-	r.User("GET /location-timezones/status", zones.status)
+	api := r.API("Geocoding")
+	api.User("GET /location-timezones/status", "LocationTimezoneResource_getStatus", zones.status, web.Internal)
 }
 
-func (z *Zones) status(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+//openapi:schema LocationTimezoneStatusDTO
+//openapi:about Whether location-local times are available on this server.
+type timezoneStatus struct {
+	// The feature is enabled on this server (`geopulse.timezone.location.enabled`).
+	Enabled bool `json:"enabled"`
+	// Enabled, and GeoNames cities are loaded so timezones can be resolved.
+	Available bool `json:"available"`
+	// ISO 3166-1 alpha-2 country of your profile timezone, used to tell places abroad from home. Absent when it can't be determined (for example a UTC
+	// profile timezone).
+	ProfileCountryCode string `json:"profileCountryCode,omitzero" example:"UA"`
+}
+
+// Get location timezone availability
+//
+// Whether this server can show times in the local timezone of each location: the feature is enabled and GeoNames cities are loaded.
+func (z *Zones) status(r *http.Request, userID uuid.UUID, _ web.None) (response timezoneStatus, err error) {
 	ctx := r.Context()
 	available, err := z.Available(ctx)
 	if err != nil {
-		return err
+		return response, err
 	}
-	response := struct {
-		Enabled            bool   `json:"enabled"`
-		Available          bool   `json:"available"`
-		ProfileCountryCode string `json:"profileCountryCode,omitzero"`
-	}{Enabled: z.Enabled(), Available: available}
+	response.Enabled, response.Available = z.Enabled(), available
 	if available {
 		name, err := z.store.profileTimezone(ctx, userID)
 		if err != nil {
-			return err
+			return response, err
 		}
 		if response.ProfileCountryCode, err = z.Country(ctx, name); err != nil {
-			return err
+			return response, err
 		}
 	}
-	return web.WriteJSON(w, response)
+	return response, nil
 }

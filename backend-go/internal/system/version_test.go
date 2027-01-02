@@ -59,6 +59,12 @@ func TestNewReleases(t *testing.T) {
 		b.System.Pretend(c.current, 2*time.Hour)
 		want(fmt.Sprint(c.current, " ", c.latest, " ", c.want, " fresh"), 1)
 	}
+
+	for _, path := range []string{"/system/version", "/system/version/status"} {
+		if got := testkit.JSON[M](b.Anonymous().Get(path).Want(200))["backend"]; got != "go" {
+			t.Errorf("%s: the backend is %v", path, got)
+		}
+	}
 }
 
 // Every connection works in UTC and without compiling statements, also after a transaction has ended.

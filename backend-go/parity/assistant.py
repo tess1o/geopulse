@@ -255,11 +255,12 @@ def tool(who, name, /, **arguments):
             print(f"--- {how} {who} {name} {arguments}", *(f[:400] for f in found[:6]), sep="\n    ")
 
 
-NEW_YEAR = (datetime(END.year, 1, 5, tzinfo=timezone.utc) - BEGIN).days
+YEAR = END.year if END.timetuple().tm_yday > 10 else END.year - 1  # in the first days of January the year before, which ends before finding 31 begins
+NEW_YEAR, YEAR_END = ((datetime(YEAR, *day, tzinfo=timezone.utc) - BEGIN).days for day in ((1, 5), (12, 26)))
 
 
 def days(short=False, first=-5):
-    a, b = sorted(BEGIN + timedelta(days=rnd.randrange(first, 423)) for _ in "ab")
+    a, b = sorted(BEGIN + timedelta(days=rnd.randrange(first, min(423, YEAR_END) if first == NEW_YEAR else 423)) for _ in "ab")
     if short:
         b = a + timedelta(days=rnd.choice([0, 1, 6]))
     return {"startDate": a.strftime("%Y-%m-%d"), "endDate": b.strftime("%Y-%m-%d")}

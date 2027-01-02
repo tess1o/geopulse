@@ -9,7 +9,7 @@ services:
       context: ../backend-go
       dockerfile: Dockerfile
       args:
-        VERSION: dev-go  # setup/global-setup.js knows by the ending which backend runs
+        VERSION: dev-go
 
   geopulse-backend-demo-e2e:
     image: geopulse-backend-go:e2e

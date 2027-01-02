@@ -1,5 +1,6 @@
 package org.github.tess1o.geopulse.geocoding.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,5 +25,6 @@ public class ReverseGeocodingDTO {
     private String providerName;
     private Instant createdAt;
     private Instant lastAccessedAt;
+    @JsonProperty("userSpecific")
     private boolean isUserSpecific;
 }

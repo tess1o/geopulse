@@ -240,7 +240,7 @@ func (c *cluster) card(profile *time.Location) card {
 	if h.qualifies {
 		by = h
 	}
-	out := card{Key: c.key(), Type: "PAST_WEEK", Subject: h.subject(), YearsAgo: d.yearsAgo, StartsInWeek: d.startsInWeek, First: h.first, Last: h.last,
+	out := card{Key: c.key(), Type: "PAST_WEEK", Subject: memorySubject(h.subject()), YearsAgo: d.yearsAgo, StartsInWeek: d.startsInWeek, First: h.first, Last: h.last,
 		Timezone: h.zone.String(), ZoneUnknown: h.zoneUnknown, Headline: h.headline, Address: h.address, Lead: c.leads(), HideTargets: c.hideTargets()}
 	switch by.kind {
 	case namedTrip, label:
@@ -267,7 +267,7 @@ func (c *cluster) card(profile *time.Location) card {
 	}
 	for _, p := range c.parts {
 		if p != h && (p.kind == firstCountry || p.kind == firstCity) {
-			out.Badges = append(out.Badges, badge{subjects[p.kind], p.headline})
+			out.Badges = append(out.Badges, badge{badgeType(subjects[p.kind]), p.headline})
 		}
 		if p.kind == note && (out.latest == nil || cmp.Or(p.start.Compare(out.latest.start), cmp.Compare(p.id, out.latest.id)) > 0) {
 			out.latest, out.Note = p, &noteText{p.id, p.title, p.text}
@@ -325,7 +325,7 @@ func (c *cluster) hideTargets() []hideTarget {
 				kind = strings.ToUpper(prefix)
 			}
 			if !seen[kind] && l.label != "" {
-				targets = append(targets, hideTarget{Kind: kind, SubjectKey: l.key, Label: l.label})
+				targets = append(targets, hideTarget{Kind: ruleKind(kind), SubjectKey: l.key, Label: l.label})
 			}
 			seen[kind] = true
 		}

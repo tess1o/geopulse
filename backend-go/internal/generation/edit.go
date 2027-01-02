@@ -80,10 +80,12 @@ func (k EditKind) target() (kind Kind, any bool) {
 }
 
 // Payload holds the new values. Which fields are set depends on the kind.
+//
+//openapi:schema CorrectionPayload
+//openapi:opaque object
 type Payload struct {
 	Type string `json:"payloadType,omitzero"`
 
-	// SET_PLACE and FORCE_STAY
 	PlaceRef
 	LocationNameCustom  bool    `json:"locationNameCustom,omitzero"` // a name for this visit only
 	VisitName           *string `json:"visitName,omitzero"`          // also SET_VISIT_NAME
@@ -91,13 +93,11 @@ type Payload struct {
 	Explanation         string  `json:"explanation,omitzero"`
 	CarveExplanation    string  `json:"carveExplanation,omitzero"`
 
-	// FORCE_STAY and FORCE_TRIP
 	ActivityCorrection bool   `json:"activityCorrection,omitzero"`
 	Reconstruction     bool   `json:"reconstruction,omitzero"`
 	TripID             *int64 `json:"tripId,omitzero"` // a planned trip
 
-	// FORCE_TRIP; the movement type is also for SET_MOVEMENT_TYPE and the waypoints for SET_ROUTE
-	MovementType      TripType   `json:"movementType,omitzero"`
+	MovementType      TripType   `json:"movementType,omitzero" openapi:"as=string"`
 	DistanceMeters    *int64     `json:"distanceMeters,omitzero"`
 	Waypoints         []Waypoint `json:"waypoints,omitzero"`
 	StartFavoriteID   *int64     `json:"startFavoriteId,omitzero"`
@@ -111,14 +111,12 @@ type Payload struct {
 	EndLongitude      *float64   `json:"endLongitude,omitzero"`
 	EndLocationName   *string    `json:"endLocationName,omitzero"`
 
-	// SET_TIMES
 	Start Micros `json:"start,omitzero"`
 	End   Micros `json:"end,omitzero"`
 
 	Direction  string `json:"direction,omitzero"`  // MERGE: PREVIOUS or NEXT
 	Resolution string `json:"resolution,omitzero"` // REMOVE_EVENT: what takes its time
 
-	// SPLIT_STAY
 	SplitAt           Micros   `json:"splitAt,omitzero"`
 	RightLocationName *string  `json:"rightLocationName,omitzero"`
 	RightLatitude     *float64 `json:"rightLatitude,omitzero"`
@@ -134,6 +132,8 @@ func (p *Payload) UnmarshalJSONFrom(d *jsontext.Decoder) error {
 }
 
 // PlaceRef is a favorite, a known address or only a coordinate, with the name to show.
+//
+//openapi:schema Place1
 type PlaceRef struct {
 	LocationName *string  `json:"locationName,omitzero"`
 	Latitude     *float64 `json:"latitude,omitzero"`
@@ -160,25 +160,38 @@ func (p *Payload) SetEndPlace(r PlaceRef) {
 		r.LocationName, r.Latitude, r.Longitude, r.FavoriteID, r.GeocodingID
 }
 
+// EventType is what a part of the timeline is.
+//
+//openapi:schema TimelineEventType
+type EventType string
+
+const (
+	stayEvent EventType = "STAY"
+	tripEvent EventType = "TRIP"
+	gapEvent  EventType = "DATA_GAP"
+)
+
 // BeforeValues is what the event looked like when it was edited, for the history. It also remembers which edits belong
 // together: those this one was made on top of, and those that were undone with it.
+//
+//openapi:schema BeforeValues
 type BeforeValues struct {
-	Type                   string   `json:"type,omitzero"` // STAY, TRIP or DATA_GAP
-	Start                  Micros   `json:"start,omitzero"`
-	End                    Micros   `json:"end,omitzero"`
-	VisitName              *string  `json:"visitName,omitzero"`
-	LocationName           *string  `json:"locationName,omitzero"`
-	FavoriteID             *int64   `json:"favoriteId,omitzero"`
-	GeocodingID            *int64   `json:"geocodingId,omitzero"`
-	Latitude               *float64 `json:"latitude,omitzero"`
-	Longitude              *float64 `json:"longitude,omitzero"`
-	MovementType           TripType `json:"movementType,omitzero"`
-	StartLatitude          *float64 `json:"startLatitude,omitzero"`
-	StartLongitude         *float64 `json:"startLongitude,omitzero"`
-	EndLatitude            *float64 `json:"endLatitude,omitzero"`
-	EndLongitude           *float64 `json:"endLongitude,omitzero"`
-	PrerequisiteSequences  []int64  `json:"prerequisiteSequences,omitzero"`
-	CascadeUndoneSequences []int64  `json:"cascadeUndoneSequences,omitzero"`
+	Type                   EventType `json:"type,omitzero"`
+	Start                  Micros    `json:"start,omitzero"`
+	End                    Micros    `json:"end,omitzero"`
+	VisitName              *string   `json:"visitName,omitzero"`
+	LocationName           *string   `json:"locationName,omitzero"`
+	FavoriteID             *int64    `json:"favoriteId,omitzero"`
+	GeocodingID            *int64    `json:"geocodingId,omitzero"`
+	Latitude               *float64  `json:"latitude,omitzero"`
+	Longitude              *float64  `json:"longitude,omitzero"`
+	MovementType           TripType  `json:"movementType,omitzero" openapi:"as=TripType"`
+	StartLatitude          *float64  `json:"startLatitude,omitzero"`
+	StartLongitude         *float64  `json:"startLongitude,omitzero"`
+	EndLatitude            *float64  `json:"endLatitude,omitzero"`
+	EndLongitude           *float64  `json:"endLongitude,omitzero"`
+	PrerequisiteSequences  []int64   `json:"prerequisiteSequences,omitzero"`
+	CascadeUndoneSequences []int64   `json:"cascadeUndoneSequences,omitzero"`
 }
 
 func (b *BeforeValues) UnmarshalJSONFrom(d *jsontext.Decoder) error {
@@ -199,11 +212,11 @@ func (e *Edit) sourceKind() (Kind, bool) {
 	b := e.BeforeValues
 	switch {
 	case b == nil:
-	case b.Type == Stay.String():
+	case string(b.Type) == Stay.String():
 		return Stay, true
-	case b.Type == Trip.String():
+	case string(b.Type) == Trip.String():
 		return Trip, true
-	case b.Type == Gap.String():
+	case string(b.Type) == Gap.String():
 		return Gap, true
 	case b.MovementType != "": // old rows have no type
 		return Trip, true
@@ -214,6 +227,8 @@ func (e *Edit) sourceKind() (Kind, bool) {
 }
 
 // The Java backend stored times in JSON as seconds, and its API sends them as text; both are read.
+
+func (Micros) SchemaOf() any { return time.Time{} }
 
 func (m Micros) MarshalJSON() ([]byte, error) { return json.Marshal(m.Time()) }
 
@@ -245,9 +260,11 @@ func (m *Micros) UnmarshalJSON(data []byte) error {
 }
 
 // Waypoint is a point of a route the user drew.
+//
+//openapi:schema TripReconstructionWaypointDto
 type Waypoint struct {
-	Latitude  *float64 `json:"latitude"`
-	Longitude *float64 `json:"longitude"`
+	Latitude  *float64 `json:"latitude" example:"49.8397" openapi:"required"`
+	Longitude *float64 `json:"longitude" example:"24.0297" openapi:"required"`
 }
 
 func waypoint(lat, lon float64) Waypoint { return Waypoint{&lat, &lon} }

@@ -87,6 +87,13 @@ echo ""
 # Step 3: Generate OpenAPI specs
 echo -e "${GREEN}📘 Step 3/5: Generating OpenAPI specifications...${NC}"
 make openapi
+# The published schema is made by Java. That of the Go backend must be the same
+if ! make --no-print-directory -C backend-go openapi-check; then
+  echo -e "${RED}❌ Error: The OpenAPI schemas of the Java and the Go backend differ${NC}"
+  echo "Change the one that is wrong. Nothing was committed yet; 'git restore .' undoes the changes of this script."
+  exit 1
+fi
+echo -e "${GREEN}✅ The Java and the Go backend have the same OpenAPI schema${NC}"
 echo ""
 
 # Step 4: Commit changes

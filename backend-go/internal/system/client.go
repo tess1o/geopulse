@@ -53,7 +53,7 @@ func fetchLatest(ctx context.Context, v settings.Values) (*latestRelease, error)
 	return &latestRelease{strings.TrimPrefix(strings.ToLower(release.TagName), "v"), cmp.Or(release.HTMLURL, v.String("system.version-check.release-url")), release.PublishedAt, time.Now()}, nil
 }
 
-// tested is what came out of asking a server.
+//openapi:schema PanoramaxTestResponse
 type tested struct {
 	Success  bool    `json:"success"`
 	Endpoint string  `json:"endpoint"`

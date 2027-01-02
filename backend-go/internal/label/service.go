@@ -10,6 +10,7 @@ import (
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 )
 
+//openapi:schema TimelineLabelDto
 type Label struct {
 	ID           int64      `json:"id"`
 	UserID       uuid.UUID  `json:"userId"`

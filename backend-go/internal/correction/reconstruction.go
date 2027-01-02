@@ -13,21 +13,24 @@ import (
 // The page of a planned trip lets users enter what they did when nothing was recorded. That makes the same corrections as filling a time of the timeline; only the
 // requests and answers look different.
 
+//openapi:schema TripReconstructionRequestDto
 type reconstructionRequest struct {
-	TripID          *int64     `json:"tripId"`
-	Segments        []*segment `json:"segments"`
+	TripID   *int64     `json:"tripId" example:"7"`
+	Segments []*segment `json:"segments"`
+	// Correction group to replace, from a preview warning
 	ReplacesGroupID *uuid.UUID `json:"replacesGroupId"`
 	PreviewToken    *string    `json:"previewToken"`
 }
 
+//openapi:schema TripReconstructionSegmentDto
 type segment struct {
-	SegmentType  string                `json:"segmentType"`
-	StartTime    Micros                `json:"startTime"`
-	EndTime      Micros                `json:"endTime"`
-	LocationName *string               `json:"locationName"`
-	Latitude     *float64              `json:"latitude"`
-	Longitude    *float64              `json:"longitude"`
-	MovementType *string               `json:"movementType"`
+	SegmentType  string                `json:"segmentType" example:"TRIP" openapi:"required"`
+	StartTime    Micros                `json:"startTime" example:"2025-06-01T09:00:00Z" openapi:"required"`
+	EndTime      Micros                `json:"endTime" example:"2025-06-01T11:30:00Z" openapi:"required"`
+	LocationName *string               `json:"locationName" example:"Train to Lviv"`
+	Latitude     *float64              `json:"latitude" example:"49.8397"`
+	Longitude    *float64              `json:"longitude" example:"24.0297"`
+	MovementType *string               `json:"movementType" example:"TRAIN"`
 	Waypoints    []generation.Waypoint `json:"waypoints"` // with both ends
 }
 
@@ -74,7 +77,7 @@ func (q *reconstructionRequest) request() (*request, error) {
 		a := activity{SegmentType: strings.ToUpper(strings.TrimSpace(s.SegmentType)), StartTime: s.StartTime, EndTime: s.EndTime, Reconstruction: true}
 		switch {
 		case a.SegmentType == "STAY" && s.Latitude != nil && s.Longitude != nil:
-			a.Place = Place{Latitude: s.Latitude, Longitude: s.Longitude}
+			a.Latitude, a.Longitude = s.Latitude, s.Longitude
 			if name := blank(s.LocationName); name != nil {
 				a.LocationName = new(strings.TrimSpace(*name))
 			}
@@ -88,7 +91,7 @@ func (q *reconstructionRequest) request() (*request, error) {
 			}
 			first, last := s.Waypoints[0], s.Waypoints[len(s.Waypoints)-1]
 			a.MovementType, a.Waypoints = &kind, s.Waypoints[1:len(s.Waypoints)-1]
-			a.StartPlace, a.EndPlace = &Place{Latitude: first.Latitude, Longitude: first.Longitude}, &Place{Latitude: last.Latitude, Longitude: last.Longitude}
+			a.StartPlace, a.EndPlace = &position{Latitude: first.Latitude, Longitude: first.Longitude}, &position{Latitude: last.Latitude, Longitude: last.Longitude}
 		default:
 			return nil, errReconstruction()
 		}

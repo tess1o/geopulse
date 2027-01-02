@@ -146,16 +146,17 @@ func TestReplayOfAJourneyThatGoesOn(t *testing.T) {
 	f.stay(home, moment(40*day), 37*day)
 	f.trip(home, hotel, moment(3*day), 540_000, time.Hour, "CAR")
 	f.stay(hotel, moment(3*day-time.Hour), 4*day)
-	for _, year := range []int{now.Year(), now.Add(-3 * day).Year()} {
-		_, chapters := f.chapters(strings.Replace(replay2026, "2026", strconv.Itoa(year), 1))
-		for _, c := range chapters {
-			if end := fields(c, "endTime"); !strings.HasSuffix(end, "Z") {
-				t.Errorf("a chapter ends at %s", end)
-			}
-		}
-		if len(chapters) == 0 {
-			t.Errorf("no chapters in %d", year)
-		}
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	year := now.Add(-3 * day).In(kyiv).Year() // in which it began, which is the last one in the first days of January
+	_, chapters := f.chapters(strings.Replace(replay2026, "2026", strconv.Itoa(year), 1))
+	if len(chapters) != 1 {
+		t.Fatalf("%d chapters in %d, want the journey", len(chapters), year)
+	}
+	if end := fields(chapters[0], "endTime"); !strings.HasSuffix(end, "Z") {
+		t.Errorf("the journey ends at %s", end)
 	}
 }
 

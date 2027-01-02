@@ -17,112 +17,105 @@ import (
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /gps/points", h.page)
-	r.User("GET /gps/points/path", h.path)
-	r.User("GET /gps/points/map", h.dots)
-	r.User("GET /gps/points/latest", h.latest)
-	r.User("GET /gps/points/status", h.status)
-	r.User("GET /gps/points/summary", h.summary)
-	r.User("GET /gps/points/exports", h.export)
-	r.User("GET /gps/points/{id}/location", h.place)
-	r.User("PUT /gps/points/{id}", h.update)
-	r.User("PUT /gps/points/bulk", h.updateSeveral)
-	r.User("DELETE /gps/points", h.deleteEverything)
-	r.User("DELETE /gps/points/{id}", h.delete)
-	r.User("POST /gps/points/bulk", h.deleteSeveral)
-	r.User("DELETE /gps/points/sources/{type}", h.deleteOfSource)
+	h, api := handler{service}, r.API("GPS Points")
+	api.User("GET /gps/points", "GpsPointResource_getGpsPoints", h.page)
+	api.User("GET /gps/points/path", "GpsPointResource_getGpsPointPath", h.path)
+	api.User("GET /gps/points/map", "GpsPointResource_getRawGpsMapPoints", h.dots, web.Internal)
+	api.User("GET /gps/points/latest", "GpsPointResource_getLastKnownPosition", h.latest)
+	api.User("GET /gps/points/status", "GpsPointResource_getGpsStatus", h.status)
+	api.User("GET /gps/points/summary", "GpsPointResource_getGpsPointSummary", h.summary)
+	api.User("GET /gps/points/exports", "GpsPointResource_exportGpsPoints", h.export, web.SendsText("text/csv"))
+	api.User("GET /gps/points/{pointId}/location", "GpsPointResource_resolveRawGpsPointLocation", h.place)
+	api.User("PUT /gps/points/{pointId}", "GpsPointResource_updateGpsPoint", h.update)
+	api.User("PUT /gps/points/bulk", "GpsPointResource_updateGpsPoints", h.updateSeveral)
+	api.User("DELETE /gps/points", "GpsPointResource_deleteAllGpsData", h.deleteEverything)
+	api.User("DELETE /gps/points/{pointId}", "GpsPointResource_deleteGpsPoint", h.delete)
+	api.User("POST /gps/points/bulk", "GpsPointResource_deleteGpsPoints", h.deleteSeveral)
+	api.User("DELETE /gps/points/sources/{sourceType}", "GpsPointResource_deleteGpsPointsBySource", h.deleteOfSource)
 }
 
-func (h handler) path(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	from, to, err := period(r)
+// Get the GPS path
+//
+// Returns the GPS points of a time range as a path for drawing on a map, split into segments wherever there is a gap longer than the data-gap threshold
+// from the timeline preferences. By default the path is simplified when path simplification is enabled in the timeline preferences.
+func (h handler) path(r *http.Request, userID uuid.UUID, q pathRequest) (*Path, error) {
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	simplified := r.URL.Query().Get("simplify")
-	path, err := h.Path(r.Context(), userID, from, to, simplified == "" || strings.EqualFold(simplified, "true"))
+	path, err := h.Path(r.Context(), userID, from, to, q.Simplify)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return web.WriteJSON(w, path)
+	return path, nil
 }
 
-func (h handler) dots(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+// Get raw points for the map
+//
+// Returns individual GPS points of a time range for showing on a map, up to `limit` points. The response says how many points match in total and whether
+// the result was cut off.
+func (h handler) dots(r *http.Request, userID uuid.UUID, q dotsRequest) (dotsResponse, error) {
 	const most = 25_000
-	limit := 10_000
-	if err := web.Int(r, "limit", &limit); err != nil {
-		return err
-	}
+	limit := q.Limit
 	if limit < 1 || limit > most {
-		return badLimit(most)
+		return dotsResponse{}, badLimit(most)
 	}
-	from, to, err := period(r)
+	from, to, err := q.period()
 	if err != nil {
-		return err
+		return dotsResponse{}, err
 	}
 	cfg, err := h.configs.ForUser(r.Context(), userID)
 	if err != nil {
-		return err
+		return dotsResponse{}, err
 	}
 	points, total, err := store{h.db}.dots(r.Context(), userID, from, to, cfg.MaxAccuracy(), limit)
 	if err != nil {
-		return err
+		return dotsResponse{}, err
 	}
-	return web.WriteJSON(w, struct {
-		Points        []MapPoint `json:"points"`
-		TotalCount    int64      `json:"totalCount"`
-		ReturnedCount int        `json:"returnedCount"`
-		Limit         int        `json:"limit"`
-		Limited       bool       `json:"limited"`
-	}{points, total, len(points), limit, total > int64(len(points))})
+	return dotsResponse{points, total, len(points), limit, total > int64(len(points))}, nil
 }
 
-func (h handler) latest(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	p, err := h.Latest(r.Context(), userID)
-	if err != nil {
-		return err
-	}
-	if p == nil { // clients of the Java backend get an empty answer
-		w.WriteHeader(http.StatusOK)
-		return nil
-	}
-	return web.WriteJSON(w, p)
+// Get the last known position
+//
+// Returns the most recent GPS point of the signed-in user, or an empty body when there are no points.
+//
+//openapi:answer Last known GPS position
+func (h handler) latest(r *http.Request, userID uuid.UUID, _ web.None) (web.OrEmpty[Point], error) {
+	point, err := h.Latest(r.Context(), userID)
+	return web.OrEmpty[Point]{Value: point}, err
 }
 
-func (h handler) status(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+// Get GPS data freshness
+//
+// Returns when the most recent GPS point was recorded and received, how old it is, its source and device, and the total number of points. Useful for
+// checking that a tracker is still sending data.
+func (h handler) status(r *http.Request, userID uuid.UUID, _ web.None) (statusResponse, error) {
 	now := time.Now().UTC()
 	s, err := store{h.db}.status(r.Context(), userID)
 	if err != nil {
-		return err
+		return statusResponse{}, err
 	}
-	response := struct {
-		GeneratedAt    time.Time  `json:"generatedAt"`
-		HasGpsData     bool       `json:"hasGpsData"`
-		Timestamp      *time.Time `json:"latestGpsPointTimestamp"`
-		EpochSeconds   *int64     `json:"latestGpsPointEpochSeconds"`
-		AgeSeconds     *int64     `json:"latestGpsPointAgeSeconds"`
-		AgeMinutes     *int64     `json:"latestGpsPointAgeMinutes"`
-		ReceivedAt     *time.Time `json:"latestGpsPointReceivedAt"`
-		SourceType     *string    `json:"latestSourceType"`
-		DeviceID       *string    `json:"latestDeviceId"`
-		TotalGpsPoints int64      `json:"totalGpsPoints"`
-	}{GeneratedAt: now, HasGpsData: s.Total > 0, Timestamp: s.Timestamp, ReceivedAt: s.ReceivedAt, SourceType: s.SourceType, DeviceID: s.DeviceID, TotalGpsPoints: s.Total}
+	response := statusResponse{GeneratedAt: now, HasGpsData: s.Total > 0, Timestamp: s.Timestamp, ReceivedAt: s.ReceivedAt, SourceType: s.SourceType, DeviceID: s.DeviceID, TotalGpsPoints: s.Total}
 	if s.Timestamp != nil {
 		age := now.Sub(*s.Timestamp)
 		response.EpochSeconds, response.AgeSeconds, response.AgeMinutes = new(s.Timestamp.Unix()), new(int64(age/time.Second)), new(int64(age/time.Minute))
 	}
-	return web.WriteJSON(w, response)
+	return response, nil
 }
 
-func (h handler) summary(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	f, err := readFilter(r)
+// Get GPS point counts
+//
+// Returns the total number of GPS points, points recorded today (in the user's timezone), and the first and last point times. When filters are given,
+// also returns the number of points that match them.
+func (h handler) summary(r *http.Request, userID uuid.UUID, q filterRequest) (*Summary, error) {
+	f, err := q.filter()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	st := store{h.db}
 	name, err := st.timezone(r.Context(), userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	location, err := zone.Load(name)
 	if err != nil {
@@ -132,152 +125,142 @@ func (h handler) summary(w http.ResponseWriter, r *http.Request, userID uuid.UUI
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
 	summary, err := st.summary(r.Context(), userID, today, today.AddDate(0, 0, 1))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if f.narrows() {
 		count, err := st.count(r.Context(), userID, f)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		summary.FilteredPoints = &count
 	}
-	return web.WriteJSON(w, summary)
+	return summary, nil
 }
 
-func (h handler) page(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	q, err := readPage(r)
+// List GPS points
+//
+// Returns GPS points one page at a time, with optional filters and sorting.
+func (h handler) page(r *http.Request, userID uuid.UUID, in pageRequest) (pageResponse, error) {
+	q, err := in.search()
 	if err != nil {
-		return err
+		return pageResponse{}, err
 	}
-	includeZones := strings.EqualFold(r.URL.Query().Get("includeLocationTimezones"), "true")
+	includeZones := in.IncludeZones
 	points, total, err := h.Page(r.Context(), userID, q.Filter, q.Order, q.page-1, q.size, includeZones)
 	if err != nil {
-		return err
+		return pageResponse{}, err
 	}
-	return web.WriteJSON(w, struct {
-		Items         []Point `json:"items"`
-		Page          int     `json:"page"`
-		Size          int     `json:"size"`
-		TotalElements int64   `json:"totalElements"`
-		TotalPages    int64   `json:"totalPages"`
-	}{points, q.page, q.size, total, (total + int64(q.size) - 1) / int64(q.size)})
+	return pageResponse{points, q.page, q.size, total, (total + int64(q.size) - 1) / int64(q.size)}, nil
 }
 
-func (h handler) export(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	f, err := readFilter(r)
+// Export GPS points as CSV
+//
+// Streams the GPS points that match the filters as a CSV file download. Pass `ids` to export only specific points.
+//
+//openapi:answer GPS points CSV export
+func (h handler) export(r *http.Request, userID uuid.UUID, q csvRequest) (web.Raw, error) {
+	f, err := q.filter()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if f.IDs, err = readIDs(r); err != nil {
-		return err
+	if f.IDs, err = readIDs(q.IDs); err != nil {
+		return nil, err
 	}
 	name := "all"
-	if from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to"); from != "" && to != "" {
+	if from, to := q.From, q.To; from != "" && to != "" {
 		name = strings.NewReplacer(`"`, "", `\`, "").Replace(from + "_" + to)
 	}
-	return web.WriteFile(w, "gps-points-export-"+name+".csv", "text/csv; charset=utf-8", func(out io.Writer) error {
-		return h.WriteCSV(web.WithoutTimeout(r), out, userID, f)
-	})
+	return func(w http.ResponseWriter) error {
+		return web.WriteFile(w, "gps-points-export-"+name+".csv", "text/csv; charset=utf-8", func(out io.Writer) error {
+			return h.WriteCSV(web.WithoutTimeout(r), out, userID, f)
+		})
+	}, nil
 }
 
-func (h handler) place(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+// Resolve the place of a GPS point
+//
+// Returns the place name for a GPS point: the favorite it falls into or its reverse-geocoded address, with the ID of the matching favorite or geocoding
+// result.
+func (h handler) place(r *http.Request, userID uuid.UUID, q placeRequest) (*Place, error) {
+	place, err := h.Place(r.Context(), userID, q.ID, q.IncludeZones)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	includeZone := strings.EqualFold(r.URL.Query().Get("includeLocationTimezones"), "true")
-	place, err := h.Place(r.Context(), userID, id, includeZone)
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, place)
+	return place, nil
 }
 
-func (h handler) update(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+// Update a GPS point
+//
+// Corrects the coordinates or other fields of a GPS point. Timeline regeneration from the point's time, and a coverage update of the affected months
+// when coverage is enabled, are scheduled in the background; the response says what was scheduled.
+func (h handler) update(r *http.Request, userID uuid.UUID, q pointEdit) (editResponse, error) {
+	points, refresh, err := h.Update(r.Context(), userID, []Edit{q.Body.edit(q.ID)})
 	if err != nil {
-		return err
+		return editResponse{}, err
 	}
-	var q editRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
-	points, refresh, err := h.Update(r.Context(), userID, []Edit{q.edit(id)})
-	if err != nil {
-		return err
-	}
-	return web.WriteJSON(w, struct {
-		Point Point `json:"point"`
-		Refresh
-	}{points[0], refresh})
+	return editResponse{points[0], refresh}, nil
 }
 
-func (h handler) updateSeveral(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q editsRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
+// Update several GPS points
+//
+// Applies corrections to several GPS points in one transaction (at most 1000, each point once). Like single edits, schedules one timeline regeneration
+// from the earliest edited point, and a coverage update, in the background.
+func (h handler) updateSeveral(r *http.Request, userID uuid.UUID, q editsRequest) (bulkEditResponse, error) {
 	edits := make([]Edit, len(q.Edits))
 	for i := range q.Edits {
 		edits[i] = q.Edits[i].edit(*q.Edits[i].ID)
 	}
 	points, refresh, err := h.Update(r.Context(), userID, edits)
 	if err != nil {
-		return err
+		return bulkEditResponse{}, err
 	}
-	return web.WriteJSON(w, struct {
-		UpdatedCount int `json:"updatedCount"`
-		Refresh
-	}{len(points), refresh})
+	return bulkEditResponse{len(points), refresh}, nil
 }
 
-func (h handler) delete(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	id, err := web.PathID(r, "id")
+// Delete a GPS point
+//
+// Deletes a GPS point. Timeline regeneration from the point's time, and a coverage update of the affected months when coverage is enabled, are scheduled
+// in the background; the response says what was scheduled.
+func (h handler) delete(r *http.Request, userID uuid.UUID, q pointID) (deleteResponse, error) {
+	refresh, err := h.Delete(r.Context(), userID, q.ID)
 	if err != nil {
-		return err
+		return deleteResponse{}, err
 	}
-	refresh, err := h.Delete(r.Context(), userID, id)
-	if err != nil {
-		return err
-	}
-	return writeDeleted(w, 1, refresh)
+	return deleteResponse{1, refresh}, nil
 }
 
-func (h handler) deleteSeveral(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	var q deleteRequest
-	if err := web.ReadJSON(w, r, &q); err != nil {
-		return err
-	}
+// Delete several GPS points
+//
+// Deletes the GPS points with the given IDs. Like single deletion, schedules timeline regeneration from the earliest deleted point and a coverage update
+// in the background.
+func (h handler) deleteSeveral(r *http.Request, userID uuid.UUID, q deleteRequest) (deleteResponse, error) {
 	count, refresh, err := h.DeleteAll(r.Context(), userID, q.ids())
 	if err != nil {
-		return err
+		return deleteResponse{}, err
 	}
-	return writeDeleted(w, count, refresh)
+	return deleteResponse{count, refresh}, nil
 }
 
-func (h handler) deleteOfSource(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	kind := strings.ToUpper(r.PathValue("type"))
+// Delete the GPS points of one source
+//
+// Deletes every GPS point of the signed-in user that came from the given source, for example `IMMICH` to remove what Immich photo imports added. Like
+// other deletions, schedules timeline regeneration from the earliest deleted point and a coverage rebuild in the background.
+func (h handler) deleteOfSource(r *http.Request, userID uuid.UUID, q sourceRequest) (deleteResponse, error) {
+	kind := strings.ToUpper(q.Type)
 	if !gpssource.IsType(kind) {
-		return problem.BadRequest("INVALID_GPS_SOURCE", "Unknown GPS source type: "+r.PathValue("type"))
+		return deleteResponse{}, problem.BadRequest("INVALID_GPS_SOURCE", "Unknown GPS source type: "+q.Type)
 	}
 	count, refresh, err := h.DeleteOfSource(r.Context(), userID, kind)
-	if err != nil {
-		return err
-	}
-	return writeDeleted(w, count, refresh)
+	return deleteResponse{count, refresh}, err
 }
 
-func writeDeleted(w http.ResponseWriter, count int, refresh Refresh) error {
-	return web.WriteJSON(w, struct {
-		DeletedCount int `json:"deletedCount"`
-		Refresh
-	}{count, refresh})
-}
-
-func (h handler) deleteEverything(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
+// Delete all GPS data
+//
+// Permanently deletes all GPS points of the signed-in user together with the generated timeline (stays, trips, and data gaps). This cannot be undone.
+func (h handler) deleteEverything(r *http.Request, userID uuid.UUID, _ web.None) (web.None, error) {
 	if err := h.DeleteEverything(r.Context(), userID); err != nil {
-		return err
+		return web.None{}, err
 	}
 	slog.Info("all points deleted", "user", userID)
-	return web.NoContent(w)
+	return web.None{}, nil
 }

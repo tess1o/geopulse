@@ -12,7 +12,7 @@ public class InvitationRegisterRequest {
     @Email(message = "Invalid email format")
     @NotBlank(message = "Email is required")
     @Size(max = 254)
-    @Schema(examples = "jane@example.com")
+    @Schema(examples = "jane@example.com", format = "email")
     private String email;
 
     @NotBlank(message = "Password is required")

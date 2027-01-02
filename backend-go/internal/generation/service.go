@@ -260,7 +260,7 @@ func metricTrigger(job *follower) string {
 	case job.job.Type == fullRebuild || job.job.Type == partialRebuild:
 		return "manual"
 	}
-	return strings.ToLower(job.job.Type)
+	return strings.ToLower(string(job.job.Type))
 }
 
 func (t *Session) stage(begun time.Time, name string, err error) {

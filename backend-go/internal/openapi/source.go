@@ -30,7 +30,10 @@ type pkg struct {
 }
 
 type declaredType struct {
-	schema string            // its name in the document, or ""
+	schema string            // its name in the document, or "", or - for none
+	about  string            // directive about: its description
+	opaque string            // directive opaque: "object" or "map" when the document does not say what is in it
+	same   string            // the type of this package it is made from
 	fields map[string]string // comments
 }
 
@@ -95,7 +98,10 @@ func (p *pkg) add(d ast.Decl) {
 			if doc == nil {
 				doc = d.(*ast.GenDecl).Doc
 			}
-			t := &declaredType{schema: directive("schema", comment(doc)), fields: map[string]string{}}
+			t := &declaredType{schema: directive("schema", comment(doc)), about: directive("about", comment(doc)), opaque: directive("opaque", comment(doc)), fields: map[string]string{}}
+			if of, ok := spec.Type.(*ast.Ident); ok {
+				t.same = of.Name
+			}
 			p.types[spec.Name.Name] = t
 			if s, ok := spec.Type.(*ast.StructType); ok {
 				for _, field := range s.Fields.List {
@@ -186,6 +192,9 @@ func (s *source) typeOf(t reflect.Type) (*declaredType, *pkg, error) {
 	}
 	name, _, _ := strings.Cut(t.Name(), "[")
 	if d := p.types[name]; d != nil {
+		if same := p.types[d.same]; same != nil { // "type A B" has the fields and constants of B
+			d = &declaredType{schema: d.schema, about: d.about, opaque: d.opaque, fields: same.fields}
+		}
 		return d, p, nil
 	}
 	return nil, nil, fmt.Errorf("%s is not declared at the top of its package", t)

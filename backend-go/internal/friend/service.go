@@ -28,7 +28,7 @@ type Service struct {
 
 func NewService(db *pg.Pool, users Users, places Places) *Service { return &Service{db, users, places} }
 
-// Friend is what a user sees of somebody else.
+//openapi:schema FriendInfoDTO
 type Friend struct {
 	UserID                        uuid.UUID  `json:"userId"`
 	FriendID                      uuid.UUID  `json:"friendId"`
@@ -37,12 +37,12 @@ type Friend struct {
 	LastLatitude                  *float64   `json:"lastLatitude"`
 	FullName                      string     `json:"fullName"`
 	Email                         string     `json:"email"`
-	LastSeen                      *time.Time `json:"lastSeen"`
+	LastSeen                      *time.Time `json:"lastSeen" openapi:"as=string"`
 	LastBattery                   *float64   `json:"lastBattery"`
 	LastAccuracy                  *float64   `json:"lastAccuracy"`
 	LastLocation                  string     `json:"lastLocation" db:"-"`
 	LatestActivityType            *string    `json:"latestActivityType"` // STAY or TRIP
-	LatestActivityDurationSeconds int64      `json:"latestActivityDurationSeconds"`
+	LatestActivityDurationSeconds int64      `json:"latestActivityDurationSeconds" openapi:"format=int32"`
 	FriendSharesLiveLocation      bool       `json:"friendSharesLiveLocation"`
 	FriendSharesTimeline          bool       `json:"friendSharesTimeline"`
 }
@@ -95,7 +95,7 @@ func (s *Service) Location(ctx context.Context, userID, friendID uuid.UUID) (*Po
 	return p, err
 }
 
-// Permissions are what a user lets a friend see.
+//openapi:schema UserFriendPermissionDTO
 type Permissions struct {
 	UserID            uuid.UUID `json:"userId"`
 	FriendID          uuid.UUID `json:"friendId"`

@@ -46,7 +46,7 @@ type exif struct {
 	Rating    *int     `json:"rating"`
 }
 
-// Album is one of the user's. Searches for albums need Immich 1.135.
+//openapi:schema ImmichAlbum
 type Album struct {
 	ID     string  `json:"id"`
 	Name   *string `json:"albumName"`

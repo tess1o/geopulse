@@ -7,6 +7,8 @@ import (
 )
 
 // event is a stay, trip or gap in the comparison of two timelines.
+//
+//openapi:schema Event
 type event struct {
 	Type        string         `json:"type"`
 	Start       time.Time      `json:"start"`
@@ -16,6 +18,7 @@ type event struct {
 	Explanation map[string]any `json:"explanation"`
 }
 
+//openapi:schema DebugTimelineComparison
 type comparison struct {
 	Available bool          `json:"available"`
 	Matches   bool          `json:"matches"`
@@ -28,6 +31,7 @@ type comparison struct {
 	Rows      []comparedRow `json:"rows"`
 }
 
+//openapi:schema Row
 type comparedRow struct {
 	Status   string `json:"status"`
 	Expected *event `json:"expected"`

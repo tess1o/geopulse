@@ -62,13 +62,17 @@ func patch(current, changes map[string]any) map[string]any {
 	return merged
 }
 
-// DisplaySettings are how a user sees the timeline on the map.
+type displayPreferences map[string]any
+
+func (displayPreferences) SchemaOf() any { return displayRequest{} }
+
+//openapi:schema TimelineDisplaySettings
 type DisplaySettings struct {
-	Preferences  map[string]any `json:"preferences"`
-	Capabilities capabilities   `json:"capabilities"`
+	Preferences  displayPreferences `json:"preferences"`
+	Capabilities capabilities       `json:"capabilities"`
 }
 
-// capabilities are optional features an administrator has enabled.
+//openapi:schema TimelineDisplayCapabilities
 type capabilities struct {
 	MapMatchingAvailable bool    `json:"mapMatchingAvailable"`
 	PanoramaxAvailable   bool    `json:"panoramaxAvailable"`

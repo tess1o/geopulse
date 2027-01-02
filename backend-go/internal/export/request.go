@@ -1,10 +1,12 @@
 package export
 
 import (
+	"net/http"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 	"github.com/tess1o/geopulse/backend-go/internal/web"
@@ -22,13 +24,66 @@ func (l *ownTracksLayout) UnmarshalText(text []byte) error {
 	return web.OneOf(l, text, ocat, array)
 }
 
+type jobID struct{ ID uuid.UUID }
+
+func (q *jobID) Read(p *web.Parameters) { p.Path("exportJobId", &q.ID, "Export job ID.") }
+
+type tripID struct{ ID int64 }
+
+func (q *tripID) Read(p *web.Parameters) {
+	p.Path("tripId", &q.ID, "Timeline trip ID, as returned by the timeline endpoints.")
+}
+
+type stayID struct{ ID int64 }
+
+func (q *stayID) Read(p *web.Parameters) {
+	p.Path("stayId", &q.ID, "Timeline stay ID, as returned by the timeline endpoints.")
+}
+
+type jobsQuery struct{ Page, Size int }
+
+func (q *jobsQuery) Read(p *web.Parameters) {
+	q.Size = 10
+	p.Query("page", &q.Page, "Page number, starting at 0.")
+	p.Query("size", &q.Size, "Page size, from 1 to 50. Defaults to 10.")
+}
+
+type createExport struct{ body createRequest }
+
+func (q *createExport) Read(p *web.Parameters) {
+	p.BodyWith(&q.body, func(w http.ResponseWriter, r *http.Request) error {
+		given, err := web.ReadOptionalJSON(w, r, &q.body, 1<<20)
+		if err == nil && !given {
+			err = problem.BadRequest("INVALID_EXPORT_REQUEST", "Request body is required")
+		}
+		return err
+	})
+}
+
+type createDebugExport struct{ body debugRequest }
+
+func (q *createDebugExport) Read(p *web.Parameters) {
+	q.body = debugRequest{Timeline: true, Configuration: true}
+	p.BodyWith(&q.body, func(w http.ResponseWriter, r *http.Request) error {
+		_, err := web.ReadOptionalJSON(w, r, &q.body, 1<<20)
+		return err
+	})
+}
+
+//openapi:schema CreateExportRequest
 type createRequest struct {
-	Format    *Format          `json:"format"`
-	From      *time.Time       `json:"startTime"`
-	To        *time.Time       `json:"endTime"`
-	Types     []string         `json:"dataTypes"`
-	GPX       *gpxLayout       `json:"gpxLayout"`
-	OwnTracks *ownTracksLayout `json:"owntracksLayout"`
+	// Export file format.
+	Format *Format `json:"format" example:"gpx" openapi:"default=geopulse"`
+	// Start of the range, inclusive (ISO-8601 instant).
+	From *time.Time `json:"startTime" example:"2026-01-01T00:00:00Z" openapi:"required"`
+	// End of the range, inclusive (ISO-8601 instant).
+	To *time.Time `json:"endTime" example:"2026-01-31T23:59:59Z" openapi:"required"`
+	// Data types to include in a geopulse export. Ignored by other formats, which always export raw GPS points.
+	Types []string `json:"dataTypes" example:"[\"rawgps\", \"timeline\", \"favorites\"]" openapi:"default=[\"rawgps\"]"`
+	// How a gpx export is packaged. Ignored by other formats.
+	GPX *gpxLayout `json:"gpxLayout" example:"single" openapi:"default=single"`
+	// JSON shape of an owntracks export. Ignored by other formats.
+	OwnTracks *ownTracksLayout `json:"owntracksLayout" example:"ocat" openapi:"default=ocat"`
 }
 
 func checkRange(from, to *time.Time, now time.Time, code string) error {
@@ -78,6 +133,7 @@ func (q *createRequest) request(now time.Time) (r Request, err error) {
 	return r, nil
 }
 
+//openapi:schema DebugExportRequest
 type debugRequest struct {
 	From          *time.Time `json:"startTime"`
 	To            *time.Time `json:"endTime"`

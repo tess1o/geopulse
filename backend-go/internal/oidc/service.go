@@ -59,7 +59,7 @@ type SignIn struct {
 	RedirectURI *string // where they wanted to go, or nil
 }
 
-// Start is what a browser needs to go to the provider.
+//openapi:schema OidcLoginInitResponse
 type Start struct {
 	AuthorizationURL string  `json:"authorizationUrl"`
 	State            string  `json:"state"`

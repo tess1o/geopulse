@@ -25,6 +25,9 @@ import org.github.tess1o.geopulse.streaming.service.TimelineRegenerationCampaign
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.github.tess1o.geopulse.shared.openapi.ApiTags;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -69,6 +72,8 @@ public class AdminTimelineRegenerationCampaignResource {
 
     @POST
     @RolesAllowed(SecurityRoles.ADMIN)
+    @APIResponse(responseCode = "201", description = "Campaign created",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TimelineRegenerationCampaignSummaryDTO.class)))
     @Operation(summary = "Start a regeneration campaign",
             description = "Starts regenerating the timelines of all affected users from `affectedFrom`, for example "
                     + "after changing global timeline settings. Users are processed in the background. The campaign "

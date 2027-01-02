@@ -1,26 +1,9 @@
 name: Go Backend CI
 
+# Called by PR CI, which also cancels older runs: a group of its own would have the same name here and cancel the caller.
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'backend-go/**'
-      - '!backend-go/**.md'
-      - '.github/workflows/backend-go-ci.yml'
-  # Until the Go backend has a pull request of its own
-  push:
-    branches:
-      - tess1o/go-backend
-    paths:
-      - 'backend-go/**'
-      - '!backend-go/**.md'
-      - '.github/workflows/backend-go-ci.yml'
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -12,183 +12,229 @@ import (
 type handler struct{ *Service }
 
 func Routes(r *web.Router, service *Service) {
-	h := handler{service}
-	r.User("GET /places/{type}/{id}", h.details)
-	r.User("PUT /places/{type}/{id}", h.rename)
-	r.User("GET /places/{type}/{id}/photo-search-window", h.photoWindow)
-	r.User("GET /places/{type}/{id}/visits", at(readPlace, h.visits))
-	r.User("GET /places/{type}/{id}/visits/export", at(readPlace, h.export))
-
-	r.User("GET /trip-planning/searches", h.searchForPlan)
-	r.User("GET /trip-planning/suggestions", h.suggest)
-
-	r.User("GET /location-analytics/search", h.search)
-	r.User("GET /location-analytics/map/places", h.mapPlaces)
-	r.User("GET /location-analytics/cities", h.cities)
-	r.User("GET /location-analytics/cities/{name}", at(named(City), h.region))
-	r.User("GET /location-analytics/cities/{name}/visits", at(named(City), h.visits))
-	r.User("GET /location-analytics/cities/{name}/visits/export", at(named(City), h.export))
-	r.User("GET /location-analytics/countries", h.countries)
-	r.User("GET /location-analytics/countries/{name}", at(named(Country), h.region))
-	r.User("GET /location-analytics/countries/{name}/cities", at(named(Country), h.citiesIn))
-	r.User("GET /location-analytics/countries/{name}/visits", at(named(Country), h.visits))
-	r.User("GET /location-analytics/countries/{name}/visits/export", at(named(Country), h.export))
+	h, places := handler{service}, r.API("Places")
+	plans, analytics := r.API("Trip Planning"), r.API("Location Analytics")
+	places.User("GET /places/{type}/{id}", "PlaceDetailsResource_getPlaceDetails", h.details)
+	places.User("PUT /places/{type}/{id}", "PlaceDetailsResource_updatePlaceName", h.rename)
+	places.User("GET /places/{type}/{id}/photo-search-window", "PlaceDetailsResource_getPlacePhotoSearchWindow", h.photoWindow, web.Internal)
+	places.User("GET /places/{type}/{id}/visits", "PlaceDetailsResource_getPlaceVisits", h.placeVisits)
+	places.User("GET /places/{type}/{id}/visits/export", "PlaceDetailsResource_exportPlaceVisits", h.placeExport, web.SendsText("text/csv"))
+	plans.User("GET /trip-planning/searches", "PlanSearchResource_search", h.searchForPlan)
+	plans.User("GET /trip-planning/suggestions", "PlanSuggestionResource_getPlanSuggestion", h.suggest, web.Internal)
+	analytics.User("GET /location-analytics/search", "LocationAnalyticsResource_search", h.search)
+	analytics.User("GET /location-analytics/map/places", "LocationAnalyticsResource_getMapPlaces", h.mapPlaces)
+	analytics.User("GET /location-analytics/cities", "LocationAnalyticsResource_getCities", h.cities)
+	analytics.User("GET /location-analytics/cities/{name}", "LocationAnalyticsResource_getCityDetails", h.city)
+	analytics.User("GET /location-analytics/cities/{name}/visits", "LocationAnalyticsResource_getCityVisits", h.cityVisits)
+	analytics.User("GET /location-analytics/cities/{name}/visits/export", "LocationAnalyticsResource_exportCityVisits", h.cityExport, web.SendsText("text/csv"))
+	analytics.User("GET /location-analytics/countries", "LocationAnalyticsResource_getCountries", h.countries)
+	analytics.User("GET /location-analytics/countries/{name}", "LocationAnalyticsResource_getCountryDetails", h.country)
+	analytics.User("GET /location-analytics/countries/{name}/cities", "LocationAnalyticsResource_getCitiesInCountry", h.citiesIn)
+	analytics.User("GET /location-analytics/countries/{name}/visits", "LocationAnalyticsResource_getCountryVisits", h.countryVisits)
+	analytics.User("GET /location-analytics/countries/{name}/visits/export", "LocationAnalyticsResource_exportCountryVisits", h.countryExport, web.SendsText("text/csv"))
 }
 
-// at is for endpoints that do the same for places, cities and countries.
-func at(read func(*http.Request) (Where, error), handle func(http.ResponseWriter, *http.Request, uuid.UUID, Where) error) web.UserHandler {
-	return func(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-		where, err := read(r)
-		if err != nil {
-			return err
-		}
-		return handle(w, r, userID, where)
-	}
+// Get place details
+//
+// Returns a place with its name, coordinates or area, and visit statistics such as the number of visits, total and average time spent, and first and
+// last visit.
+func (h handler) details(r *http.Request, userID uuid.UUID, q detailsRequest) (*Details, error) {
+	return h.Details(r.Context(), userID, q.where(), q.IncludeZones)
 }
 
-func named(kind Kind) func(*http.Request) (Where, error) {
-	return func(r *http.Request) (Where, error) { return Where{Kind: kind, Name: r.PathValue("name")}, nil }
+// Rename a place
+//
+// Renames one version of a favorite place, keeping its city, country, location and period. Every visit named after this version gets the new name.
+// Reverse-geocoded locations cannot be renamed here; edit them with `PUT /api/v1/geocoding/{id}`.
+//
+//openapi:answer Place name updated
+func (h handler) rename(r *http.Request, userID uuid.UUID, q renamePlaceRequest) (web.None, error) {
+	return web.None{}, h.Rename(r.Context(), userID, q.where(), strings.TrimSpace(q.Body.Name), q.Body.ExpectedRevision)
 }
 
-func (h handler) details(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	where, err := readPlace(r)
+// Get the photo search window of a place
+//
+// Returns the earliest and latest visit times of stays at or near a place, and how many stays matched. Used to search Immich for photos taken there.
+func (h handler) photoWindow(r *http.Request, userID uuid.UUID, q photoRequest) (*PhotoWindow, error) {
+	return h.PhotoWindow(r.Context(), userID, q.where(), q.Radius)
+}
+
+// List visits to a place
+//
+// Returns the stays at a place one page at a time.
+func (h handler) placeVisits(r *http.Request, userID uuid.UUID, q placeVisitsRequest) (visitPage, error) {
+	return h.visits(r, userID, q.where(), q.visitRequest)
+}
+
+// List visits in a city
+//
+// Returns the stays in a city one page at a time.
+func (h handler) cityVisits(r *http.Request, userID uuid.UUID, q cityVisitsRequest) (visitPage, error) {
+	return h.visits(r, userID, Where{Kind: City, Name: q.Name}, q.visitRequest)
+}
+
+// List visits in a country
+//
+// Returns the stays in a country one page at a time.
+func (h handler) countryVisits(r *http.Request, userID uuid.UUID, q countryVisitsRequest) (visitPage, error) {
+	return h.visits(r, userID, Where{Kind: Country, Name: q.Name}, q.visitRequest)
+}
+
+func (h handler) visits(r *http.Request, userID uuid.UUID, where Where, q visitRequest) (visitPage, error) {
+	page := Page{Number: q.Page, Size: q.Size, SortBy: q.SortBy, Ascending: strings.EqualFold(q.Direction, "asc")}
+	visits, total, err := h.Visits(r.Context(), userID, where, &page, q.IncludeZones)
 	if err != nil {
-		return err
+		return visitPage{}, err
 	}
-	return respond[*Details](w)(h.Details(r.Context(), userID, where, wantsZones(r)))
+	return visitPage{visits, page.Number, page.Size, total, (total + int64(page.Size) - 1) / int64(page.Size)}, nil
 }
 
-func respond[T any](w http.ResponseWriter) func(T, error) error {
-	return func(v T, err error) error {
-		if err != nil {
-			return err
-		}
-		return web.WriteJSON(w, v)
-	}
+// Export visits to a place as CSV
+//
+// Downloads all stays at a place as a CSV file with location, start and end time, duration, and day of week.
+//
+//openapi:answer Place visits CSV export
+func (h handler) placeExport(r *http.Request, userID uuid.UUID, q placeExportRequest) (web.Raw, error) {
+	return h.export(r, userID, q.where(), q.visitOrder)
 }
 
-func (h handler) rename(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	where, err := readPlace(r)
+// Export visits in a city as CSV
+//
+// Downloads all stays in a city as a CSV file with location, start and end time, duration, and day of week.
+//
+//openapi:answer City visits CSV export
+func (h handler) cityExport(r *http.Request, userID uuid.UUID, q cityExportRequest) (web.Raw, error) {
+	return h.export(r, userID, Where{Kind: City, Name: q.Name}, q.visitOrder)
+}
+
+// Export visits in a country as CSV
+//
+// Downloads all stays in a country as a CSV file with location, start and end time, duration, and day of week.
+//
+//openapi:answer Country visits CSV export
+func (h handler) countryExport(r *http.Request, userID uuid.UUID, q countryExportRequest) (web.Raw, error) {
+	return h.export(r, userID, Where{Kind: Country, Name: q.Name}, q.visitOrder)
+}
+
+func (h handler) export(r *http.Request, userID uuid.UUID, where Where, q visitOrder) (web.Raw, error) {
+	file, err := h.Export(web.WithoutTimeout(r), userID, where, q.SortBy, strings.EqualFold(q.Direction, "asc"))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var body renameRequest
-	if err := web.ReadJSON(w, r, &body); err != nil {
-		return err
-	}
-	if err := h.Rename(r.Context(), userID, where, strings.TrimSpace(body.Name), body.ExpectedRevision); err != nil {
-		return err
-	}
-	return web.NoContent(w)
+	return func(w http.ResponseWriter) error {
+		return web.WriteFile(w, file.Name, "text/csv; charset=utf-8", file.Write)
+	}, nil
 }
 
-func (h handler) photoWindow(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	where, err := readPlace(r)
+// Get city details
+//
+// Returns statistics for a city: visits, time spent, first and last visit, and the most visited places in it.
+func (h handler) city(r *http.Request, userID uuid.UUID, q cityRequest) (*cityDetails, error) {
+	region, err := h.Region(r.Context(), userID, Where{Kind: City, Name: q.Name})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	radius, err := web.Number(r, "radiusMeters")
+	return &cityDetails{region.CityName, region.Country, region.Geometry, region.Statistics, region.TopPlaces}, nil
+}
+
+// Get country details
+//
+// Returns statistics for a country: visits, time spent, first and last visit, and the cities visited in it.
+func (h handler) country(r *http.Request, userID uuid.UUID, q countryRequest) (*countryDetails, error) {
+	region, err := h.Region(r.Context(), userID, Where{Kind: Country, Name: q.Name})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if radius == nil {
-		radius = new(100.0)
-	}
-	return respond[*PhotoWindow](w)(h.PhotoWindow(r.Context(), userID, where, *radius))
+	return &countryDetails{region.CountryName, region.Geometry, region.Statistics, region.Cities, region.TopPlaces}, nil
 }
 
-func (h handler) visits(w http.ResponseWriter, r *http.Request, userID uuid.UUID, where Where) error {
-	page, err := readPage(r)
+// List visited cities
+//
+// Returns every city the signed-in user has stayed in, with visit counts and time spent.
+func (h handler) cities(r *http.Request, userID uuid.UUID, _ web.None) ([]CitySummary, error) {
+	return store{h.db, userID}.cities(r.Context())
+}
+
+// List visited countries
+//
+// Returns every country the signed-in user has stayed in, with visit counts, time spent, and number of cities.
+func (h handler) countries(r *http.Request, userID uuid.UUID, _ web.None) ([]CountrySummary, error) {
+	return store{h.db, userID}.countries(r.Context())
+}
+
+// List cities in a country
+//
+// Returns the cities the signed-in user has visited in a country, with visit counts and time spent.
+func (h handler) citiesIn(r *http.Request, userID uuid.UUID, q countryRequest) (*[]CityInCountry, error) {
+	country, err := h.Region(r.Context(), userID, Where{Kind: Country, Name: q.Name})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	visits, total, err := h.Visits(r.Context(), userID, where, page, wantsZones(r))
+	return country.Cities, nil
+}
+
+// Search visited locations
+//
+// Searches the places, cities, and countries the signed-in user has visited by name.
+func (h handler) search(r *http.Request, userID uuid.UUID, q searchRequest) ([]Match, error) {
+	text, at, err := q.search()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return web.WriteJSON(w, struct {
-		Items         []Visit `json:"items"`
-		Page          int     `json:"page"`
-		Size          int     `json:"size"`
-		TotalElements int64   `json:"totalElements"`
-		TotalPages    int64   `json:"totalPages"`
-	}{visits, page.Number, page.Size, total, (total + int64(page.Size) - 1) / int64(page.Size)})
+	return h.Search(r.Context(), userID, text, q.Type, at)
 }
 
-func (h handler) export(w http.ResponseWriter, r *http.Request, userID uuid.UUID, where Where) error {
-	sortBy, ascending := readOrder(r)
-	file, err := h.Export(web.WithoutTimeout(r), userID, where, sortBy, ascending)
+// Get visited places for the map
+//
+// Returns visited places with their visit counts for drawing on a map, optionally limited to a time range and a map viewport. The viewport needs all
+// four bounds.
+func (h handler) mapPlaces(r *http.Request, userID uuid.UUID, q mapRequest) ([]MapPlace, error) {
+	filter, err := q.filter()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return web.WriteFile(w, file.Name, "text/csv; charset=utf-8", file.Write)
+	return h.MapPlaces(r.Context(), userID, filter)
 }
 
-func (h handler) region(w http.ResponseWriter, r *http.Request, userID uuid.UUID, where Where) error {
-	return respond[*Region](w)(h.Region(r.Context(), userID, where))
-}
-
-func (h handler) cities(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	return respond[[]CitySummary](w)(store{h.db, userID}.cities(r.Context()))
-}
-
-func (h handler) countries(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	return respond[[]CountrySummary](w)(store{h.db, userID}.countries(r.Context()))
-}
-
-func (h handler) citiesIn(w http.ResponseWriter, r *http.Request, userID uuid.UUID, where Where) error {
-	country, err := h.Region(r.Context(), userID, where)
-	if err != nil {
-		return err
+// Search places to plan
+//
+// Searches by name for places to add to a trip plan: the user's favorites, previously geocoded locations, and results from the external geocoding
+// provider. Pass coordinates to prefer results near them. The response says whether the external search worked, so a provider problem is not mistaken
+// for no results.
+func (h handler) searchForPlan(r *http.Request, userID uuid.UUID, q planSearchRequest) (*PlanPlaces, error) {
+	text, limit := strings.TrimSpace(q.Text), usualPlanPlaces
+	if q.Limit != nil {
+		limit = *q.Limit
 	}
-	return web.WriteJSON(w, country.Cities)
-}
-
-func (h handler) search(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	text, at, err := readSearch(r)
-	if err != nil {
-		return err
-	}
-	return respond[[]Match](w)(h.Search(r.Context(), userID, text, r.URL.Query().Get("type"), at))
-}
-
-func (h handler) mapPlaces(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	filter, err := readMapFilter(r)
-	if err != nil {
-		return err
-	}
-	return respond[[]MapPlace](w)(h.MapPlaces(r.Context(), userID, filter))
-}
-
-func (h handler) searchForPlan(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	text, limit := strings.TrimSpace(r.URL.Query().Get("q")), usualPlanPlaces
-	if err := web.Int(r, "limit", &limit); err != nil {
-		return err
-	}
-	near, err := readPosition(r)
+	near, err := readPosition(q.Lat, q.Lon)
 	switch {
 	case tooShort(text):
-		return errPlanSearch("q must be at least 2 characters").With(map[string]any{"minLength": minSearch})
+		return nil, errPlanSearch("q must be at least 2 characters").With(map[string]any{"minLength": minSearch})
+	case q.positionErr != nil:
+		return nil, q.positionErr
 	case err != nil:
-		return err
+		return nil, err
 	}
-	at, err := optionalInstant(r, "at")
+	at, err := optionalInstant(q.At)
 	if err != nil {
-		return errPlanSearch("at must be an ISO-8601 instant")
+		return nil, errPlanSearch("at must be an ISO-8601 instant")
 	}
 	if at == nil {
 		at = new(time.Now())
 	}
-	return respond[*PlanPlaces](w)(h.SearchForPlan(r.Context(), userID, text, near, limit, *at))
+	return h.SearchForPlan(r.Context(), userID, text, near, limit, *at)
 }
 
-func (h handler) suggest(w http.ResponseWriter, r *http.Request, userID uuid.UUID) error {
-	at, err := readPosition(r)
+// Suggest a plan item for a point
+//
+// Suggests a title for a plan item at a map point: the name of a favorite at that point if there is one, otherwise the reverse-geocoded address.
+func (h handler) suggest(r *http.Request, userID uuid.UUID, q suggestRequest) (*PlanSuggestion, error) {
+	at, err := readPosition(q.Lat, q.Lon)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if at == nil {
-		return errPlanSearch("lat and lon are required")
+		return nil, errPlanSearch("lat and lon are required")
 	}
-	return respond[*PlanSuggestion](w)(h.Suggest(r.Context(), userID, at.Lat, at.Lon))
+	return h.Suggest(r.Context(), userID, at.Lat, at.Lon)
 }

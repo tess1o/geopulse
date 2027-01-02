@@ -2,11 +2,13 @@ package oidc
 
 import (
 	"cmp"
+	"net/http"
 
 	"github.com/tess1o/geopulse/backend-go/internal/problem"
 	"github.com/tess1o/geopulse/backend-go/internal/web"
 )
 
+//openapi:schema OidcCallbackRequest
 type callbackRequest struct {
 	Code  string `json:"code"`
 	State string `json:"state"`
@@ -17,6 +19,7 @@ func (q *callbackRequest) Validate(c *problem.Check) {
 	c.NotBlank("state", q.State, "State token is required")
 }
 
+//openapi:schema LinkAccountWithPasswordRequest
 type passwordRequest struct {
 	Email        string `json:"email"`
 	Password     string `json:"password"`
@@ -32,6 +35,7 @@ func (q *passwordRequest) Validate(c *problem.Check) {
 	c.NotBlank("linkingToken", q.LinkingToken, "Linking token is required")
 }
 
+//openapi:schema InitiateOidcLinkingRequest
 type providerRequest struct {
 	VerificationProvider string `json:"verificationProvider"`
 	NewProvider          string `json:"newProvider"`
@@ -44,15 +48,15 @@ func (q *providerRequest) Validate(c *problem.Check) {
 	c.NotBlank("linkingToken", q.LinkingToken, "Linking token is required")
 }
 
-// changedProvider changes a provider. Without a secret the old one stays.
+//openapi:schema UpdateOidcProviderRequest
 type changedProvider struct {
-	DisplayName  *string `json:"displayName"`
-	Enabled      bool    `json:"enabled"`
-	ClientID     string  `json:"clientId"`
-	ClientSecret string  `json:"clientSecret"`
-	DiscoveryURL string  `json:"discoveryUrl"`
-	Icon         *string `json:"icon"`
-	Scopes       *string `json:"scopes"`
+	DisplayName  *string `json:"displayName" example:"Google"`
+	Enabled      bool    `json:"enabled" example:"true"`
+	ClientID     string  `json:"clientId" example:"geopulse-client-id"`
+	ClientSecret string  `json:"clientSecret" example:"geopulse-client-secret"`
+	DiscoveryURL string  `json:"discoveryUrl" example:"https://accounts.google.com/.well-known/openid-configuration"`
+	Icon         *string `json:"icon" example:"pi pi-google"`
+	Scopes       *string `json:"scopes" example:"openid profile email"`
 }
 
 func (q *changedProvider) Validate(c *problem.Check) {
@@ -71,16 +75,16 @@ func (q *changedProvider) provider() *provider {
 		Scopes: cmp.Or(text(q.Scopes), usualScopes)}
 }
 
-// newProvider adds a provider, which is on unless the request says something else.
+//openapi:schema CreateOidcProviderRequest
 type newProvider struct {
-	Name         *string            `json:"name"`
-	DisplayName  *string            `json:"displayName"`
-	Enabled      web.Optional[bool] `json:"enabled"`
-	ClientID     string             `json:"clientId"`
-	ClientSecret string             `json:"clientSecret"`
-	DiscoveryURL string             `json:"discoveryUrl"`
-	Icon         *string            `json:"icon"`
-	Scopes       *string            `json:"scopes"`
+	Name         *string            `json:"name" example:"google"`
+	DisplayName  *string            `json:"displayName" example:"Google"`
+	Enabled      web.Optional[bool] `json:"enabled" example:"true"`
+	ClientID     string             `json:"clientId" example:"geopulse-client-id"`
+	ClientSecret string             `json:"clientSecret" example:"geopulse-client-secret"`
+	DiscoveryURL string             `json:"discoveryUrl" example:"https://accounts.google.com/.well-known/openid-configuration"`
+	Icon         *string            `json:"icon" example:"pi pi-google"`
+	Scopes       *string            `json:"scopes" example:"openid profile email"`
 }
 
 func (q *newProvider) common() *changedProvider {
@@ -103,4 +107,68 @@ func (q *newProvider) provider() *provider {
 	p := q.common().provider()
 	p.Name = text(q.Name)
 	return p
+}
+
+type providerPath struct{ Provider string }
+
+func (q *providerPath) Read(p *web.Parameters) {
+	p.Path("provider", &q.Provider, "Provider name to unlink.", "google")
+}
+
+type providerName struct{ Name string }
+
+func (q *providerName) Read(p *web.Parameters) {
+	p.Path("name", &q.Name, "Provider name (identifier).", "google")
+}
+
+type redirectQuery struct {
+	providerPath
+	Redirect string
+}
+
+type loginQuery struct{ redirectQuery }
+
+func (q *loginQuery) Read(p *web.Parameters) {
+	q.Redirect = "/app/timeline"
+	p.Path("provider", &q.Provider, "Provider name, as returned by `GET /api/v1/auth/oidc/providers`.", "google")
+	p.Query("redirectUri", &q.Redirect, "Web app path to open after sign-in completes. Defaults to `/app/timeline`.", "/app/timeline")
+}
+
+type connectionQuery struct{ redirectQuery }
+
+func (q *connectionQuery) Read(p *web.Parameters) {
+	q.Redirect = "/app/profile"
+	p.Path("provider", &q.Provider, "Provider name to link.", "google")
+	p.Query("redirectUri", &q.Redirect, "Web app path to open after linking completes. Defaults to `/app/profile`.", "/app/profile")
+}
+
+type providerUpdate struct {
+	providerName
+	Body changedProvider
+}
+
+func (q *providerUpdate) Read(p *web.Parameters) {
+	q.providerName.Read(p)
+	p.Body(&q.Body)
+}
+
+//openapi:schema -
+type logoutForm struct {
+	Token string `json:"logout_token"`
+}
+
+type backchannelInput struct {
+	providerPath
+	Form   logoutForm
+	writer http.ResponseWriter
+}
+
+func (q *backchannelInput) Read(p *web.Parameters) {
+	p.Path("provider", &q.Provider, "Name of the OIDC provider as configured in GeoPulse.")
+	p.Form("application/x-www-form-urlencoded", &q.Form, func(w http.ResponseWriter, r *http.Request) error {
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		q.Form.Token = r.PostFormValue("logout_token")
+		q.writer = w
+		return nil
+	})
 }

@@ -13,6 +13,8 @@ import (
 // moment is a time as trackers write it: as text with or without a time zone, or as seconds or milliseconds since 1970.
 type moment struct{ time.Time }
 
+func (moment) SchemaOf() any { return time.Time{} }
+
 func (m *moment) UnmarshalJSON(data []byte) error {
 	t, ok := parseMoment(data)
 	if !ok {
